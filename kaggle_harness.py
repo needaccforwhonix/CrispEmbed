@@ -33,6 +33,7 @@ Design rules (so a kernel never dies *because of* the harness):
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -239,7 +240,7 @@ def _warm_ccache_from_dataset(ccache_dir: Path) -> None:
     # bug already fixed in kaggle_token_from_dataset(): it silently missed any
     # account not named in the list, and a missing ccache reads as a slow build
     # rather than an error. Probe for the artifact, don't guess the path.
-    search_paths = [Path("/kaggle/input/crispasr-ccache")]
+    search_paths = [Path("/kaggle/input/crispembed-ccache"), Path("/kaggle/input/crispasr-ccache")]
     inp = Path("/kaggle/input")
     if inp.exists():
         for sub in inp.iterdir():
@@ -251,6 +252,10 @@ def _warm_ccache_from_dataset(ccache_dir: Path) -> None:
                         search_paths.extend(s for s in owner.iterdir() if s.is_dir())
             else:
                 search_paths.append(sub)  # /kaggle/input/<slug>
+    # Kaggle's long mount layout (/kaggle/input/datasets/<owner>/<slug>) lists in
+    # filesystem order; a kernel that also attaches crispasr-ccache must still warm
+    # from the CrispEmbed seed, so probe crispembed-ccache first, crispasr-ccache last.
+    search_paths.sort(key=lambda p: 0 if p.name == "crispembed-ccache" else 2 if p.name == "crispasr-ccache" else 1)
     for base in search_paths:
         tar_path = base / "ccache.tar"
         if tar_path.exists():
@@ -345,6 +350,252 @@ def export_ccache_tar(dest: str | os.PathLike = "/kaggle/working/ccache.tar") ->
     return str(dest)
 
 
+# ── automatic seed refresh (docs/kaggle-ccache.md) ──────────────────────────
+# A build kernel writes /kaggle/working/ccache.tar only when its seed went
+# stale: hit rate below CE_CCACHE_MIN_HIT, or the seed older than
+# CE_CCACHE_MAX_AGE_COMMITS commits / CE_CCACHE_MAX_AGE_DAYS days.
+# tools/kaggle/ccache_refresh.py --from-kernel <ref> (or kpush.py
+# --refresh-ccache) then versions the dataset from that output.
+SEED_INFO = "crispembed-seed.json"
+_seed_info: dict = {}
+
+
+def _ccache_max_size() -> str:
+    return os.environ.get("CE_CCACHE_MAXSIZE", "3G")
+
+
+def toolchain_fingerprint() -> dict:
+    """First version line of the host C++ compiler and of nvcc (when present).
+
+    CCACHE_COMPILERCHECK=content hashes the compiler binaries, so a seed made on
+    one Kaggle image misses every object on another (GCC 11.4 / CUDA 12.8 vs
+    GCC 13.3 / CUDA 13.0 cost the #216 OvisOCR2 GPU bench a fully cold build).
+    The seed records this; a mismatch is reported at warm-up and marks the seed
+    stale."""
+    fp = {}
+    for key, cmd in (("cxx", "c++ --version"), ("nvcc", "/usr/local/cuda/bin/nvcc --version")):
+        try:
+            out = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=60).stdout
+        except Exception:
+            continue
+        lines = [l.strip() for l in out.splitlines() if l.strip()]
+        if key == "nvcc":
+            lines = [l for l in lines if "release" in l]
+        if lines:
+            fp[key] = lines[0]
+    return fp
+
+
+def host_isa_fingerprint(march: str | None = None) -> str:
+    """What `-march=native` resolves to on this host, as stable text.
+
+    ccache keys an object on the command-line text, and `-march=native` is the same
+    text on every host. ggml builds with GGML_NATIVE=ON by default, so a seed compiled
+    on an AVX-512 Kaggle host handed AVX-512 objects to an AVX2-only host, which died
+    with SIGILL. install_build_toolchain() writes this text to a file and points
+    CCACHE_EXTRAFILES at it, so every object is keyed on the resolved ISA too.
+    `march` (default: CE_CCACHE_ISA_MARCH or "native") is a test seam: resolving an
+    explicit arch such as x86-64-v3 shows what another host would key on."""
+    march = march or os.environ.get("CE_CCACHE_ISA_MARCH") or "native"
+    cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("cc") or "cc"
+    lines = []
+    try:
+        out = subprocess.run([cc, f"-march={march}", "-Q", "--help=target"], capture_output=True,
+                             text=True, timeout=60).stdout
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and (parts[0] in ("-march=", "-mtune=") or parts[-1] == "[enabled]"):
+                lines.append(" ".join(parts))
+    except Exception:
+        pass
+    if not lines:
+        # No GCC driver: fall back to the kernel's CPU feature flags (ISA, not model name).
+        try:
+            for line in Path("/proc/cpuinfo").read_text().splitlines():
+                if line.startswith(("flags", "Features")):
+                    lines = ["cpuinfo " + " ".join(sorted(line.split(":", 1)[1].split()))]
+                    break
+        except Exception:
+            lines = ["unknown-isa"]
+    return "\n".join(sorted(set(lines))) + "\n"
+
+
+def _key_cache_on_host_isa(scratch: Path) -> str:
+    """Hash the resolved host ISA into every ccache key (CCACHE_EXTRAFILES). Returns the
+    short digest recorded in the seed info. Portable builds (GGML_NATIVE=OFF) are keyed
+    on it too; that only costs misses across host types, never wrong code."""
+    text = host_isa_fingerprint()
+    digest = hashlib.sha256(text.encode()).hexdigest()[:16]
+    f = scratch / f"ce-ccache-host-isa-{digest}.txt"
+    f.write_text(text)
+    prev = os.environ.get("CCACHE_EXTRAFILES")
+    if not prev or str(f) not in prev.split(os.pathsep):
+        os.environ["CCACHE_EXTRAFILES"] = os.pathsep.join(x for x in (prev, str(f)) if x)
+    os.environ["CE_CCACHE_HOST_ISA"] = digest
+    print(f"  ccache: keyed on host ISA {digest} (CCACHE_EXTRAFILES)", flush=True)
+    return digest
+
+
+def _read_seed_info(ccache_dir: Path) -> None:
+    global _seed_info
+    try:
+        _seed_info = json.loads((ccache_dir / SEED_INFO).read_text())
+    except Exception:
+        _seed_info = {}
+    _seed_info["files_at_warm"] = sum(1 for p in ccache_dir.rglob("*") if p.is_file())
+    print(f"  ccache: seed info {json.dumps(_seed_info)}", flush=True)
+    seed_isa, here_isa = _seed_info.get("host_isa"), os.environ.get("CE_CCACHE_HOST_ISA")
+    if seed_isa and here_isa and seed_isa != here_isa:
+        # Not stale by itself: the objects are keyed apart, so they simply miss (no SIGILL).
+        print(f"  ccache: seed built on host ISA {seed_isa}, this host is {here_isa}: "
+              "native objects will miss", flush=True)
+    seed_tc = _seed_info.get("toolchain")
+    if seed_tc:
+        here = toolchain_fingerprint()
+        # Compare only tools present on this image: a CPU image has no nvcc, which says
+        # nothing about the C/C++ objects it shares with the GPU seed. Counting the absent
+        # nvcc as a mismatch marked the seed stale on every CPU kernel (forced export).
+        diff = {k: (seed_tc.get(k), here.get(k)) for k in set(seed_tc) | set(here)
+                if here.get(k) is not None and seed_tc.get(k) != here.get(k)}
+        _seed_info["toolchain_mismatch"] = diff or None
+        if diff:
+            print(f"  ccache: WARNING seed toolchain differs from this image, expect misses: {json.dumps(diff)}",
+                  flush=True)
+
+
+def ccache_counters() -> dict:
+    """Hits/misses since the last `ccache -z` (install_build_toolchain zeroes after warming)."""
+    try:
+        out = subprocess.run("ccache --print-stats", shell=True, capture_output=True, text=True).stdout
+        kv = dict(line.split("\t", 1) for line in out.splitlines() if "\t" in line)
+        hits = int(kv.get("direct_cache_hit", 0)) + int(kv.get("preprocessed_cache_hit", 0))
+        return {"hits": hits, "misses": int(kv.get("cache_miss", 0)),
+                "direct_hits": int(kv.get("direct_cache_hit", 0))}
+    except Exception:
+        return {"hits": 0, "misses": 0, "direct_hits": 0}
+
+
+def _clone_head(repo: Path) -> tuple[str | None, Path]:
+    r = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return (r.stdout.strip() or None) if r.returncode == 0 else None, repo
+
+
+def seed_decision(hits: int | None = None, misses: int | None = None,
+                  repo: str | os.PathLike | None = None) -> dict:
+    """Decide whether this kernel should export a fresh seed (pure function of
+    counters, seed info and the clone; no side effects)."""
+    mode = os.environ.get("CE_CCACHE_EXPORT", "auto").strip().lower()
+    min_hit = float(os.environ.get("CE_CCACHE_MIN_HIT", "0.95"))
+    max_commits = int(os.environ.get("CE_CCACHE_MAX_AGE_COMMITS", "150"))
+    max_days = float(os.environ.get("CE_CCACHE_MAX_AGE_DAYS", "21"))
+    if hits is None or misses is None:
+        c = ccache_counters()
+        hits, misses = c["hits"], c["misses"]
+    head, repo = _clone_head(Path(repo) if repo else Path(__file__).resolve().parent)
+    d = {"toolchain_mismatch": _seed_info.get("toolchain_mismatch"), "mode": mode, "hits": hits, "misses": misses,
+         "hit_rate": round(hits / max(1, hits + misses), 4),
+         "min_hit": min_hit, "head": head, "seed_sha": _seed_info.get("sha"),
+         "seed_created": _seed_info.get("created"), "age_commits": None, "age_days": None}
+    if d["seed_sha"] and head:
+        r = subprocess.run(["git", "-C", str(repo), "rev-list", "--count", f"{d['seed_sha']}..{head}"],
+                           capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip().isdigit():
+            d["age_commits"] = int(r.stdout.strip())
+    if d["seed_created"]:
+        try:
+            created = datetime.fromisoformat(d["seed_created"])
+            d["age_days"] = round((datetime.now(timezone.utc) - created).total_seconds() / 86400, 2)
+        except Exception:
+            pass
+    reasons = []
+    if hits + misses < 20:
+        reasons = []  # nothing compiled: no evidence either way, keep the seed
+    elif not _seed_info.get("sha"):
+        reasons.append("no seed info (cold or legacy seed)")
+    else:
+        if d["hit_rate"] < min_hit:
+            reasons.append(f"hit rate {d['hit_rate']} < {min_hit}")
+        if d["age_commits"] is not None and d["age_commits"] > max_commits:
+            reasons.append(f"seed {d['age_commits']} commits old > {max_commits}")
+        if d["age_days"] is not None and d["age_days"] > max_days:
+            reasons.append(f"seed {d['age_days']} days old > {max_days}")
+        if _seed_info.get("toolchain_mismatch"):
+            reasons.append("seed built with a different compiler toolchain (Kaggle image)")
+    if mode in ("never", "0", "off", "false", "no"):
+        d["export"], reasons = False, ["disabled by CE_CCACHE_EXPORT"]
+    elif mode in ("always", "1", "on", "true", "yes"):
+        d["export"], reasons = True, reasons + ["forced by CE_CCACHE_EXPORT"]
+    else:
+        d["export"] = bool(reasons)
+    d["reasons"] = reasons
+    return d
+
+
+def maybe_export_ccache(hits: int | None = None, misses: int | None = None,
+                        repo: str | os.PathLike | None = None,
+                        out_dir: str | os.PathLike = "/kaggle/working") -> dict:
+    """Export ccache.tar (size-capped, with seed info) only when the seed is stale.
+    Always writes <out_dir>/ccache-export.json with the decision. Idempotent."""
+    out_dir = Path(out_dir)
+    d = seed_decision(hits, misses, repo)
+    if d["export"] and _HAS_CCACHE and os.environ.get("CCACHE_DIR"):
+        cdir = Path(os.environ["CCACHE_DIR"])
+        # Trim to the size cap so outputs and the dataset stay small.
+        subprocess.run(f"ccache -M {_ccache_max_size()} && ccache -c", shell=True, capture_output=True)
+        info = {"sha": d["head"], "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "hit_rate_before": d["hit_rate"], "reasons": d["reasons"],
+                "cuda_arch": os.environ.get("CE_CCACHE_CUDA_ARCH") or None,
+                "toolchain": toolchain_fingerprint(),
+                "host_isa": os.environ.get("CE_CCACHE_HOST_ISA") or None,
+                "max_size": _ccache_max_size()}
+        try:
+            (cdir / SEED_INFO).write_text(json.dumps(info, indent=1))
+        except Exception as e:
+            print(f"  ccache: could not write seed info: {e}", flush=True)
+        d["tar"] = export_ccache_tar(out_dir / "ccache.tar")
+        d["export"] = bool(d["tar"])
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "ccache-export.json").write_text(json.dumps(d, indent=1))
+    except Exception:
+        pass
+    print(f"  ccache: seed decision {json.dumps(d)}", flush=True)
+    return d
+
+
+_auto_export_state = {"registered": False, "done": False}
+
+
+def _auto_export_at_exit() -> None:
+    if _auto_export_state["done"] or (Path("/kaggle/working") / "ccache-export.json").exists():
+        return
+    _auto_export_state["done"] = True
+    try:
+        maybe_export_ccache()
+    except Exception as e:
+        print(f"  ccache: auto export failed: {e}", flush=True)
+
+
+def _register_auto_export() -> None:
+    """Run maybe_export_ccache() at interpreter exit unless the kernel already did.
+    Only on Kaggle; CE_CCACHE_EXPORT=never disables the export, not the report."""
+    if _auto_export_state["registered"] or not Path("/kaggle/working").is_dir():
+        return
+    import atexit
+    atexit.register(_auto_export_at_exit)
+    _auto_export_state["registered"] = True
+
+
+def ensure_build_cache() -> dict | None:
+    """Idempotent entry point for kernels that do not otherwise use this harness:
+    toolchain + seed warm + env compiler launchers + automatic seed export."""
+    if os.environ.get("CE_CCACHE_READY") == "1":
+        return None
+    tool = install_build_toolchain()
+    os.environ["CE_CCACHE_READY"] = "1"
+    return tool
+
+
 def install_build_toolchain() -> dict:
     """apt-install ninja + ccache + mold (best effort) and prime the ccache.
 
@@ -377,7 +628,7 @@ def install_build_toolchain() -> dict:
     try:
         ccache_dir.mkdir(parents=True, exist_ok=True)
         os.environ["CCACHE_DIR"] = str(ccache_dir)
-        os.environ["CCACHE_MAXSIZE"] = "5G"
+        os.environ["CCACHE_MAXSIZE"] = _ccache_max_size()
         # Make the cache RELOCATABLE. ccache hashes the working directory by
         # default, so a build tree at a different path misses every object even
         # with a perfectly good cache — moving the sweep's build from
@@ -387,13 +638,32 @@ def install_build_toolchain() -> dict:
         # the command line do not bust the hash either. Same pairing that makes
         # the cache shared across local git worktrees.
         os.environ["CCACHE_NOHASHDIR"] = "1"
-        os.environ["CCACHE_BASEDIR"] = str(_scratch)
+        # BASEDIR = /kaggle (not the scratch dir): kernels build under
+        # /kaggle/temp or /kaggle/working, and a seed made under one must hit
+        # under the other. Relative paths stay equal as long as the build dir
+        # sits at the same place inside the clone (<clone>/build).
+        os.environ["CCACHE_BASEDIR"] = "/kaggle" if Path("/kaggle").is_dir() else str(_scratch)
+        # Kaggle image updates touch the compiler binaries: the default
+        # compiler_check=mtime then misses every object of an older seed even
+        # though the compiler is the same. Hash the compiler content instead.
+        os.environ.setdefault("CCACHE_COMPILERCHECK", "content")
+        # A fresh clone gives every header a just-now mtime; without this the
+        # direct mode drops to the slower preprocessor mode for those files.
+        os.environ.setdefault("CCACHE_SLOPPINESS", "include_file_mtime,include_file_ctime,time_macros")
         # Warm ccache from attached dataset (${KAGGLE_ACCOUNT}/crispasr-ccache or
         # ${KAGGLE_ACCOUNT}/crispasr-ccache). Shaves ~15 min off incremental builds.
+        _key_cache_on_host_isa(_scratch)
         _warm_ccache_from_dataset(ccache_dir)
+        _read_seed_info(ccache_dir)
         if _HAS_CCACHE:
-            subprocess.run("ccache -M 5G && ccache -z", shell=True,
+            subprocess.run(f"ccache -M {_ccache_max_size()} && ccache -z", shell=True,
                            capture_output=True)
+            # CMake >= 3.17 reads these as launcher defaults, so kernels whose
+            # own cmake lines carry no -D...LAUNCHER still go through ccache.
+            for lang in ("C", "CXX", "CUDA"):
+                os.environ.setdefault(f"CMAKE_{lang}_COMPILER_LAUNCHER", "ccache")
+            _register_auto_export()
+        os.environ["CE_CCACHE_READY"] = "1"
     except Exception:
         pass
     print(f"  toolchain: ninja={_HAS_NINJA} ccache={_HAS_CCACHE} "

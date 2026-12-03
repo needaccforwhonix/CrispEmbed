@@ -6,6 +6,7 @@ cross-encoder reranking  - all via a single shared library.
 
 import ctypes
 import glob
+import json
 import os
 import platform
 import numpy as np
@@ -1212,6 +1213,62 @@ class CrispEmbed:
         return resolved
 
     @staticmethod
+    def resolve_model_accepting(
+        model_path: str,
+        accepted_spdx: str,
+        auto_download: Optional[bool] = None,
+        lib_path: Optional[str] = None,
+    ) -> str:
+        """Resolve like :meth:`resolve_model`, accepting exactly one licence.
+
+        ``accepted_spdx`` is the tag the user consented to for this model
+        (see :meth:`model_license_info`). ``"all"``, ``"*"`` and ``""`` are
+        refused, as is a model under a different licence. Nothing is stored
+        and no environment variable is set.
+        """
+        if not accepted_spdx or accepted_spdx in ("all", "*"):
+            raise ValueError("accepted_spdx must be one exact licence tag")
+        lib = _load_library(lib_path)
+        fn = lib.crispembed_resolve_model_accepting
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p]
+        fn.restype = ctypes.c_char_p
+        if auto_download is None:
+            auto_download = (
+                ".gguf" not in model_path and "/" not in model_path and "\\" not in model_path
+            )
+        raw = fn(model_path.encode("utf-8"), int(auto_download), accepted_spdx.encode("utf-8"))
+        resolved = raw.decode("utf-8") if raw else ""
+        if not resolved:
+            raise RuntimeError(f"Could not resolve model: {model_path}")
+        return resolved
+
+    @staticmethod
+    def model_license_info(model_name: str, lib_path: Optional[str] = None) -> Optional[dict]:
+        """Licence facts of the registry entry ``model_name`` resolves to.
+
+        Returns ``None`` for an unknown model, else a dict with ``name``,
+        ``spdx``, ``model_card_url``, ``display_name`` and
+        ``requires_acceptance``.
+        """
+        lib = _load_library(lib_path)
+        fn = lib.crispembed_model_license_info
+        out_t = ctypes.POINTER(ctypes.c_char_p)
+        fn.argtypes = [ctypes.c_char_p, out_t, out_t, out_t, out_t]
+        fn.restype = ctypes.c_int
+        outs = [ctypes.c_char_p() for _ in range(4)]
+        rc = fn(model_name.encode("utf-8"), *(ctypes.byref(o) for o in outs))
+        if rc < 0:
+            return None
+        name, spdx, card, display = ((o.value or b"").decode("utf-8") for o in outs)
+        return {
+            "name": name,
+            "spdx": spdx,
+            "model_card_url": card,
+            "display_name": display,
+            "requires_acceptance": rc == 1,
+        }
+
+    @staticmethod
     def query_prefix(model_name: str, lib_path: Optional[str] = None) -> str:
         lib = _load_library(lib_path)
         lib.crispembed_query_prefix.argtypes = [ctypes.c_char_p]
@@ -2123,6 +2180,8 @@ class _CrispOcrResult(ctypes.Structure):
         ("text", ctypes.c_char_p),
         ("text_len", ctypes.c_int),
         ("orientation_corrected", ctypes.c_int),
+        ("orientation_angle", ctypes.c_int),
+        ("orientation_confidence", ctypes.c_float),
     ]
 
 
@@ -2807,9 +2866,13 @@ class CrispScanCleanup:
 
     def __init__(self, model_path: str = None, n_threads: int = 4,
                  lib_path: Optional[str] = None):
+        mp = os.fspath(model_path) if model_path else None
+        if isinstance(mp, str):
+            mp = mp.encode("utf-8")
+        if mp is not None and b"\0" in mp:
+            raise ValueError("model_path must not contain NUL bytes")
         self._lib = _load_library(lib_path)
         _setup_scan_cleanup_signatures(self._lib)
-        mp = model_path.encode("utf-8") if model_path else None
         self._ctx = self._lib.crispembed_scan_cleanup_init(mp, n_threads)
         if not self._ctx:
             raise RuntimeError("Failed to init scan cleanup")
@@ -2824,7 +2887,8 @@ class CrispScanCleanup:
         """Process a scan image.
 
         Args:
-            image: file path (str), PIL Image, or numpy uint8 array (H, W, C).
+            image: file path (str/Path), PIL Image, or numpy grayscale/RGB/RGBA
+                   array. Array values are converted to uint8 in logical order.
             deskew: correct skew angle (default True).
             crop_borders: remove dark scanner borders (default True).
             whiten_background: flatten uneven lighting (default True).
@@ -2834,24 +2898,7 @@ class CrispScanCleanup:
         Returns:
             numpy uint8 array (H, W, 3)  - cleaned RGB image.
         """
-        import numpy as np
-
-        # Load image from various sources
-        if isinstance(image, str):
-            from PIL import Image
-            img = np.array(Image.open(image).convert("RGB"))
-        elif hasattr(image, "convert"):
-            img = np.array(image.convert("RGB"))
-        else:
-            img = np.asarray(image)
-
-        if img.ndim == 2:
-            h, w = img.shape
-            ch = 1
-        else:
-            h, w, ch = img.shape
-
-        pixels = img.flatten().astype(np.uint8)
+        pixels, w, h, ch = self._load_px(image)
         px_ptr = pixels.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
 
         params = self._lib.crispembed_scan_cleanup_defaults()
@@ -2875,32 +2922,44 @@ class CrispScanCleanup:
         out_w = ctypes.c_int(0)
         out_h = ctypes.c_int(0)
 
-        rc = self._lib.crispembed_scan_cleanup_process(
-            self._ctx, px_ptr, w, h, ch, params,
-            ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("Scan cleanup failed")
-
-        ow, oh = out_w.value, out_h.value
-        buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
-        self._lib.crispembed_scan_cleanup_free_image(out_ptr)
-        return buf.reshape(oh, ow, 3)
+        try:
+            rc = self._lib.crispembed_scan_cleanup_process(
+                self._ctx, px_ptr, w, h, ch, params,
+                ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("Scan cleanup failed")
+            ow, oh = out_w.value, out_h.value
+            count = int(ow) * int(oh) * 3
+            int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+            if ow <= 0 or oh <= 0 or count > int_max:
+                raise RuntimeError("Scan cleanup returned invalid output dimensions")
+            buf = np.ctypeslib.as_array(out_ptr, shape=(count,)).copy()
+            return buf.reshape(oh, ow, 3)
+        finally:
+            if out_ptr:
+                self._lib.crispembed_scan_cleanup_free_image(out_ptr)
 
     @staticmethod
     def _load_px(image):
-        import numpy as np
-        if isinstance(image, str):
+        if isinstance(image, (str, os.PathLike)):
             from PIL import Image
-            img = np.array(Image.open(image).convert("RGB"))
+            with Image.open(image) as opened:
+                img = np.array(opened.convert("RGB"))
         elif hasattr(image, "convert"):
             img = np.array(image.convert("RGB"))
         else:
             img = np.asarray(image)
         if img.ndim == 2:
-            h, w, ch = img.shape[0], img.shape[1], 1
-        else:
+            h, w = img.shape
+            ch = 1
+        elif img.ndim == 3 and img.shape[2] in (1, 3, 4):
             h, w, ch = img.shape
+        else:
+            raise ValueError("expected a grayscale, RGB or RGBA image")
+        int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+        if w <= 0 or h <= 0 or int(w) * int(h) * max(ch, 3) > int_max:
+            raise ValueError("image dimensions exceed the native image size range")
         pixels = img.flatten().astype(np.uint8)
         return pixels, w, h, ch
 
@@ -3081,24 +3140,26 @@ class CrispTbsrnSr:
         Returns:
             Tuple of (output_ndarray uint8 shape (out_h, out_w, 3), out_w, out_h).
         """
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        flat = _restoration_rgb_pixels(pixels, width, height)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
-
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
         out_w = ctypes.c_int(0)
         out_h = ctypes.c_int(0)
-
-        rc = self._lib.crispembed_tbsrn_sr_process(
-            self._ctx, px_ptr, width, height,
-            ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("TBSRN SR processing failed")
-
-        ow, oh = out_w.value, out_h.value
-        buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
-        self._lib.crispembed_tbsrn_sr_free_image(out_ptr)
-        return buf.reshape(oh, ow, 3), ow, oh
+        try:
+            rc = self._lib.crispembed_tbsrn_sr_process(
+                self._ctx, px_ptr, width, height,
+                ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("TBSRN SR processing failed")
+            ow, oh = out_w.value, out_h.value
+            if ow <= 0 or oh <= 0:
+                raise RuntimeError("TBSRN SR returned invalid output dimensions")
+            buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
+            return buf.reshape(oh, ow, 3), ow, oh
+        finally:
+            if out_ptr:
+                self._lib.crispembed_tbsrn_sr_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
@@ -3474,22 +3535,34 @@ class CrispDatSr:
     def process(self, pixels: np.ndarray, width: int, height: int,
                 tile_w: int = 0, tile_h: int = 0
                 ) -> Tuple[np.ndarray, int, int]:
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        """Upscale packed RGB values and return (array, native_width, native_height).
+
+        At least width*height*3 values are required; extra values are ignored.
+        Inputs are converted to uint8 in logical row-major order. Tile dimensions
+        are forwarded unchanged (nonpositive selects native automatic sizing).
+        """
+        flat = _restoration_rgb_pixels(pixels, width, height, allow_extra=True)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
         out_w = ctypes.c_int(0)
         out_h = ctypes.c_int(0)
-        rc = self._lib.crispembed_dat_sr_process(
-            self._ctx, px_ptr, width, height,
-            tile_w, tile_h,
-            ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("DAT SR processing failed")
-        ow, oh = out_w.value, out_h.value
-        buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
-        self._lib.crispembed_dat_sr_free_image(out_ptr)
-        return buf.reshape(oh, ow, 3), ow, oh
+        try:
+            rc = self._lib.crispembed_dat_sr_process(
+                self._ctx, px_ptr, width, height,
+                tile_w, tile_h,
+                ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("DAT SR processing failed")
+            ow, oh = out_w.value, out_h.value
+            int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+            if ow <= 0 or oh <= 0 or ow * oh * 3 > int_max:
+                raise RuntimeError("DAT SR returned invalid output dimensions")
+            buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
+            return buf.reshape(oh, ow, 3), ow, oh
+        finally:
+            if out_ptr:
+                self._lib.crispembed_dat_sr_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
@@ -3544,31 +3617,35 @@ class CrispRestormer:
         """Restore an image (denoise / deblur / derain).
 
         Args:
-            pixels: uint8 numpy array, flattened or shaped (H, W, C).
+            pixels: RGB array, flattened or shaped (H, W, 3). At least
+                    width*height*3 values; extras are ignored. Converted to uint8.
             width: source image width in pixels.
             height: source image height in pixels.
-            tile_size: tile size for tiled inference (0 = full image).
-            tile_overlap: overlap between tiles in pixels.
+            tile_size: tile size for tiled inference (nonpositive = automatic 128).
+            tile_overlap: overlap between tiles in pixels (nonpositive = automatic 16).
 
         Returns:
             Restored image as uint8 numpy array shaped (H, W, 3).
         """
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        flat = _restoration_rgb_pixels(pixels, width, height, allow_extra=True)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
 
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
 
-        rc = self._lib.crispembed_restormer_process(
-            self._ctx, px_ptr, width, height,
-            tile_size, tile_overlap,
-            ctypes.byref(out_ptr),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("Restormer processing failed")
+        try:
+            rc = self._lib.crispembed_restormer_process(
+                self._ctx, px_ptr, width, height,
+                tile_size, tile_overlap,
+                ctypes.byref(out_ptr),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("Restormer processing failed")
 
-        buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
-        self._lib.crispembed_restormer_free_image(out_ptr)
-        return buf.reshape(height, width, 3)
+            buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
+            return buf.reshape(height, width, 3)
+        finally:
+            if out_ptr:
+                self._lib.crispembed_restormer_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
@@ -3601,13 +3678,6 @@ def _setup_safmn_sr_signatures(lib):
     lib.crispembed_safmn_sr_free_image.argtypes = [ctypes.POINTER(ctypes.c_uint8)]
     lib.crispembed_safmn_sr_free_image.restype = None
 
-    lib.crispembed_tbsrn_sr_process.restype = ctypes.c_int
-
-    lib.crispembed_tbsrn_sr_free_image.argtypes = [ctypes.POINTER(ctypes.c_uint8)]
-    lib.crispembed_tbsrn_sr_free_image.restype = None
-
-
-
 
 class CrispSafmnSr:
     """SAFMN super-resolution  - lightweight upscaling with SAFM+CCM AttBlocks.
@@ -3639,48 +3709,40 @@ class CrispSafmnSr:
         """Upscale an image.
 
         Args:
-            pixels: uint8 numpy array, flattened or shaped (H, W, C).
+            pixels: uint8 numpy array, flattened or shaped (H, W, 3).
             width: source image width in pixels.
             height: source image height in pixels.
-            tile_size: tile size for tiled inference (0 = full image).
-            tile_overlap: overlap between tiles in pixels.
+            tile_size: forwarded for ABI compatibility; native SAFMN uses
+                CRISPEMBED_SAFMN_TILE to choose tile size.
+            tile_overlap: forwarded for ABI compatibility; native SAFMN
+                currently uses its fixed overlap.
 
         Returns:
             Tuple of (output_ndarray uint8 shape (out_h, out_w, 3), out_w, out_h).
         """
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        flat = _restoration_rgb_pixels(pixels, width, height)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
-
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
         out_w = ctypes.c_int(0)
         out_h = ctypes.c_int(0)
-
-        rc = self._lib.crispembed_tbsrn_sr_process(
-            self._ctx, px_ptr, width, height,
-            ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("TBSRN SR processing failed")
-
-        ow, oh = out_w.value, out_h.value
-        buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
-        self._lib.crispembed_tbsrn_sr_free_image(out_ptr)
-        rc = self._lib.crispembed_safmn_sr_process(
-            self._ctx, px_ptr, width, height,
-            tile_size, tile_overlap,
-            ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("SAFMN SR processing failed")
-
-        ow, oh = out_w.value, out_h.value
-        buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
-        self._lib.crispembed_safmn_sr_free_image(out_ptr)
-        return buf.reshape(oh, ow, 3), ow, oh
+        try:
+            rc = self._lib.crispembed_safmn_sr_process(
+                self._ctx, px_ptr, width, height, tile_size, tile_overlap,
+                ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("SAFMN SR processing failed")
+            ow, oh = out_w.value, out_h.value
+            if ow <= 0 or oh <= 0:
+                raise RuntimeError("SAFMN SR returned invalid output dimensions")
+            buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
+            return buf.reshape(oh, ow, 3), ow, oh
+        finally:
+            if out_ptr:
+                self._lib.crispembed_safmn_sr_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
-            self._lib.crispembed_tbsrn_sr_free(self._ctx)
             self._lib.crispembed_safmn_sr_free(self._ctx)
             self._ctx = None
 
@@ -3722,9 +3784,13 @@ class CrispTableParse:
 
     def __init__(self, ocr_model_path: Optional[str] = None, n_threads: int = 4,
                  lib_path: Optional[str] = None):
+        path_bytes = os.fspath(ocr_model_path) if ocr_model_path else None
+        if isinstance(path_bytes, str):
+            path_bytes = path_bytes.encode("utf-8")
+        if path_bytes is not None and b"\0" in path_bytes:
+            raise ValueError("ocr_model_path must not contain NUL bytes")
         self._lib = _load_library(lib_path)
         _setup_table_parse_signatures(self._lib)
-        path_bytes = ocr_model_path.encode("utf-8") if ocr_model_path else None
         self._ctx = self._lib.crispembed_table_parse_init(path_bytes, n_threads)
         if not self._ctx:
             raise RuntimeError(
@@ -3737,7 +3803,8 @@ class CrispTableParse:
 
         Args:
             gray_pixels: uint8 numpy array of grayscale pixel values,
-                         flattened or shaped (height, width).
+                         flattened or shaped (height, width). Extra values are
+                         ignored; noncontiguous inputs follow logical pixel order.
             width: image width in pixels.
             height: image height in pixels.
 
@@ -3747,20 +3814,31 @@ class CrispTableParse:
         Raises:
             RuntimeError: if parsing fails.
         """
-        flat = np.asarray(gray_pixels, dtype=np.uint8).flatten()
+        int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+        if (any(not isinstance(value, (int, np.integer)) or value <= 0 or value > int_max
+                for value in (width, height)) or int(width) > int_max - 31
+                or int(width) * int(height) > int_max):
+            raise ValueError("width and height must fit the positive native image range")
+        count = int(width) * int(height)
+        array = np.asarray(gray_pixels, dtype=np.uint8)
+        if array.size < count:
+            raise ValueError("gray_pixels must contain at least width * height values")
+        flat = array.flatten()
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
 
         raw = self._lib.crispembed_table_parse_to_html(self._ctx, px_ptr, width, height)
         if not raw:
             raise RuntimeError("Table parsing failed")
 
-        html = ctypes.cast(raw, ctypes.c_char_p).value.decode("utf-8")
-        self._lib.crispembed_table_parse_free_string(raw)
-        return html
+        try:
+            return ctypes.cast(raw, ctypes.c_char_p).value.decode("utf-8")
+        finally:
+            self._lib.crispembed_table_parse_free_string(raw)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
             self._lib.crispembed_table_parse_free(self._ctx)
+            self._ctx = None
 # Real-ESRGAN Whole-Image Super-Resolution (SRVGGNetCompact, BSD-3)
 # ---------------------------------------------------------------------------
 
@@ -3881,10 +3959,77 @@ def _setup_swinir_sr_signatures(lib):
     lib.crispembed_swinir_sr_free_image.restype = None
 
 
+def _restoration_rgb_pixels(pixels, width, height, *, allow_extra=False):
+    """Validate the RGB buffer before an unbounded native pointer read."""
+    int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+    if any(not isinstance(value, (int, np.integer)) or
+           value <= 0 or value > int_max for value in (width, height)):
+        raise ValueError("width and height must be positive C int dimensions")
+    count = int(width) * int(height) * 3
+    if count > int_max:
+        raise ValueError("image dimensions exceed the native RGB index range")
+    flat = np.asarray(pixels, dtype=np.uint8).flatten()
+    if allow_extra:
+        if flat.size < count:
+            raise ValueError("pixels must contain at least width * height * 3 RGB values")
+    elif flat.size != count:
+        raise ValueError("pixels must contain exactly width * height * 3 RGB values")
+    return flat
+
+
 class CrispSwinirSr:
     """SwinIR-light super-resolution -- Swin Transformer whole-image upscaling."""
-    pass  # TODO: wire SwinIR Python class methods
 
+    def __init__(self, model_path: str, n_threads: int = 4,
+                 lib_path: Optional[str] = None):
+        self._lib = _load_library(lib_path)
+        _setup_swinir_sr_signatures(self._lib)
+        self._ctx = self._lib.crispembed_swinir_sr_init(
+            model_path.encode("utf-8"), n_threads)
+        if not self._ctx:
+            raise RuntimeError(f"Failed to load SwinIR SR model: {model_path}")
+
+    @property
+    def scale(self) -> int:
+        """Return the scale factor (e.g. 2, 3, 4) reported by the model."""
+        return self._lib.crispembed_swinir_sr_scale(self._ctx)
+
+    def process(self, pixels: np.ndarray, width: int, height: int,
+                tile_size: int = 0, tile_overlap: int = 0
+                ) -> Tuple[np.ndarray, int, int]:
+        """Upscale RGB pixels, returning (uint8 HWC array, out_width, out_height).
+
+        Input may be flat or shaped (height, width, 3). Zero tile size/overlap
+        select the native defaults.
+        """
+        flat = _restoration_rgb_pixels(pixels, width, height)
+        px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
+        out_ptr = ctypes.POINTER(ctypes.c_uint8)()
+        out_w = ctypes.c_int(0)
+        out_h = ctypes.c_int(0)
+        try:
+            rc = self._lib.crispembed_swinir_sr_process(
+                self._ctx, px_ptr, width, height, tile_size, tile_overlap,
+                ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("SwinIR SR processing failed")
+            ow, oh = out_w.value, out_h.value
+            if ow <= 0 or oh <= 0:
+                raise RuntimeError("SwinIR SR returned invalid output dimensions")
+            buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
+            return buf.reshape(oh, ow, 3), ow, oh
+        finally:
+            if out_ptr:
+                self._lib.crispembed_swinir_sr_free_image(out_ptr)
+
+    def __del__(self):
+        if hasattr(self, '_ctx') and self._ctx:
+            self._lib.crispembed_swinir_sr_free(self._ctx)
+            self._ctx = None
+
+
+# ---------------------------------------------------------------------------
 # SCUNet Image Denoising (Swin-Conv-UNet, Apache-2.0)
 # ---------------------------------------------------------------------------
 
@@ -3922,81 +4067,28 @@ class CrispScunet:
         self._ctx = self._lib.crispembed_scunet_init(
             model_path.encode("utf-8"), n_threads)
         if not self._ctx:
-            raise RuntimeError(f"Failed to load SwinIR SR model: {model_path}")
-
-    @property
-    def scale(self) -> int:
-        """Return the scale factor (e.g. 2, 3, 4) reported by the model."""
-        return self._lib.crispembed_swinir_sr_scale(self._ctx)
-
-    def process(self, pixels: np.ndarray, width: int, height: int,
-                tile_size: int = 0, tile_overlap: int = 0
-                ) -> Tuple[np.ndarray, int, int]:
-        """Upscale an image.
-
-        Args:
-            pixels: uint8 numpy array, flattened or shaped (H, W, C).
-            width: source image width in pixels.
-            height: source image height in pixels.
-            tile_size: tile size for tiled inference (0 = auto).
-            tile_overlap: overlap between tiles in pixels (0 = auto).
-
-        Returns:
-            Tuple of (output_ndarray uint8 shape (out_h, out_w, 3), out_w, out_h).
-        """
-        # TODO: implement SwinIR process method
-        raise NotImplementedError("CrispSwinirSr.process not yet implemented")
-
-    def __del__(self):
-        if hasattr(self, '_ctx') and self._ctx:
-            self._lib.crispembed_swinir_sr_free(self._ctx)
+            raise RuntimeError(f"Failed to load SCUNet model: {model_path}")
 
     def process(self, pixels: np.ndarray, width: int, height: int
                 ) -> np.ndarray:
-        """Denoise an image (same resolution output).
+        """Denoise RGB pixels, returning a uint8 array shaped (height, width, 3).
 
-        Args:
-            pixels: uint8 numpy array, flattened or shaped (H, W, 3).
-            width: source image width in pixels.
-            height: source image height in pixels.
-
-        Returns:
-            output_ndarray uint8 shape (height, width, 3).
+        Input may be flat or shaped (height, width, 3).
         """
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        flat = _restoration_rgb_pixels(pixels, width, height)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
-
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
-        out_w = ctypes.c_int(0)
-        out_h = ctypes.c_int(0)
-
-        rc = self._lib.crispembed_swinir_sr_process(
-            self._ctx, px_ptr, width, height,
-            tile_size, tile_overlap,
-            ctypes.byref(out_ptr), ctypes.byref(out_w), ctypes.byref(out_h),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("SwinIR SR processing failed")
-
-        ow, oh = out_w.value, out_h.value
-        buf = np.ctypeslib.as_array(out_ptr, shape=(oh * ow * 3,)).copy()
-        self._lib.crispembed_swinir_sr_free_image(out_ptr)
-        return buf.reshape(oh, ow, 3), ow, oh
-
-    def __del__(self):
-        if hasattr(self, '_ctx') and self._ctx:
-            self._lib.crispembed_swinir_sr_free(self._ctx)
-
-        rc = self._lib.crispembed_scunet_process(
-            self._ctx, px_ptr, width, height,
-            ctypes.byref(out_ptr),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("SCUNet denoising failed")
-
-        buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
-        self._lib.crispembed_scunet_free_image(out_ptr)
-        return buf.reshape(height, width, 3)
+        try:
+            rc = self._lib.crispembed_scunet_process(
+                self._ctx, px_ptr, width, height, ctypes.byref(out_ptr),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("SCUNet denoising failed")
+            buf = np.ctypeslib.as_array(out_ptr, shape=(int(height) * int(width) * 3,)).copy()
+            return buf.reshape(height, width, 3)
+        finally:
+            if out_ptr:
+                self._lib.crispembed_scunet_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
@@ -4061,7 +4153,8 @@ class CrispInstructIR:
         """Restore an image with the specified task.
 
         Args:
-            pixels: uint8 numpy array, flattened or shaped (H, W, 3).
+            pixels: RGB array, flattened or shaped (H, W, 3). At least
+                    width*height*3 values; extras are ignored. Converted to uint8.
             width: source image width in pixels.
             height: source image height in pixels.
             task: restoration task ID (0-6).
@@ -4069,21 +4162,24 @@ class CrispInstructIR:
         Returns:
             output_ndarray uint8 shape (height, width, 3).
         """
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        flat = _restoration_rgb_pixels(pixels, width, height, allow_extra=True)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
 
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
 
-        rc = self._lib.crispembed_instructir_process(
-            self._ctx, task, px_ptr, width, height,
-            ctypes.byref(out_ptr),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("InstructIR processing failed")
+        try:
+            rc = self._lib.crispembed_instructir_process(
+                self._ctx, task, px_ptr, width, height,
+                ctypes.byref(out_ptr),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("InstructIR processing failed")
 
-        buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
-        self._lib.crispembed_instructir_free_image(out_ptr)
-        return buf.reshape(height, width, 3)
+            buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
+            return buf.reshape(height, width, 3)
+        finally:
+            if out_ptr:
+                self._lib.crispembed_instructir_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
@@ -4139,28 +4235,32 @@ class CrispAdaIR:
         """Restore an image (same resolution output).
 
         Args:
-            pixels: uint8 numpy array, flattened or shaped (H, W, 3).
+            pixels: RGB array, flattened or shaped (H, W, 3). At least
+                    width*height*3 values; extras are ignored. Converted to uint8.
             width: source image width in pixels.
             height: source image height in pixels.
 
         Returns:
             output_ndarray uint8 shape (height, width, 3).
         """
-        flat = np.asarray(pixels, dtype=np.uint8).flatten()
+        flat = _restoration_rgb_pixels(pixels, width, height, allow_extra=True)
         px_ptr = flat.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
 
         out_ptr = ctypes.POINTER(ctypes.c_uint8)()
 
-        rc = self._lib.crispembed_adair_process(
-            self._ctx, px_ptr, width, height,
-            ctypes.byref(out_ptr),
-        )
-        if rc != 0 or not out_ptr:
-            raise RuntimeError("AdaIR restoration failed")
+        try:
+            rc = self._lib.crispembed_adair_process(
+                self._ctx, px_ptr, width, height,
+                ctypes.byref(out_ptr),
+            )
+            if rc != 0 or not out_ptr:
+                raise RuntimeError("AdaIR restoration failed")
 
-        buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
-        self._lib.crispembed_adair_free_image(out_ptr)
-        return buf.reshape(height, width, 3)
+            buf = np.ctypeslib.as_array(out_ptr, shape=(height * width * 3,)).copy()
+            return buf.reshape(height, width, 3)
+        finally:
+            if out_ptr:
+                self._lib.crispembed_adair_free_image(out_ptr)
 
     def __del__(self):
         if hasattr(self, '_ctx') and self._ctx:
@@ -4252,8 +4352,19 @@ def _setup_ocr_orchestrator_signatures(lib):
     ]
     lib.crispembed_ocr_pipeline_run.restype = ctypes.POINTER(_CrispOcrResult)
 
+    error = getattr(lib, "crispembed_ocr_pipeline_last_error", None)
+    if error is not None:
+        error.argtypes = [ctypes.c_void_p]
+        error.restype = ctypes.c_char_p
+
     lib.crispembed_ocr_pipeline_free.argtypes = [ctypes.c_void_p]
     lib.crispembed_ocr_pipeline_free.restype = None
+
+    # Additive API: older native libraries still support the existing run path.
+    review = getattr(lib, "crispembed_ocr_pipeline_review_json", None)
+    if review is not None:
+        review.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
+        review.restype = ctypes.POINTER(ctypes.c_char)
 
     lib.crispembed_ocr_pipeline_region_rec_confidence.argtypes = [
         ctypes.c_void_p, ctypes.c_int]
@@ -4359,6 +4470,11 @@ class CrispOcrOrchestrator:
         ptr = self._lib.crispembed_ocr_pipeline_run(
             self._ctx, str(image_path).encode("utf-8"),
             ctypes.byref(n), ctypes.byref(full_text), ctypes.byref(mean_conf))
+        if full_text.value is None:
+            error = getattr(self._lib, "crispembed_ocr_pipeline_last_error", None)
+            detail = error(self._ctx) if error is not None else None
+            raise RuntimeError(detail.decode("utf-8", "replace") if detail else
+                               "OCR pipeline recognition failed")
 
         regions = []
         for i in range(n.value):
@@ -4389,17 +4505,34 @@ class CrispOcrOrchestrator:
         return float(self._lib.crispembed_ocr_pipeline_region_rec_confidence(
             self._ctx, ctypes.c_int(region_idx)))
 
+    def review_snapshot(self) -> Optional[dict]:
+        """Copy the versioned OCR review snapshot after run().
+
+        Returns None before a run, on native serialization failure, or when the
+        loaded native library predates this additive accessor. Geometry and
+        confidence availability/units are explicit; sequence scores must not be
+        treated as character offsets. The returned dictionary owns its data.
+        """
+        review = getattr(self._lib, "crispembed_ocr_pipeline_review_json", None)
+        if review is None or not self._ctx:
+            return None
+        length = ctypes.c_int(0)
+        pointer = review(self._ctx, ctypes.byref(length))
+        if not pointer or length.value <= 0:
+            return None
+        return json.loads(ctypes.string_at(pointer, length.value).decode("utf-8"))
+
     def region_char_conf(self, region_idx: int) -> np.ndarray:
-        """Return per-character confidence scores for a region.
+        """Return legacy sequence confidence scores for a region.
 
         Args:
             region_idx: Zero-based index into the regions array from the last
                 ``run()`` call.
 
         Returns:
-            numpy float32 array of per-character confidence scores. Returns an
-            empty array when the recognizer does not expose character-level
-            confidence or the index is out of range.
+            numpy float32 array of engine-dependent character or token scores.
+            Text offsets are not certified; use review_snapshot() for provenance.
+            Returns an empty array when unavailable or the index is out of range.
         """
         out_len = ctypes.c_int(0)
         ptr = self._lib.crispembed_ocr_pipeline_region_char_conf(
@@ -4461,11 +4594,24 @@ def _setup_preproc_signatures(lib):
     lib.crispembed_ocr_render.restype = ctypes.c_void_p
 
 
+def _preprocess_gray_pixels(gray, w, h):
+    """Make the native w*h byte image agree with NumPy's logical pixels."""
+    int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+    if any(not isinstance(value, (int, np.integer)) or value <= 0 or value > int_max
+           for value in (w, h)):
+        raise ValueError("width and height must be positive C int dimensions")
+    pixels = np.asarray(gray, dtype=np.uint8)
+    if pixels.size != int(w) * int(h):
+        raise ValueError("grayscale pixels must contain exactly width * height values")
+    return np.ascontiguousarray(pixels).reshape(int(h), int(w))
+
+
 class CrispPreprocess:
     """Classical document preprocessing  - model-free, CPU-only.
 
     Provides dewarp, deskew, adaptive binarization, background normalization,
-    and despeckle on grayscale uint8 images.
+    and despeckle on grayscale images. Inputs are converted to contiguous uint8
+    pixels; flat arrays and NumPy views are accepted with matching w*h values.
 
     Usage::
 
@@ -4500,7 +4646,8 @@ class CrispPreprocess:
 
     def dewarp(self, gray: np.ndarray, w: int, h: int) -> np.ndarray:
         """Dewarp a grayscale page image. Returns dewarped uint8 array."""
-        out = np.zeros(w * h, dtype=np.uint8)
+        gray = _preprocess_gray_pixels(gray, w, h)
+        out = np.zeros(int(w) * int(h), dtype=np.uint8)
         ow, oh = ctypes.c_int(0), ctypes.c_int(0)
         ret = self._lib.crispembed_dewarp(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
@@ -4509,11 +4656,15 @@ class CrispPreprocess:
             ctypes.byref(ow), ctypes.byref(oh))
         if ret != 0:
             return gray.copy()
-        return out.reshape(oh.value, ow.value)
+        ow, oh = ow.value, oh.value
+        if ow <= 0 or oh <= 0 or ow * oh > out.size:
+            raise RuntimeError("Dewarp returned invalid output dimensions")
+        return out[:ow * oh].reshape(oh, ow)
 
     def tps_dewarp(self, gray: np.ndarray, w: int, h: int, model_path: str) -> np.ndarray:
         """TPS auto-dewarp using a learned localizer model (GGUF). Returns dewarped uint8 array."""
-        out = np.zeros(w * h, dtype=np.uint8)
+        gray = _preprocess_gray_pixels(gray, w, h)
+        out = np.zeros(int(w) * int(h), dtype=np.uint8)
         ret = self._lib.crispembed_tps_auto_dewarp(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
             w, h,
@@ -4525,6 +4676,7 @@ class CrispPreprocess:
 
     def find_skew(self, gray: np.ndarray, w: int, h: int) -> tuple:
         """Find skew angle in degrees. Returns (angle, confidence)."""
+        gray = _preprocess_gray_pixels(gray, w, h)
         angle, conf = ctypes.c_float(0), ctypes.c_float(0)
         self._lib.crispembed_find_skew(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
@@ -4533,7 +4685,8 @@ class CrispPreprocess:
 
     def adaptive_binarize(self, gray: np.ndarray, w: int, h: int) -> np.ndarray:
         """Adaptive Otsu binarization. Returns uint8 array (0/255)."""
-        out = np.zeros(w * h, dtype=np.uint8)
+        gray = _preprocess_gray_pixels(gray, w, h)
+        out = np.zeros(int(w) * int(h), dtype=np.uint8)
         self._lib.crispembed_adaptive_binarize(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
             w, h, out.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)))
@@ -4541,7 +4694,8 @@ class CrispPreprocess:
 
     def background_norm(self, gray: np.ndarray, w: int, h: int) -> np.ndarray:
         """Normalize background (handle gradients/shadows). Returns uint8."""
-        out = np.zeros(w * h, dtype=np.uint8)
+        gray = _preprocess_gray_pixels(gray, w, h)
+        out = np.zeros(int(w) * int(h), dtype=np.uint8)
         self._lib.crispembed_background_norm(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
             w, h, out.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)))
@@ -4550,7 +4704,8 @@ class CrispPreprocess:
     def despeckle(self, gray: np.ndarray, w: int, h: int,
                   max_w: int = 5, max_h: int = 5) -> np.ndarray:
         """Remove small noise components. Returns uint8 (0/255)."""
-        out = np.zeros(w * h, dtype=np.uint8)
+        gray = _preprocess_gray_pixels(gray, w, h)
+        out = np.zeros(int(w) * int(h), dtype=np.uint8)
         self._lib.crispembed_despeckle(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
             w, h, max_w, max_h,
@@ -4559,7 +4714,18 @@ class CrispPreprocess:
 
     def cc_detect(self, gray: np.ndarray, w: int, h: int) -> list:
         """Detect text lines using connected components (model-free).
-        Returns list of dicts with x, y, w, h keys."""
+        Returns list of dicts with x, y, w, h keys.
+        Requires a native library exposing crispembed_cc_detect_free.
+        """
+        gray = _preprocess_gray_pixels(gray, w, h)
+        try:
+            free_results = self._lib.crispembed_cc_detect_free
+        except AttributeError:
+            raise RuntimeError(
+                "CC detection requires a native library with crispembed_cc_detect_free; "
+                "update the native library") from None
+        free_results.argtypes = [ctypes.POINTER(_CrispOcrResult)]
+        free_results.restype = None
         self._lib.crispembed_cc_detect.argtypes = [
             ctypes.POINTER(ctypes.c_uint8), ctypes.c_int, ctypes.c_int,
             ctypes.POINTER(ctypes.c_int)]
@@ -4568,13 +4734,17 @@ class CrispPreprocess:
         ptr = self._lib.crispembed_cc_detect(
             gray.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8)),
             w, h, ctypes.byref(n))
-        results = []
-        for i in range(n.value):
-            r = ptr[i]
-            results.append({"x": r.x, "y": r.y, "w": r.w, "h": r.h})
-        if ptr and n.value > 0:
-            ctypes.cdll.LoadLibrary("libc.so.6").free(ptr)
-        return results
+        try:
+            if n.value < 0 or (n.value > 0 and not ptr):
+                raise RuntimeError("CC detection returned invalid result count")
+            results = []
+            for i in range(n.value):
+                r = ptr[i]
+                results.append({"x": r.x, "y": r.y, "w": r.w, "h": r.h})
+            return results
+        finally:
+            if ptr:
+                free_results(ptr)
 
 
 def _setup_ocr_render_signatures(lib):
@@ -4669,7 +4839,9 @@ class CrispPix2Struct:
         """Generate text from raw RGB pixel bytes.
 
         Args:
-            image_bytes: Raw RGB pixel data (row-major, length = width*height*3).
+            image_bytes: RGB bytes-like data in row-major order. At least
+                         width*height*3 bytes are required; extra bytes are ignored.
+                         Noncontiguous buffer views are copied in logical order.
             width:  Image width in pixels.
             height: Image height in pixels.
             max_tokens: Maximum number of tokens to generate.
@@ -4677,7 +4849,19 @@ class CrispPix2Struct:
         Returns:
             The generated text string, or empty string on failure.
         """
-        buf = (ctypes.c_uint8 * len(image_bytes)).from_buffer_copy(image_bytes)
+        int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+        if any(not isinstance(value, (int, np.integer)) or value <= 0 or value > int_max
+               for value in (width, height)):
+            raise ValueError("width and height must be positive C int dimensions")
+        count = int(width) * int(height) * 3
+        if count > int_max:
+            raise ValueError("image dimensions exceed the native RGB index range")
+        view = memoryview(image_bytes)
+        if view.nbytes < count:
+            raise ValueError("image_bytes must contain at least width * height * 3 RGB bytes")
+        if not view.c_contiguous:
+            view = view.tobytes()
+        buf = (ctypes.c_uint8 * count).from_buffer_copy(view)
         ptr = self._lib.crispembed_pix2struct_generate(
             self._ctx, buf, width, height, max_tokens)
         if not ptr:
@@ -4702,6 +4886,27 @@ class CrispPix2Struct:
         if hasattr(self, '_ctx') and self._ctx:
             self._lib.crispembed_pix2struct_free(self._ctx)
             self._ctx = None
+
+
+def _vision_raw_pixels(image_bytes, width, height, channels, *, rgb_intermediate=False):
+    """Copy the required logical bytes after checking native image indexing."""
+    int_max = (1 << (ctypes.sizeof(ctypes.c_int) * 8 - 1)) - 1
+    if any(not isinstance(value, (int, np.integer)) or value <= 0 or value > int_max
+           for value in (width, height)):
+        raise ValueError("width and height must be positive C int dimensions")
+    if not isinstance(channels, (int, np.integer)) or channels not in (1, 3, 4):
+        raise ValueError("channels must be 1 (grayscale), 3 (RGB), or 4 (RGBA)")
+    area = int(width) * int(height)
+    index_channels = max(int(channels), 3) if rgb_intermediate else int(channels)
+    if area * index_channels > int_max:
+        raise ValueError("image dimensions exceed the native pixel index range")
+    count = area * int(channels)
+    view = memoryview(image_bytes)
+    if view.nbytes < count:
+        raise ValueError("image_bytes must contain at least width * height * channels bytes")
+    if not view.c_contiguous:
+        view = view.tobytes()
+    return (ctypes.c_uint8 * count).from_buffer_copy(view)
 
 
 def _setup_granite_vision_signatures(lib):
@@ -4766,16 +4971,18 @@ class CrispGraniteVision:
         """Recognize text from raw pixel bytes.
 
         Args:
-            image_bytes: Raw RGB(A) pixel data (row-major).
+            image_bytes: Row-major grayscale/RGB/RGBA bytes-like data. At least
+                         width*height*channels bytes are required; extras are ignored.
+                         Noncontiguous views are copied in logical order.
             width:  Image width in pixels.
             height: Image height in pixels.
-            channels: Number of channels (3=RGB, 4=RGBA).
+            channels: Number of channels (1=grayscale, 3=RGB, 4=RGBA).
             prompt: Optional prompt (None for default OCR prompt).
 
         Returns:
             The recognized text string, or empty string on failure.
         """
-        buf = (ctypes.c_uint8 * len(image_bytes)).from_buffer_copy(image_bytes)
+        buf = _vision_raw_pixels(image_bytes, width, height, channels)
         out_len = ctypes.c_int(0)
         prompt_bytes = prompt.encode("utf-8") if prompt else None
         ptr = self._lib.crispembed_granite_vision_recognize(
@@ -4851,15 +5058,17 @@ class CrispLightOnOCR:
         """Recognize text from raw pixel bytes.
 
         Args:
-            image_bytes: Raw RGB(A) pixel data (row-major).
+            image_bytes: Row-major grayscale/RGB/RGBA bytes-like data. At least
+                         width*height*channels bytes are required; extras are ignored.
+                         Noncontiguous views are copied in logical order.
             width:  Image width in pixels.
             height: Image height in pixels.
-            channels: Number of channels (3=RGB, 4=RGBA).
+            channels: Number of channels (1=grayscale, 3=RGB, 4=RGBA).
 
         Returns:
             The recognized text string, or empty string on failure.
         """
-        buf = (ctypes.c_uint8 * len(image_bytes)).from_buffer_copy(image_bytes)
+        buf = _vision_raw_pixels(image_bytes, width, height, channels, rgb_intermediate=True)
         out_len = ctypes.c_int(0)
         ptr = self._lib.crispembed_lightonocr_recognize(
             self._ctx, buf, width, height, channels, ctypes.byref(out_len))
@@ -4886,13 +5095,19 @@ def ocr_render(results: list, page_w: int, page_h: int, format: str = "text",
     Returns:
         Rendered string (or PDF bytes as string for "pdf" format).
     """
-    lib = _load_library(lib_path)
-    _setup_ocr_render_signatures(lib)
-    _setup_ocr_pipeline_signatures(lib)  # for _CrispOcrResult
-
     n = len(results)
     if n == 0:
         return ""
+    lib = _load_library(lib_path)
+    try:
+        free_output = lib.crispembed_ocr_render_free
+    except AttributeError:
+        raise RuntimeError(
+            "OCR rendering requires a native library with crispembed_ocr_render_free; "
+            "update the native library") from None
+    free_output.argtypes = [ctypes.c_void_p]
+    free_output.restype = None
+    _setup_ocr_render_signatures(lib)
 
     # Build C-compatible result array
     arr = (_CrispOcrResult * n)()
@@ -4913,6 +5128,7 @@ def ocr_render(results: list, page_w: int, page_h: int, format: str = "text",
     ptr = lib.crispembed_ocr_render(arr, n, page_w, page_h, fmt)
     if not ptr:
         return ""
-    result = ctypes.cast(ptr, ctypes.c_char_p).value.decode("utf-8", errors="replace")
-    ctypes.cdll.LoadLibrary("libc.so.6").free(ptr)
-    return result
+    try:
+        return ctypes.cast(ptr, ctypes.c_char_p).value.decode("utf-8", errors="replace")
+    finally:
+        free_output(ptr)

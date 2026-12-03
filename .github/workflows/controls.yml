@@ -8,10 +8,53 @@ name: Model-free controls
 # trigger (they take seconds), so no control is skipped that used to run.
 on:
   workflow_dispatch:
+  merge_group:
   push:
     branches: [main]
     paths:
       - '.github/workflows/controls.yml'
+      - 'VERSION'
+      - 'scripts/sync-version.py'
+      - 'scripts/bump-version.sh'
+      - 'python/pyproject.toml'
+      - 'python/crispembed/__init__.py'
+      - 'python/crispembed/_binding.py'
+      - 'tests/test_restoration_bindings.py'
+      - 'tests/test_same_size_restoration_bindings.py'
+      - 'tests/test_dat_tile_blending.py'
+      - 'tests/test_rust_dat_buffer_safety.py'
+      - 'src/dat_sr.cpp'
+      - 'src/dat_sr.h'
+      - 'tests/test_preprocess_bindings.py'
+      - 'tests/test_cc_detect_ownership.py'
+      - 'tests/test_ocr_render_ownership.py'
+      - 'tests/test_rust_grayscale_safety.py'
+      - 'tests/test_pix2struct_raw_binding.py'
+      - 'tests/test_vision_raw_bindings.py'
+      - 'tests/test_rust_vision_raw_safety.py'
+      - 'tests/test_rust_pix2struct_input.py'
+      - 'tests/test_rust_scan_cleanup_safety.py'
+      - 'tests/test_scan_cleanup_binding.py'
+      - 'tests/test_table_parse_binding.py'
+      - 'tests/test_rust_table_parse_safety.py'
+      - 'tests/test_table_parse_native_metadata.py'
+      - 'tests/test_table_parse_morph_failures.py'
+      - 'src/morph_fast.cpp'
+      - 'src/morph_fast.h'
+      - 'src/core/cpu_ops.h'
+      - 'src/table_parse.h'
+      - 'src/table_parse.cpp'
+      - 'src/scan_cleanup.h'
+      - 'src/scan_cleanup.cpp'
+      - 'src/ocr_render.h'
+      - 'src/crispembed.h'
+      - 'src/crispembed.cpp'
+      - 'src/cc_detect.h'
+      - 'crispembed-sys/src/lib.rs'
+      - 'crispembed/src/lib.rs'
+      - 'tests/test_version_sync.py'
+      - 'models/convert-teleocr-to-gguf.py'
+      - 'tests/test_teleocr_converter.py'
       - '.github/workflows/heavy-cpu.yml'
       - 'tools/ci-heavy/extract_ocr_nov4_evidence.py'
       - 'tools/ci-heavy/extract_ocr_followup_evidence.py'
@@ -22,6 +65,12 @@ on:
       # Versioned document diagnostics (stdlib; no model execution)
       - 'tools/ocr_document_eval.py'
       - 'tests/test_ocr_document_eval.py'
+      - 'tests/marker_corpus_ab.py'
+      - 'tests/test_marker_corpus_ab.py'
+      - 'tests/marker_glyphless_ab.py'
+      - 'tests/test_marker_glyphless_ab.py'
+      - 'tools/ocr-gold-corpus/fetch_marker_ab.py'
+      - 'tests/regression/marker/pdf-craft-corpus-v1.json'
       - 'models/convert-lightonocr-to-gguf.py'
       - 'models/lightonocr3*'
       - 'tools/*lightonocr3*.py'
@@ -42,6 +91,30 @@ on:
       - 'tools/ci-heavy/lighton3_pixtral_eps_ab.py'
       - 'docs/lighton3-pixtral-epsilon-ab-v1.json'
       - 'tests/fixtures/lightonocr3/**'
+      - 'tests/test_lightonocr3_4b_profile.py'
+      - 'tests/test_lightonocr3_4b_export.py'
+      # Bounded original-module/meta-schema reference, selected by full diff.
+      - 'CMakeLists.txt'
+      - 'VERSION'
+      - '.gitmodules'
+      - 'ggml'
+      - 'ggml/**'
+      - 'cmake/**'
+      - 'third_party/c2pa/**'
+      - 'src/qwen35_*.cpp'
+      - 'src/qwen35_*.h'
+      - 'src/crispembed_diff.h'
+      - 'src/core/**'
+      - 'include/**'
+      - 'tools/ci_selection.py'
+      - 'tools/lighton4b_ci.py'
+      - 'tests/test_lighton4b_ci.py'
+      - 'tools/ci-heavy/lighton4b_*.py'
+      - 'tools/lighton4b-gdn-requirements.txt'
+      - 'tests/test_lighton4b_gdn_reference.py'
+      - 'tests/test_lightonocr3_4b_export*.py'
+      - 'tests/test_qwen35_gdn_heads.cpp'
+      - 'tests/fixtures/lightonocr3-4b-source/**'
       - 'models/qwen35_xiaomi0_profile.py'
       - 'models/convert-qwen35-ocr-to-gguf.py'
       - 'tools/xiaomi0*.py'
@@ -116,6 +189,48 @@ on:
   pull_request:
     paths:
       - '.github/workflows/controls.yml'
+      - 'VERSION'
+      - 'scripts/sync-version.py'
+      - 'scripts/bump-version.sh'
+      - 'python/pyproject.toml'
+      - 'python/crispembed/__init__.py'
+      - 'python/crispembed/_binding.py'
+      - 'tests/test_restoration_bindings.py'
+      - 'tests/test_same_size_restoration_bindings.py'
+      - 'tests/test_dat_tile_blending.py'
+      - 'tests/test_rust_dat_buffer_safety.py'
+      - 'src/dat_sr.cpp'
+      - 'src/dat_sr.h'
+      - 'tests/test_preprocess_bindings.py'
+      - 'tests/test_cc_detect_ownership.py'
+      - 'tests/test_ocr_render_ownership.py'
+      - 'tests/test_rust_grayscale_safety.py'
+      - 'tests/test_pix2struct_raw_binding.py'
+      - 'tests/test_vision_raw_bindings.py'
+      - 'tests/test_rust_vision_raw_safety.py'
+      - 'tests/test_rust_pix2struct_input.py'
+      - 'tests/test_rust_scan_cleanup_safety.py'
+      - 'tests/test_scan_cleanup_binding.py'
+      - 'tests/test_table_parse_binding.py'
+      - 'tests/test_rust_table_parse_safety.py'
+      - 'tests/test_table_parse_native_metadata.py'
+      - 'tests/test_table_parse_morph_failures.py'
+      - 'src/morph_fast.cpp'
+      - 'src/morph_fast.h'
+      - 'src/core/cpu_ops.h'
+      - 'src/table_parse.h'
+      - 'src/table_parse.cpp'
+      - 'src/scan_cleanup.h'
+      - 'src/scan_cleanup.cpp'
+      - 'src/ocr_render.h'
+      - 'src/crispembed.h'
+      - 'src/crispembed.cpp'
+      - 'src/cc_detect.h'
+      - 'crispembed-sys/src/lib.rs'
+      - 'crispembed/src/lib.rs'
+      - 'tests/test_version_sync.py'
+      - 'models/convert-teleocr-to-gguf.py'
+      - 'tests/test_teleocr_converter.py'
       - '.github/workflows/heavy-cpu.yml'
       - 'tools/ci-heavy/extract_ocr_nov4_evidence.py'
       - 'tools/ci-heavy/extract_ocr_followup_evidence.py'
@@ -126,6 +241,12 @@ on:
       # Versioned document diagnostics (stdlib; no model execution)
       - 'tools/ocr_document_eval.py'
       - 'tests/test_ocr_document_eval.py'
+      - 'tests/marker_corpus_ab.py'
+      - 'tests/test_marker_corpus_ab.py'
+      - 'tests/marker_glyphless_ab.py'
+      - 'tests/test_marker_glyphless_ab.py'
+      - 'tools/ocr-gold-corpus/fetch_marker_ab.py'
+      - 'tests/regression/marker/pdf-craft-corpus-v1.json'
       - 'models/convert-lightonocr-to-gguf.py'
       - 'models/lightonocr3*'
       - 'tools/*lightonocr3*.py'
@@ -146,6 +267,30 @@ on:
       - 'tools/ci-heavy/lighton3_pixtral_eps_ab.py'
       - 'docs/lighton3-pixtral-epsilon-ab-v1.json'
       - 'tests/fixtures/lightonocr3/**'
+      - 'tests/test_lightonocr3_4b_profile.py'
+      - 'tests/test_lightonocr3_4b_export.py'
+      # Bounded original-module/meta-schema reference, selected by full diff.
+      - 'CMakeLists.txt'
+      - 'VERSION'
+      - '.gitmodules'
+      - 'ggml'
+      - 'ggml/**'
+      - 'cmake/**'
+      - 'third_party/c2pa/**'
+      - 'src/qwen35_*.cpp'
+      - 'src/qwen35_*.h'
+      - 'src/crispembed_diff.h'
+      - 'src/core/**'
+      - 'include/**'
+      - 'tools/ci_selection.py'
+      - 'tools/lighton4b_ci.py'
+      - 'tests/test_lighton4b_ci.py'
+      - 'tools/ci-heavy/lighton4b_*.py'
+      - 'tools/lighton4b-gdn-requirements.txt'
+      - 'tests/test_lighton4b_gdn_reference.py'
+      - 'tests/test_lightonocr3_4b_export*.py'
+      - 'tests/test_qwen35_gdn_heads.cpp'
+      - 'tests/fixtures/lightonocr3-4b-source/**'
       - 'models/qwen35_xiaomi0_profile.py'
       - 'models/convert-qwen35-ocr-to-gguf.py'
       - 'tools/xiaomi0*.py'
@@ -222,18 +367,22 @@ permissions:
 # Superseded pushes/PR updates on a branch cancel its older runs. Main pushes and
 # manual dispatches get one group per run, so they are never cancelled or dropped.
 concurrency:
-  group: controls-${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && github.run_id || github.ref }}
-  cancel-in-progress: true
-
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 jobs:
   controls:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      lighton4b_reference: ${{ steps.lighton4b-scope.outputs.run_reference }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Select bounded LightOn4B reference from complete changes
+        id: lighton4b-scope
+        run: python tools/lighton4b_ci.py --github-output "$GITHUB_OUTPUT"
       - name: Validate manual OCR workflow contexts and routing
         run: |
           archive="$RUNNER_TEMP/actionlint_1.7.7_linux_amd64.tar.gz"
@@ -243,6 +392,8 @@ jobs:
           echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  $archive" | sha256sum --check --strict
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" .github/workflows/heavy-cpu.yml .github/workflows/controls.yml
+      - name: Python package version synchronization
+        run: python tests/test_version_sync.py -v
       - name: UltraBERT source contract
         if: ${{ !cancelled() }}
         run: |
@@ -260,6 +411,13 @@ jobs:
       - name: OCR document structure and provenance controls
         if: ${{ !cancelled() }}
         run: python tests/test_ocr_document_eval.py -v
+
+      - name: Marker corpus geometry and source accounting controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_marker_corpus_ab.py -v
+
+      - name: Glyphless replay accounting controls (model-free)
+        run: python tests/test_marker_glyphless_ab.py -v
 
       - name: Retained OCR report extraction controls
         if: ${{ !cancelled() }}
@@ -281,6 +439,84 @@ jobs:
       - name: Install small numerical-control dependency
         if: ${{ !cancelled() }}
         run: python -m pip install numpy==2.3.5
+
+      - name: Python SwinIR and SCUNet restoration API controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_restoration_bindings.py -v
+
+      - name: Python grayscale preprocessing buffer controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_preprocess_bindings.py -v
+
+      - name: CC detector native-interface allocation ownership
+        if: ${{ !cancelled() }}
+        run: python tests/test_cc_detect_ownership.py -v
+
+      - name: One-shot OCR renderer native-interface allocation ownership
+        if: ${{ !cancelled() }}
+        run: python tests/test_ocr_render_ownership.py -v
+
+      - name: Rust grayscale native-input safety
+        if: ${{ !cancelled() }}
+        run: python tests/test_rust_grayscale_safety.py -v
+
+      - name: Python Pix2Struct raw RGB buffer controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_pix2struct_raw_binding.py -v
+
+      - name: Rust DAT input, output geometry and ownership controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_rust_dat_buffer_safety.py -v
+
+      - name: DAT tiled blend and Python buffer ownership controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_dat_tile_blending.py -v
+
+      - name: Python Restormer, AdaIR and InstructIR buffer ownership controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_same_size_restoration_bindings.py -v
+
+      - name: Python Granite and LightOn raw buffer controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_vision_raw_bindings.py -v
+
+      - name: Rust Granite and LightOn raw buffer controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_rust_vision_raw_safety.py -v
+
+      - name: Rust Pix2Struct RGB and explicit RGBA input controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_rust_pix2struct_input.py -v
+
+      - name: Rust scan cleanup buffer and output ownership controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_rust_scan_cleanup_safety.py -v
+
+      - name: Python scan cleanup image and error ownership controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_scan_cleanup_binding.py -v
+
+      - name: Python table parser buffer and HTML ownership controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_table_parse_binding.py -v
+
+      - name: Rust table parser input and native status controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_rust_table_parse_safety.py -v
+
+      - name: Native table parser metadata and arithmetic controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_table_parse_native_metadata.py -v
+
+      - name: Native table morphology allocation failure controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_table_parse_morph_failures.py -v
+
+      - name: TeleOCR synthetic GGUF conversion and inherited license metadata
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install gguf==0.19.0
+          python -m unittest discover -s tests -p test_teleocr_converter.py -v
 
       - name: OvisOCR3 separate document task and preserved plain OCR failure
         if: ${{ !cancelled() }}
@@ -307,6 +543,18 @@ jobs:
           python tests/test_lighton3_kv_remaining.py -v
           python tests/test_validate_lighton3_eps_first.py -v
 
+      - name: LightOnOCR-3-4B source preflight controls
+        if: ${{ !cancelled() }}
+        run: python tests/test_lightonocr3_4b_profile.py -v
+
+      - name: LightOnOCR-3-4B export and component protocol controls
+        if: ${{ !cancelled() }}
+        run: |
+          python tests/test_lightonocr3_4b_export.py -v
+          python tests/test_lightonocr3_4b_export_meta.py -v
+          python tests/test_lighton4b_gdn_reference.py -v
+          python tests/test_lighton4b_ci.py -v
+
       - name: Xiaomi OCR0 exact source, task and layout controls
         if: ${{ !cancelled() }}
         run: |
@@ -317,3 +565,53 @@ jobs:
       - name: Nemotron processor-reference receipt controls
         if: ${{ !cancelled() }}
         run: python tests/test_nemotron_parse_frontend.py -v
+
+  lighton4b-reference:
+    name: LightOn4B original meta schema and GDN components
+    needs: controls
+    if: needs.controls.outputs.lighton4b_reference == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare isolated pinned CPU reference environment
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/lighton4b-reference/environment"
+          python -m venv "$RUNNER_TEMP/lighton4b-reference-venv"
+          "$RUNNER_TEMP/lighton4b-reference-venv/bin/python" -m pip install \
+            --disable-pip-version-check --report "$RUNNER_TEMP/lighton4b-reference/environment/resolution.json" \
+            -r tools/lighton4b-gdn-requirements.txt
+          "$RUNNER_TEMP/lighton4b-reference-venv/bin/python" -m pip check | tee "$RUNNER_TEMP/lighton4b-reference/environment/pip-check.txt"
+          "$RUNNER_TEMP/lighton4b-reference-venv/bin/python" -m pip freeze > "$RUNNER_TEMP/lighton4b-reference/environment/installed.txt"
+      - name: Observe actual original 4B meta schema without checkpoint weights
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          "$RUNNER_TEMP/lighton4b-reference-venv/bin/python" tools/ci-heavy/lighton4b_export_meta.py \
+            --output "$RUNNER_TEMP/lighton4b-reference/meta/export-meta.json"
+      - name: Freeze original components then compare native recurrence and caches
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          "$RUNNER_TEMP/lighton4b-reference-venv/bin/python" tools/ci-heavy/lighton4b_gdn_reference.py \
+            --output "$RUNNER_TEMP/lighton4b-reference/gdn" \
+            --build-dir "$RUNNER_TEMP/lighton4b-gdn-build"
+      - name: Retain original and native component evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighton4b-components-${{ github.run_id }}
+          path: ${{ runner.temp }}/lighton4b-reference/
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 6

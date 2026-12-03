@@ -4,6 +4,7 @@
 // Image/task conventions match CrispEmbed tools/teleocr_parse.py; no Python
 // interpreter, Surya model, external executable or network request is used.
 #include "marker_backend.h"
+#include "marker_artifact.h"
 
 #include "core/env_gate.h"
 #include "core/gguf_loader.h"
@@ -245,7 +246,7 @@ struct pdf_api {
 #else
     void * module = nullptr;
 #endif
-    std::string path;
+    std::string path, loaded_sha256;
     bool initialized = false;
 #define PDF_FUNCTION(ret, name, ...)                                                                                   \
     using name##_fn = ret(MARKER_PDF_CALL *)(__VA_ARGS__);                                                             \
@@ -256,6 +257,7 @@ struct pdf_api {
     PDF_FUNCTION(void, FPDF_CloseDocument, void *);
     PDF_FUNCTION(unsigned long, FPDF_GetLastError);
     PDF_FUNCTION(int, FPDF_GetPageCount, void *);
+    PDF_FUNCTION(unsigned long, FPDF_GetPageLabel, void *, int, void *, unsigned long);
     PDF_FUNCTION(void *, FPDF_LoadPage, void *, int);
     PDF_FUNCTION(void, FPDF_ClosePage, void *);
     PDF_FUNCTION(double, FPDF_GetPageWidth, void *);
@@ -303,7 +305,8 @@ struct pdf_api {
         module = nullptr;
     }
 
-    explicit pdf_api(const std::string & canonical_path) : path(canonical_path) {
+    explicit pdf_api(const std::string & canonical_path, const std::string & digest)
+        : path(canonical_path), loaded_sha256(digest) {
         // The caller holds pdf_mutex() during construction.
 #if defined(_WIN32)
         module = LoadLibraryExW(std::filesystem::u8path(path).c_str(), nullptr,
@@ -315,6 +318,8 @@ struct pdf_api {
 #endif
         if (!module) fail("could not load the explicitly selected PDFium library");
         try {
+            if (!loaded_sha256.empty() && extraction_file_sha256(path) != loaded_sha256)
+                fail("PDFium library changed while loading");
 #define PDF_BIND(name) bind(name, #name)
             PDF_BIND(FPDF_InitLibrary);
             PDF_BIND(FPDF_DestroyLibrary);
@@ -322,6 +327,7 @@ struct pdf_api {
             PDF_BIND(FPDF_CloseDocument);
             PDF_BIND(FPDF_GetLastError);
             PDF_BIND(FPDF_GetPageCount);
+            bind(FPDF_GetPageLabel, "FPDF_GetPageLabel", false);
             PDF_BIND(FPDF_LoadPage);
             PDF_BIND(FPDF_ClosePage);
             PDF_BIND(FPDF_GetPageWidth);
@@ -369,6 +375,8 @@ std::shared_ptr<pdf_api> acquire_pdfium(const std::string & path) {
     if (error || !std::filesystem::is_regular_file(canonical, error) || error)
         fail("PDFium path must identify an existing native library file");
     const std::string key = canonical.u8string();
+    const bool identified = core_env::on("CRISPEMBED_MARKER_ARTIFACTS");
+    const auto digest = identified ? extraction_file_sha256(key) : std::string();
     std::unique_lock<std::mutex> lock(pdf_mutex());
     static std::weak_ptr<pdf_api> active;
     if (auto api = active.lock()) {
@@ -378,9 +386,13 @@ std::shared_ptr<pdf_api> acquire_pdfium(const std::string & path) {
             lock.unlock();
             fail("one PDFium library may be active at a time");
         }
+        if (identified && (api->loaded_sha256.empty() || api->loaded_sha256 != digest)) {
+            lock.unlock();
+            fail("active PDFium library identity is missing or changed; close existing providers before reloading");
+        }
         return api;
     }
-    auto api = std::make_shared<pdf_api>(key);
+    auto api = std::make_shared<pdf_api>(key, digest);
     active = api;
     return api;
 }
@@ -493,6 +505,15 @@ size_t monospace_spaces(pdf_api & api, void * text, int index, int count) {
     return static_cast<size_t>(rounded);
 }
 
+bool glyphless_ocr_font(const std::string & name) {
+    // PDF font names are case-sensitive. A subset tag is exactly six uppercase
+    // ASCII letters followed by '+', not an arbitrary suffix/substring match.
+    const std::string family = "GlyphLessFont";
+    if (name == family) return true;
+    return name.size() == family.size() + 7 && name[6] == '+' && name.compare(7, family.size(), family) == 0 &&
+           std::all_of(name.begin(), name.begin() + 6, [](char c) { return c >= 'A' && c <= 'Z'; });
+}
+
 } // namespace
 
 struct pdf_provider::impl {
@@ -527,6 +548,9 @@ pdf_provider::~pdf_provider() = default;
 int pdf_provider::page_count() const {
     return state->count;
 }
+std::string pdf_provider::library_sha256() const {
+    return state->api->loaded_sha256;
+}
 
 page pdf_provider::read_page(int index, bool extract_text) {
     if (index < 0 || index >= state->count) fail("PDF page index is out of range");
@@ -537,6 +561,54 @@ page pdf_provider::read_page(int index, bool extract_text) {
     out.index = index;
     out.extraction_method = extract_text ? "pdfium-text" : "none";
     page_dimensions(api, handle.value, out.width, out.height);
+    if (core_env::on("CRISPEMBED_MARKER_REFERENCES")) {
+        // Optional BSD PDFium ABI, public/fpdf_doc.h: length is bytes,
+        // including the UTF-16LE NUL terminator on every platform.
+        out.label_status = "unresolved";
+        if (api.FPDF_GetPageLabel) {
+            const auto size = api.FPDF_GetPageLabel(state->document, index, nullptr, 0);
+            if (size >= 2 && size <= 4096 && size % 2 == 0) {
+                std::vector<uint8_t> bytes(size, 0xff);
+                const auto actual = api.FPDF_GetPageLabel(state->document, index, bytes.data(), size);
+                bool valid = actual == size && bytes[size - 2] == 0 && bytes[size - 1] == 0;
+                std::string label;
+                for (size_t i = 0; valid && i + 2 < size; i += 2) {
+                    uint32_t cp = static_cast<uint32_t>(bytes[i]) | (static_cast<uint32_t>(bytes[i + 1]) << 8);
+                    if (cp >= 0xd800 && cp <= 0xdbff) {
+                        if (i + 4 >= size) {
+                            valid = false;
+                            break;
+                        }
+                        const uint32_t low =
+                            static_cast<uint32_t>(bytes[i + 2]) | (static_cast<uint32_t>(bytes[i + 3]) << 8);
+                        if (low < 0xdc00 || low > 0xdfff) {
+                            valid = false;
+                            break;
+                        }
+                        cp = 0x10000 + ((cp - 0xd800) << 10) + low - 0xdc00;
+                        i += 2;
+                    } else if (cp >= 0xdc00 && cp <= 0xdfff) {
+                        valid = false;
+                        break;
+                    }
+                    if (cp < 0x20 || cp == 0x7f) {
+                        valid = false;
+                        break;
+                    }
+                    append_utf8(label, cp);
+                }
+                if (valid) {
+                    out.printed_label = std::move(label);
+                    out.label_source = "pdfium-page-label";
+                    out.label_status = "resolved";
+                } else {
+                    out.warnings.push_back("Invalid PDF page-label encoding; physical page index retained.");
+                }
+            } else if (size) {
+                out.warnings.push_back("PDF page label exceeds bounds or has an invalid byte length.");
+            }
+        }
+    }
     if (!extract_text) return out;
     pdf_rectangle visible{};
     if (!api.FPDF_GetPageBoundingBox(handle.value, &visible) || !std::isfinite(visible.left) ||
@@ -583,7 +655,8 @@ page pdf_provider::read_page(int index, bool extract_text) {
     }
     line current;
     std::string pending_spaces;
-    int unmapped = 0, invalid_boxes = 0, restored_spaces = 0;
+    int unmapped = 0, invalid_boxes = 0, restored_spaces = 0, glyphless_styles = 0;
+    const bool glyphless_text = core_env::on("CRISPEMBED_MARKER_GLYPHLESS_TEXT");
     const auto flush = [&]() {
         if (!current.spans.empty()) out.text_lines.push_back(std::move(current));
         current = line{};
@@ -653,13 +726,21 @@ page pdf_provider::read_page(int index, bool extract_text) {
         const unsigned long required = api.FPDFText_GetFontInfo(text.value, character_index, font.data(),
                                                                 static_cast<unsigned long>(font.size()), &flags);
         font.back() = 0;
-        const std::string font_name = required > 0 && required <= font.size() ? lower_ascii(font.data()) : "";
+        const std::string original_font_name = required > 0 && required <= font.size() ? font.data() : "";
+        const std::string font_name = lower_ascii(original_font_name);
         const int weight = api.FPDFText_GetFontWeight ? api.FPDFText_GetFontWeight(text.value, character_index) : 0;
         bool bold = weight >= 700 || font_name.find("bold") != std::string::npos || (flags & (1 << 18));
         bool italic = (flags & 64) || font_name.find("italic") != std::string::npos ||
                       font_name.find("oblique") != std::string::npos;
         bool mono = (flags & 1) || font_name.find("mono") != std::string::npos ||
                     font_name.find("courier") != std::string::npos;
+        // The invisible OCR support font's fixed-pitch bit describes its dummy
+        // glyphs, not the photographed text. Do not infer Code from that bit.
+        // Keep glyph/line text, boxes, other styles and space reconstruction.
+        if (glyphless_text && mono && glyphless_ocr_font(original_font_name)) {
+            mono = false;
+            ++glyphless_styles;
+        }
         std::string url;
         const double center_x = (bounds.x0 + bounds.x1) * 0.5, center_y = (bounds.y0 + bounds.y1) * 0.5;
         for (const auto & link : links)
@@ -701,6 +782,9 @@ page pdf_provider::read_page(int index, bool extract_text) {
     if (restored_spaces)
         out.warnings.push_back(std::to_string(restored_spaces) +
                                " collapsed monospace spaces restored from PDF glyph advances");
+    if (glyphless_styles)
+        out.warnings.push_back("Glyphless OCR font style is unknown; artificial monospace styling ignored for " +
+                               std::to_string(glyphless_styles) + " characters");
     return out;
 }
 

@@ -34,7 +34,11 @@ pub use oxr::Oxr;
 mod oxr_layout;
 pub use oxr_layout::OxrLayout;
 pub mod marker;
-pub use marker::{Marker, MarkerMode, MarkerOptions};
+pub use marker::{Marker, MarkerJobStatus, MarkerMode, MarkerOptions};
+pub mod photo;
+pub use photo::CrispScanPhoto;
+pub mod model_download;
+pub use model_download::{ModelDownloadFile, ModelDownloadInfo};
 
 pub mod moedern_text;
 pub use moedern_text::MoEdern;
@@ -47,6 +51,22 @@ pub struct ModelInfo {
     pub size: String,
     pub license: String,
     pub model_card_url: String,
+}
+
+/// Licence facts for one registry entry, from `crispembed_model_license_info`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelLicenseInfo {
+    /// Canonical registry name the queried name resolved to.
+    pub name: String,
+    /// SPDX-style licence tag, e.g. `cc-by-nc-4.0`. Pass this to
+    /// [`CrispEmbed::resolve_model_accepting`] after the user consented.
+    pub spdx: String,
+    /// Upstream model card URL, where the licence terms are published.
+    pub model_card_url: String,
+    /// Human-readable registry description.
+    pub display_name: String,
+    /// True when a download needs explicit acceptance of `spdx`.
+    pub requires_acceptance: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -139,6 +159,72 @@ impl CrispEmbed {
     }
 
     pub fn resolve_model(model_path: &str, auto_download: Option<bool>) -> Result<String, String> {
+        Self::resolve_model_inner(model_path, auto_download, None)
+    }
+
+    /// Resolve like [`CrispEmbed::resolve_model`], accepting exactly the one
+    /// licence `accepted_spdx` for this call only (typically
+    /// [`ModelLicenseInfo::spdx`] after the user consented to this model).
+    /// `"all"`, `"*"` and an empty tag are refused; a model under a different
+    /// licence is refused; nothing is stored and no environment variable is
+    /// set.
+    pub fn resolve_model_accepting(
+        model_path: &str,
+        auto_download: Option<bool>,
+        accepted_spdx: &str,
+    ) -> Result<String, String> {
+        if accepted_spdx.is_empty() || accepted_spdx == "all" || accepted_spdx == "*" {
+            return Err(format!(
+                "resolve_model_accepting needs one exact licence tag, got '{accepted_spdx}'"
+            ));
+        }
+        Self::resolve_model_inner(model_path, auto_download, Some(accepted_spdx))
+    }
+
+    /// Licence facts of the registry entry `model_name` resolves to (the same
+    /// entry [`CrispEmbed::resolve_model`] would fetch). `None` when the name
+    /// is not in the registry.
+    pub fn model_license_info(model_name: &str) -> Option<ModelLicenseInfo> {
+        let arg = CString::new(model_name).ok()?;
+        let mut name: *const c_char = std::ptr::null();
+        let mut spdx: *const c_char = std::ptr::null();
+        let mut card: *const c_char = std::ptr::null();
+        let mut display: *const c_char = std::ptr::null();
+        let rc = unsafe {
+            crispembed_sys::crispembed_model_license_info(
+                arg.as_ptr(),
+                &mut name,
+                &mut spdx,
+                &mut card,
+                &mut display,
+            )
+        };
+        if rc < 0 {
+            return None;
+        }
+        let read = |ptr: *const c_char| {
+            if ptr.is_null() {
+                String::new()
+            } else {
+                unsafe { CStr::from_ptr(ptr) }
+                    .to_string_lossy()
+                    .into_owned()
+            }
+        };
+        Some(ModelLicenseInfo {
+            name: read(name),
+            spdx: read(spdx),
+            model_card_url: read(card),
+            display_name: read(display),
+            requires_acceptance: rc == 1,
+        })
+    }
+
+    fn resolve_model_inner(
+        model_path: &str,
+        auto_download: Option<bool>,
+        accepted_spdx: Option<&str>,
+    ) -> Result<String, String> {
         let should_download = auto_download.unwrap_or_else(|| {
             !model_path.contains(".gguf") && !model_path.contains('/') && !model_path.contains('\\')
         });
@@ -176,11 +262,19 @@ impl CrispEmbed {
         }
 
         let arg = CString::new(model_path).map_err(|e| format!("invalid model path: {e}"))?;
-        let ptr = unsafe {
-            crispembed_sys::crispembed_resolve_model(
-                arg.as_ptr(),
-                if should_download { 1 } else { 0 },
-            )
+        let download = if should_download { 1 } else { 0 };
+        let ptr = match accepted_spdx {
+            None => unsafe { crispembed_sys::crispembed_resolve_model(arg.as_ptr(), download) },
+            Some(spdx) => {
+                let spdx = CString::new(spdx).map_err(|e| format!("invalid licence tag: {e}"))?;
+                unsafe {
+                    crispembed_sys::crispembed_resolve_model_accepting(
+                        arg.as_ptr(),
+                        download,
+                        spdx.as_ptr(),
+                    )
+                }
+            }
         };
         if ptr.is_null() {
             return Err(format!("could not resolve model '{model_path}'"));
@@ -225,6 +319,12 @@ impl CrispEmbed {
                 .to_string_lossy()
                 .into_owned()
         }
+    }
+
+    /// Read exact registered URLs, optional pins and companions without IO.
+    /// This does not download a model or accept its license.
+    pub fn model_download_info(exact_name: &str) -> Result<Option<ModelDownloadInfo>, String> {
+        model_download::model_download_info(exact_name)
     }
 
     pub fn list_models() -> Vec<ModelInfo> {
@@ -1872,6 +1972,34 @@ impl Drop for CrispNER {
 // Scan Cleanup
 // ---------------------------------------------------------------------------
 
+fn scan_cleanup_input_count(
+    pixels: &[u8],
+    width: i32,
+    height: i32,
+    channels: i32,
+) -> Result<usize, String> {
+    if width <= 0 || height <= 0 || !matches!(channels, 1 | 3 | 4) {
+        return Err("scan cleanup requires positive dimensions and 1, 3 or 4 channels".into());
+    }
+    let area = width
+        .checked_mul(height)
+        .ok_or_else(|| "scan cleanup dimensions exceed the native image size limit".to_string())?;
+    // Native conversion indexes the input and allocates RGB output with signed ints.
+    area.checked_mul(3)
+        .ok_or_else(|| "scan cleanup dimensions exceed the native RGB size limit".to_string())?;
+    let count = area
+        .checked_mul(channels)
+        .ok_or_else(|| "scan cleanup input exceeds the native image size limit".to_string())?
+        as usize;
+    if pixels.len() < count {
+        return Err(format!(
+            "scan cleanup needs at least {count} bytes, got {}",
+            pixels.len()
+        ));
+    }
+    Ok(count)
+}
+
 /// Document scan preprocessing (deskew, crop, whiten, denoise).
 ///
 /// Tier 1 (classical): no model needed — pass `None` for model_path.
@@ -1891,7 +2019,10 @@ impl CrispScanCleanup {
     /// Create a scan cleanup context.
     /// model_path: None for tier-1 only, Some("nafnet.gguf") for tier 2.
     pub fn new(model_path: Option<&str>, n_threads: i32) -> Result<Self, String> {
-        let c_path = model_path.map(|p| std::ffi::CString::new(p).unwrap());
+        let c_path = model_path
+            .map(std::ffi::CString::new)
+            .transpose()
+            .map_err(|error| format!("invalid scan cleanup model path: {error}"))?;
         let ptr = c_path.as_ref().map_or(std::ptr::null(), |p| p.as_ptr());
         let ctx = unsafe { crispembed_sys::crispembed_scan_cleanup_init(ptr, n_threads) };
         if ctx.is_null() {
@@ -1900,7 +2031,9 @@ impl CrispScanCleanup {
         Ok(Self { ctx })
     }
 
-    /// Process a scan image. Input: RGB uint8 pixels (h * w * channels).
+    /// Process tightly packed uint8 gray/RGB/RGBA pixels (channels 1/3/4).
+    /// Extra input bytes are ignored. Invalid dimensions, native byte-count overflow
+    /// or a short buffer return Err before calling native code.
     /// Returns cleaned RGB pixels and (width, height).
     pub fn process(
         &self,
@@ -1909,6 +2042,7 @@ impl CrispScanCleanup {
         height: i32,
         channels: i32,
     ) -> Result<(Vec<u8>, i32, i32), String> {
+        scan_cleanup_input_count(pixels, width, height, channels)?;
         let params = unsafe { crispembed_sys::crispembed_scan_cleanup_defaults() };
         self.process_with_params(pixels, width, height, channels, params)
     }
@@ -1922,6 +2056,7 @@ impl CrispScanCleanup {
         channels: i32,
         params: crispembed_sys::ScanCleanupParams,
     ) -> Result<(Vec<u8>, i32, i32), String> {
+        scan_cleanup_input_count(pixels, width, height, channels)?;
         let mut out_ptr: *mut u8 = std::ptr::null_mut();
         let mut ow: i32 = 0;
         let mut oh: i32 = 0;
@@ -1940,19 +2075,33 @@ impl CrispScanCleanup {
             )
         };
 
+        struct OwnedCleanupImage(*mut u8);
+        impl Drop for OwnedCleanupImage {
+            fn drop(&mut self) {
+                if !self.0.is_null() {
+                    unsafe { crispembed_sys::crispembed_scan_cleanup_free_image(self.0) };
+                }
+            }
+        }
+        let _owned = OwnedCleanupImage(out_ptr);
         if rc != 0 || out_ptr.is_null() {
             return Err("Scan cleanup failed".into());
         }
 
-        let len = (ow * oh * 3) as usize;
+        let len = ow
+            .checked_mul(oh)
+            .and_then(|area| area.checked_mul(3))
+            .filter(|count| ow > 0 && oh > 0 && *count > 0)
+            .ok_or_else(|| "scan cleanup returned invalid output dimensions".to_string())?
+            as usize;
         let result = unsafe { std::slice::from_raw_parts(out_ptr, len).to_vec() };
-        unsafe { crispembed_sys::crispembed_scan_cleanup_free_image(out_ptr) };
 
         Ok((result, ow, oh))
     }
 
     /// Detect a two-up (double-page) book spread. Returns the gutter column to
-    /// split at, or `None` for a single page.
+    /// split at, or `None` for a single page or invalid input. Input follows
+    /// [`Self::process`], including channel and minimum-buffer requirements.
     pub fn detect_page_split(
         &self,
         pixels: &[u8],
@@ -1960,6 +2109,7 @@ impl CrispScanCleanup {
         height: i32,
         channels: i32,
     ) -> Option<i32> {
+        scan_cleanup_input_count(pixels, width, height, channels).ok()?;
         let sx = unsafe {
             crispembed_sys::crispembed_scan_cleanup_detect_page_split(
                 pixels.as_ptr(),
@@ -1976,7 +2126,8 @@ impl CrispScanCleanup {
     }
 
     /// Detect the printed content bounding box (trims blank margins). Returns
-    /// `(x0, y0, x1, y1)` with x1/y1 exclusive, or `None` for a blank page.
+    /// `(x0, y0, x1, y1)` with x1/y1 exclusive, or `None` for a blank page or
+    /// invalid input. Input follows [`Self::process`].
     pub fn content_bbox(
         &self,
         pixels: &[u8],
@@ -1984,6 +2135,7 @@ impl CrispScanCleanup {
         height: i32,
         channels: i32,
     ) -> Option<(i32, i32, i32, i32)> {
+        scan_cleanup_input_count(pixels, width, height, channels).ok()?;
         let (mut x0, mut y0, mut x1, mut y1) = (0i32, 0i32, 0i32, 0i32);
         let rc = unsafe {
             crispembed_sys::crispembed_scan_cleanup_content_bbox(
@@ -2528,6 +2680,9 @@ impl CrispDatSr {
         Ok(Self { ctx })
     }
 
+    /// Upscale a packed RGB slice; extra bytes after width*height*3 are ignored.
+    /// Invalid dimensions or short input return an error before native processing.
+    /// Tile values are forwarded unchanged, and output dimensions come from native.
     pub fn process(
         &self,
         pixels: &[u8],
@@ -2536,7 +2691,23 @@ impl CrispDatSr {
         tile_w: i32,
         tile_h: i32,
     ) -> Result<(Vec<u8>, i32, i32), String> {
-        let mut out_ptr: *mut u8 = std::ptr::null_mut();
+        let count = vision_image_len(width, height, 3, false)
+            .ok_or_else(|| "DAT SR input dimensions exceed the native RGB range".to_string())?;
+        if pixels.len() < count {
+            return Err(format!(
+                "DAT SR needs at least {count} RGB bytes, got {}",
+                pixels.len()
+            ));
+        }
+        struct OwnedDatImage(*mut u8);
+        impl Drop for OwnedDatImage {
+            fn drop(&mut self) {
+                if !self.0.is_null() {
+                    unsafe { crispembed_sys::crispembed_dat_sr_free_image(self.0) };
+                }
+            }
+        }
+        let mut output = OwnedDatImage(std::ptr::null_mut());
         let mut ow: i32 = 0;
         let mut oh: i32 = 0;
         let rc = unsafe {
@@ -2547,17 +2718,17 @@ impl CrispDatSr {
                 height,
                 tile_w,
                 tile_h,
-                &mut out_ptr,
+                &mut output.0,
                 &mut ow,
                 &mut oh,
             )
         };
-        if rc != 0 || out_ptr.is_null() {
+        if rc != 0 || output.0.is_null() {
             return Err("DAT SR processing failed".into());
         }
-        let len = (ow * oh * 3) as usize;
-        let result = unsafe { std::slice::from_raw_parts(out_ptr, len).to_vec() };
-        unsafe { crispembed_sys::crispembed_dat_sr_free_image(out_ptr) };
+        let len = vision_image_len(ow, oh, 3, false)
+            .ok_or_else(|| "DAT SR returned invalid output dimensions".to_string())?;
+        let result = unsafe { std::slice::from_raw_parts(output.0, len).to_vec() };
         Ok((result, ow, oh))
     }
 }
@@ -2662,8 +2833,9 @@ pub struct OcrPipelineRegion {
     pub confidence: f32,
     /// Recognition confidence (mean per-char softmax); 0 if unavailable.
     pub rec_confidence: f32,
-    /// Per-character confidence; empty when the recognizer doesn't expose it
-    /// (e.g. VLM engines). Aligns with `text`'s characters when present.
+    /// Legacy sequence confidence. Depending on the engine these are character
+    /// or token scores; they are not guaranteed to align with Unicode characters.
+    /// Use the review snapshot for units and availability before highlighting.
     pub char_conf: Vec<f32>,
 }
 
@@ -2856,13 +3028,12 @@ impl CrispOcrPipeline {
                 &mut mean_conf,
             )
         };
-        let full_text = if full_text_ptr.is_null() {
-            String::new()
-        } else {
-            unsafe { CStr::from_ptr(full_text_ptr) }
-                .to_string_lossy()
-                .into_owned()
-        };
+        if full_text_ptr.is_null() {
+            return Err("OCR pipeline recognition failed; see native diagnostics".into());
+        }
+        let full_text = unsafe { CStr::from_ptr(full_text_ptr) }
+            .to_string_lossy()
+            .into_owned();
         let mut order_n: std::os::raw::c_int = 0;
         let order_ptr = unsafe {
             crispembed_sys::crispembed_ocr_pipeline_reading_order(self.ctx, &mut order_n)
@@ -2935,6 +3106,28 @@ impl CrispOcrPipeline {
             reading_order,
             markdown,
         })
+    }
+
+    /// Copy the versioned JSON review snapshot from the most recent run.
+    ///
+    /// Includes geometry provenance, nullable confidence with source/units,
+    /// layout/tables/formulas, stage metrics, detected language and reading
+    /// order. No inference is performed. Returns None before a run or if the
+    /// native library cannot serialize the result. The returned string owns
+    /// its bytes and survives subsequent runs.
+    ///
+    /// Requires a library exposing crispembed_ocr_pipeline_review_json; use
+    /// the native library built from the same source as this Rust binding.
+    pub fn review_json(&self) -> Option<String> {
+        let mut length: std::os::raw::c_int = 0;
+        let ptr = unsafe {
+            crispembed_sys::crispembed_ocr_pipeline_review_json(self.ctx, &mut length)
+        };
+        if ptr.is_null() || length <= 0 {
+            return None;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), length as usize) };
+        std::str::from_utf8(bytes).ok().map(str::to_owned)
     }
 
     /// Return the ISO 639-1 language code detected by the LID model after the
@@ -3085,6 +3278,24 @@ impl Drop for CrispOcrPipeline {
     }
 }
 
+fn grayscale_image_len(gray: &[u8], width: i32, height: i32) -> Result<usize, String> {
+    if width <= 0 || height <= 0 {
+        return Err("grayscale width and height must be positive".into());
+    }
+    // The native image routines also multiply dimensions as signed C ints.
+    let count = width
+        .checked_mul(height)
+        .ok_or_else(|| "grayscale dimensions exceed the native image size limit".to_string())?
+        as usize;
+    if gray.len() < count {
+        return Err(format!(
+            "grayscale buffer needs at least {count} bytes, got {}",
+            gray.len()
+        ));
+    }
+    Ok(count)
+}
+
 // ── Classical Preprocessing ────────────────────────────────────────
 
 /// PDF DPI profiling -- analyse embedded images in a PDF page.
@@ -3103,9 +3314,11 @@ pub fn pdf_page_dpi(path: &str, page: i32) -> Result<(f32, i32), String> {
 }
 
 /// Dewarp a grayscale page image (straighten curved text lines).
-/// Returns the dewarped image as a Vec<u8>, or Err if dewarping failed.
+/// Uses the first width*height grayscale bytes; extra input bytes are ignored.
+/// Returns the dewarped image, or Err for invalid input/output sizes or dewarping failure.
 pub fn dewarp(gray: &[u8], width: i32, height: i32) -> Result<(Vec<u8>, i32, i32), String> {
-    let mut out = vec![0u8; (width * height) as usize];
+    let count = grayscale_image_len(gray, width, height)?;
+    let mut out = vec![0u8; count];
     let mut ow: i32 = 0;
     let mut oh: i32 = 0;
     let ret = unsafe {
@@ -3121,19 +3334,27 @@ pub fn dewarp(gray: &[u8], width: i32, height: i32) -> Result<(Vec<u8>, i32, i32
     if ret != 0 {
         return Err("dewarping failed (too few textlines?)".into());
     }
+    let output_count = ow
+        .checked_mul(oh)
+        .filter(|count| ow > 0 && oh > 0 && *count > 0 && (*count as usize) <= out.len())
+        .ok_or_else(|| "dewarping returned invalid output dimensions".to_string())?
+        as usize;
+    out.truncate(output_count);
     Ok((out, ow, oh))
 }
 
 /// TPS auto-dewarp using a learned localizer model (GGUF).
-/// Returns the dewarped image as a Vec<u8>, or Err if dewarping failed.
+/// Uses the first width*height grayscale bytes; extra input bytes are ignored.
+/// Returns the dewarped image, or Err for invalid input sizes or dewarping failure.
 pub fn tps_auto_dewarp(
     gray: &[u8],
     width: i32,
     height: i32,
     model_path: &str,
 ) -> Result<Vec<u8>, String> {
+    let count = grayscale_image_len(gray, width, height)?;
     let c_path = std::ffi::CString::new(model_path).map_err(|e| e.to_string())?;
-    let mut out = vec![0u8; (width * height) as usize];
+    let mut out = vec![0u8; count];
     let ret = unsafe {
         crispembed_sys::crispembed_tps_auto_dewarp(
             gray.as_ptr(),
@@ -3150,9 +3371,21 @@ pub fn tps_auto_dewarp(
 }
 
 /// Detect text line regions using connected components (model-free, GPU-free).
+/// Uses the first width*height grayscale bytes, ignoring extras. Invalid dimensions
+/// or a short buffer return an empty list without calling the native detector.
 pub fn cc_detect(gray: &[u8], width: i32, height: i32) -> Vec<OcrRegion> {
+    if grayscale_image_len(gray, width, height).is_err() {
+        return vec![];
+    }
+    struct OwnedCcResults(*mut crispembed_sys::CrispembedOcrResult);
+    impl Drop for OwnedCcResults {
+        fn drop(&mut self) {
+            unsafe { crispembed_sys::crispembed_cc_detect_free(self.0) };
+        }
+    }
     let mut n: i32 = 0;
     let ptr = unsafe { crispembed_sys::crispembed_cc_detect(gray.as_ptr(), width, height, &mut n) };
+    let _owned = OwnedCcResults(ptr);
     if ptr.is_null() || n <= 0 {
         return vec![];
     }
@@ -3169,8 +3402,13 @@ pub fn cc_detect(gray: &[u8], width: i32, height: i32) -> Vec<OcrRegion> {
             orientation_corrected: r.orientation_corrected != 0,
         });
     }
-    unsafe { libc::free(ptr as *mut std::ffi::c_void) };
     regions
+}
+
+fn table_parse_image_len(gray: &[u8], width: i32, height: i32) -> Option<usize> {
+    // Native morphology rounds each row to words using signed (width + 31).
+    width.checked_add(31)?;
+    grayscale_image_len(gray, width, height).ok()
 }
 
 /// Table structure recognition — parse a table image into HTML (rule-based
@@ -3194,21 +3432,32 @@ impl CrispTableParse {
     }
 
     /// Parse a grayscale table image (row-major `height × width`) into an HTML
-    /// `<table>` string. Returns `None` on failure.
+    /// `<table>` string. Uses the first width*height bytes, ignoring extras.
+    /// Invalid dimensions, native index overflow or short buffers return `None`
+    /// without calling the parser.
     pub fn to_html(&self, gray: &[u8], width: i32, height: i32) -> Option<String> {
+        table_parse_image_len(gray, width, height)?;
         let ptr = unsafe {
             crispembed_sys::crispembed_table_parse_to_html(self.ctx, gray.as_ptr(), width, height)
         };
         if ptr.is_null() {
             return None;
         }
+        struct OwnedTableHtml(*mut std::ffi::c_char);
+        impl Drop for OwnedTableHtml {
+            fn drop(&mut self) {
+                unsafe { crispembed_sys::crispembed_table_parse_free_string(self.0) };
+            }
+        }
+        let _owned = OwnedTableHtml(ptr);
         let s = unsafe { std::ffi::CStr::from_ptr(ptr).to_string_lossy().into_owned() };
-        unsafe { crispembed_sys::crispembed_table_parse_free_string(ptr) };
         Some(s)
     }
 
     /// Detect the grid dimensions (rows, cols) of a table image without OCR.
+    /// Input follows [`Self::to_html`]; invalid input returns `None` before FFI.
     pub fn detect_grid(gray: &[u8], width: i32, height: i32) -> Option<(i32, i32)> {
+        table_parse_image_len(gray, width, height)?;
         let mut rows: i32 = 0;
         let mut cols: i32 = 0;
         let rc = unsafe {
@@ -3443,7 +3692,10 @@ impl Drop for CrispKie {
 }
 
 /// Find the skew angle of a document image (degrees).
+/// Uses the first width*height grayscale bytes, ignoring extras. Invalid dimensions
+/// or a short buffer return Err without calling the native routine.
 pub fn find_skew(gray: &[u8], width: i32, height: i32) -> Result<(f32, f32), String> {
+    grayscale_image_len(gray, width, height)?;
     let mut angle: f32 = 0.0;
     let mut conf: f32 = 0.0;
     let ret = unsafe {
@@ -3499,8 +3751,14 @@ pub fn ocr_render(results: &[OcrRegion], page_w: i32, page_h: i32, format: &str)
     if ptr.is_null() {
         return None;
     }
+    struct OwnedRenderOutput(*mut std::ffi::c_char);
+    impl Drop for OwnedRenderOutput {
+        fn drop(&mut self) {
+            unsafe { crispembed_sys::crispembed_ocr_render_free(self.0) };
+        }
+    }
+    let _owned = OwnedRenderOutput(ptr);
     let s = unsafe { std::ffi::CStr::from_ptr(ptr).to_string_lossy().into_owned() };
-    unsafe { libc::free(ptr as *mut std::ffi::c_void) };
     Some(s)
 }
 
@@ -3513,42 +3771,159 @@ pub struct OcrRenderPageInput<'a> {
     pub image_path: Option<&'a str>,
 }
 
-/// Render one or more pages to **bytes** via the lower-level `ocr_render.h` API
-/// (`create → begin → add_page* → end → output_size`). Unlike [`ocr_render`]
-/// (one-shot, `String`, single-page, NUL-truncated), this is:
-///   - **binary-safe** — uses `output_size`, so searchable **PDF** works;
-///   - **multi-page** — emits a single document spanning all pages.
-///
-/// `format`: `"text"` | `"hocr"` | `"alto"` | `"pdf"`. Each region becomes a
-/// one-word line (the orchestrator emits region-level boxes). `pdfa` enables
-/// PDF/A-2b archival compliance (XMP metadata + sRGB OutputIntent) — only
-/// affects the `"pdf"` format; ignored otherwise. Returns `None` on
-/// allocation/render failure.
+/// Renderer capability bits: PDF=1, Unicode text=2, decoded raster images=4,
+/// PDF/A-2b archival conformance=8, explicit Unicode bidi layout=16, PDF writer=32.
+/// Does not load any recognition model.
+/// Requires the matching native library that exports this accessor.
+pub fn ocr_render_capabilities() -> u32 {
+    unsafe { crispembed_sys::crispembed_ocr_render_capabilities() }
+}
+
+/// Render a document to binary-safe bytes. Returns `None` on rendering errors.
+/// For actionable errors and physical PDF dimensions use
+/// [`ocr_render_pages_checked_with_sizes`]. PDF/A requests select PDF/A-2b.
 pub fn ocr_render_pages(pages: &[OcrRenderPageInput], format: &str, pdfa: bool) -> Option<Vec<u8>> {
+    ocr_render_pages_checked(pages, format, pdfa).ok()
+}
+
+/// Render pages with an owned error message on failure. The legacy pixel-to-point
+/// convention is retained; use the sized variant to preserve physical page size.
+pub fn ocr_render_pages_checked(
+    pages: &[OcrRenderPageInput],
+    format: &str,
+    pdfa: bool,
+) -> Result<Vec<u8>, String> {
+    ocr_render_pages_checked_with_sizes(pages, format, pdfa, None)
+}
+
+/// Render multi-page text/hOCR/ALTO/PDF without truncating Unicode or binary data.
+/// `sizes`, when present, contains one `(width_points, height_points)` per page.
+/// Images and text scale together from page pixels to these physical PDF sizes.
+/// One inch is 72 points. Existing input structs and C struct layouts are unchanged.
+/// NUL-containing text/paths and invalid coordinates fail rather than disappearing.
+/// Requires a matching native library. PDF/A requests select PDF/A-2b. The
+/// compatibility default rejects bidirectional text; use the options variant
+/// to explicitly enable Unicode 17 visual layout from logical OCR text.
+pub fn ocr_render_pages_checked_with_sizes(
+    pages: &[OcrRenderPageInput],
+    format: &str,
+    pdfa: bool,
+    sizes: Option<&[(f32, f32)]>,
+) -> Result<Vec<u8>, String> {
+    ocr_render_pages_checked_with_options(pages, format, pdfa, sizes, false)
+}
+
+/// Checked document rendering with explicit Unicode bidirectional PDF layout.
+/// `bidi` resolves paragraph direction, mixed scripts, numbers and isolates;
+/// region-level geometry is estimated, while source page images are preserved.
+/// `pdfa` requests PDF/A-2b, not PDF/UA or recovered editable typography.
+pub fn ocr_render_pages_checked_with_options(
+    pages: &[OcrRenderPageInput],
+    format: &str,
+    pdfa: bool,
+    sizes: Option<&[(f32, f32)]>,
+    bidi: bool,
+) -> Result<Vec<u8>, String> {
+    let renderer = ocr_render_document(pages, format, pdfa, sizes, bidi, |_| {})?;
+    let size = unsafe { crispembed_sys::ocr_render_output_size(renderer.0) };
+    let ptr = unsafe { crispembed_sys::ocr_render_output(renderer.0) } as *const u8;
+    Ok(if ptr.is_null() || size <= 0 {
+        Vec::new()
+    } else {
+        unsafe { std::slice::from_raw_parts(ptr, size as usize) }.to_vec()
+    })
+}
+
+struct OcrRendererGuard(*mut std::ffi::c_void);
+
+impl Drop for OcrRendererGuard {
+    fn drop(&mut self) {
+        unsafe { crispembed_sys::ocr_render_free(self.0) };
+    }
+}
+
+fn ocr_render_check(renderer: *mut std::ffi::c_void) -> Result<(), String> {
+    let error = unsafe { crispembed_sys::ocr_render_error(renderer) };
+    if error.is_null() {
+        Ok(())
+    } else {
+        Err(unsafe { CStr::from_ptr(error) }
+            .to_string_lossy()
+            .into_owned())
+    }
+}
+
+fn ocr_render_document(
+    pages: &[OcrRenderPageInput],
+    format: &str,
+    pdfa: bool,
+    sizes: Option<&[(f32, f32)]>,
+    bidi: bool,
+    configure: impl FnOnce(*mut std::ffi::c_void),
+) -> Result<OcrRendererGuard, String> {
+    if let Some(sizes) = sizes {
+        if sizes.len() != pages.len()
+            || sizes
+                .iter()
+                .any(|(w, h)| !w.is_finite() || !h.is_finite() || *w <= 0.0 || *h <= 0.0)
+        {
+            return Err("Supply one finite positive physical size per page".to_string());
+        }
+    }
+    for page in pages {
+        if page.regions.len() > i32::MAX as usize
+            || page.image_path.is_some_and(|p| p.contains('\0'))
+        {
+            return Err("Page count or image path is invalid".to_string());
+        }
+        for reg in page.regions {
+            if reg.text.contains('\0')
+                || [reg.x, reg.y, reg.w, reg.h]
+                    .iter()
+                    .any(|v| !v.is_finite() || *v < 0.0 || *v >= i32::MAX as f32)
+            {
+                return Err("OCR text contains NUL or a region has invalid coordinates".to_string());
+            }
+        }
+    }
     use crispembed_sys::{OcrRenderLine, OcrRenderPage, OcrRenderWord};
     let fmt = match format {
         "hocr" => 1,
         "alto" => 2,
         "pdf" => 3,
-        _ => 0,
+        "text" => 0,
+        _ => return Err(format!("Unsupported OCR export format: {format}")),
     };
     let r = unsafe { crispembed_sys::ocr_render_create(fmt) };
     if r.is_null() {
-        return None;
+        return Err("Could not allocate OCR renderer".to_string());
     }
-    // PDF/A-2b must be set before begin(); no-op for non-PDF formats.
+    let renderer = OcrRendererGuard(r);
     if pdfa {
         unsafe { crispembed_sys::ocr_render_set_pdfa(r, 1) };
     }
+    if bidi {
+        unsafe { crispembed_sys::ocr_render_set_pdf_bidi(r, 1) };
+    }
     unsafe { crispembed_sys::ocr_render_begin(r) };
+    configure(r);
+    ocr_render_check(r)?;
 
-    for page in pages {
+    for (page_index, page) in pages.iter().enumerate() {
+        if let Some(sizes) = sizes {
+            let (width, height) = sizes[page_index];
+            unsafe {
+                crispembed_sys::ocr_render_set_page_size_points(r, width as f64, height as f64)
+            };
+        }
         // Build per-page C structs. The renderer copies the data during
         // add_page, so these buffers only need to live for that call.
         let texts: Vec<std::ffi::CString> = page
             .regions
             .iter()
-            .map(|reg| std::ffi::CString::new(reg.text.as_str()).unwrap_or_default())
+            .map(|reg| {
+                std::ffi::CString::new(reg.text.as_str()).expect("NUL checked before allocation")
+            })
             .collect();
         let words: Vec<OcrRenderWord> = page
             .regions
@@ -3577,7 +3952,9 @@ pub fn ocr_render_pages(pages: &[OcrRenderPageInput], format: &str, pdfa: bool) 
                 h: reg.h as i32,
             })
             .collect();
-        let img = page.image_path.and_then(|p| std::ffi::CString::new(p).ok());
+        let img = page
+            .image_path
+            .map(|p| std::ffi::CString::new(p).expect("NUL checked before allocation"));
         let c_page = OcrRenderPage {
             lines: lines.as_ptr(),
             n_lines: lines.len() as i32,
@@ -3586,19 +3963,133 @@ pub fn ocr_render_pages(pages: &[OcrRenderPageInput], format: &str, pdfa: bool) 
             image_path: img.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
         };
         unsafe { crispembed_sys::ocr_render_add_page(r, &c_page) };
+        ocr_render_check(r)?;
         // texts/words/lines/img dropped here — safe (add_page copied).
     }
 
     unsafe { crispembed_sys::ocr_render_end(r) };
-    let size = unsafe { crispembed_sys::ocr_render_output_size(r) };
-    let ptr = unsafe { crispembed_sys::ocr_render_output(r) } as *const u8;
-    let bytes = if ptr.is_null() || size <= 0 {
-        Vec::new()
-    } else {
-        unsafe { std::slice::from_raw_parts(ptr, size as usize) }.to_vec()
+    ocr_render_check(r)?;
+    Ok(renderer)
+}
+
+struct OcrPdfWriteState<'a, W: std::io::Write> {
+    writer: &'a mut W,
+    error: Option<std::io::Error>,
+    written: u64,
+}
+
+unsafe extern "C" fn ocr_pdf_write_callback<W: std::io::Write>(
+    context: *mut std::ffi::c_void,
+    data: *const u8,
+    size: usize,
+) -> std::ffi::c_int {
+    // The state is exclusively borrowed for the synchronous native end call.
+    // No Rust panic or I/O error may unwind through the C ABI.
+    let state = unsafe { &mut *context.cast::<OcrPdfWriteState<'_, W>>() };
+    if state.error.is_some() {
+        return 1;
+    }
+    if size == 0 {
+        return 0;
+    }
+    if data.is_null() {
+        state.error = Some(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "PDF writer received a null slice",
+        ));
+        return 1;
+    }
+    let Some(total) = state.written.checked_add(size as u64) else {
+        state.error = Some(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "PDF writer byte counter overflow",
+        ));
+        return 1;
     };
-    unsafe { crispembed_sys::ocr_render_free(r) };
-    Some(bytes)
+    let bytes = unsafe { std::slice::from_raw_parts(data, size) };
+    let write = || -> std::io::Result<()> {
+        let mut remaining = bytes;
+        while !remaining.is_empty() {
+            // Preserve Interrupted as well as other I/O errors. write_all()
+            // retries it indefinitely, which can swallow caller cancellation.
+            let size = state.writer.write(remaining)?;
+            if size == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "PDF writer made no progress",
+                ));
+            }
+            remaining = &remaining[size..];
+        }
+        Ok(())
+    };
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)) {
+        Ok(Ok(())) => {
+            state.written = total;
+            0
+        }
+        Ok(Err(error)) => {
+            state.error = Some(error);
+            1
+        }
+        Err(payload) => {
+            // A custom panic payload may itself panic during Drop. Forget
+            // this exceptional payload so no second unwind crosses C.
+            std::mem::forget(payload);
+            state.error = Some(std::io::Error::other("PDF writer panicked"));
+            1
+        }
+    }
+}
+
+/// Stream a reviewed PDF synchronously into a caller-owned writer.
+///
+/// Requires native capability 32. `max_output_bytes` must be 4096..2147483648;
+/// 256 MiB is suitable for callers with that mobile-provider output ceiling.
+/// Page/text/layout limits and each page's decode/compression working memory
+/// still apply. The native renderer does not accumulate the whole PDF.
+///
+/// Original writer I/O errors, including Interrupted, are returned unchanged.
+/// Partial successful writes are completed; zero progress is WriteZero. Native validation and
+/// rendering errors become `InvalidData`; callback panics become `Other`.
+/// The writer is flushed before success. Use a temporary file and publish it
+/// only after success; a failure can leave a partial destination. No callback
+/// or borrow outlives this function, and this function does not close the writer.
+pub fn ocr_render_pdf_to_writer_checked<W: std::io::Write>(
+    pages: &[OcrRenderPageInput],
+    pdfa: bool,
+    sizes: Option<&[(f32, f32)]>,
+    bidi: bool,
+    max_output_bytes: u64,
+    writer: &mut W,
+) -> std::io::Result<u64> {
+    if ocr_render_capabilities() & 32 == 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "Native PDF streaming is unavailable",
+        ));
+    }
+    let mut state = OcrPdfWriteState {
+        writer,
+        error: None,
+        written: 0,
+    };
+    let context = (&mut state as *mut OcrPdfWriteState<'_, W>).cast();
+    let result = ocr_render_document(pages, "pdf", pdfa, sizes, bidi, |renderer| unsafe {
+        crispembed_sys::ocr_render_set_pdf_writer(
+            renderer,
+            Some(ocr_pdf_write_callback::<W>),
+            context,
+            max_output_bytes,
+        );
+    });
+    if let Some(error) = state.error.take() {
+        return Err(error);
+    }
+    // Release native page/layout metadata before flushing the caller's sink.
+    drop(result.map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidData, message))?);
+    state.writer.flush()?;
+    Ok(state.written)
 }
 
 // ---------------------------------------------------------------------------
@@ -4039,9 +4530,13 @@ impl CrispPix2Struct {
         Ok(Self { ctx })
     }
 
-    /// Generate text from a raw RGB/RGBA image buffer.
+    /// Generate text from a raw RGB image buffer.
     ///
-    /// - `image`      — row-major pixel bytes (RGB or RGBA).
+    /// Uses the first width*height*3 bytes; extra bytes are ignored. Channel count
+    /// is never inferred from length. Use [`Self::generate_rgba`] to drop alpha
+    /// from RGBA input, including buffers whose length is exactly width*height*4.
+    ///
+    /// - `image`      — row-major RGB pixel bytes.
     /// - `width`      — image width in pixels.
     /// - `height`     — image height in pixels.
     /// - `max_tokens` — maximum number of tokens to generate.
@@ -4055,6 +4550,13 @@ impl CrispPix2Struct {
         height: i32,
         max_tokens: i32,
     ) -> Option<String> {
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        let rgb_count = width.checked_mul(height)?.checked_mul(3)? as usize;
+        if image.len() < rgb_count {
+            return None;
+        }
         let ptr = unsafe {
             crispembed_sys::crispembed_pix2struct_generate(
                 self.ctx,
@@ -4073,6 +4575,34 @@ impl CrispPix2Struct {
             .to_string();
         unsafe { crispembed_sys::crispembed_pix2struct_free_text(ptr) };
         Some(s)
+    }
+
+    /// Generate text from RGBA pixels, ignoring alpha without compositing.
+    ///
+    /// Uses the first width*height*4 bytes and ignores any extras. Invalid
+    /// dimensions, native RGB-index overflow or a short buffer return None before
+    /// allocation or inference. Token limits and output behavior match [`Self::generate`].
+    pub fn generate_rgba(
+        &mut self,
+        image: &[u8],
+        width: i32,
+        height: i32,
+        max_tokens: i32,
+    ) -> Option<String> {
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        let area = width.checked_mul(height)?;
+        let rgb_count = area.checked_mul(3)? as usize;
+        let rgba_count = (area as usize).checked_mul(4)?;
+        if image.len() < rgba_count {
+            return None;
+        }
+        let mut rgb = Vec::with_capacity(rgb_count);
+        for pixel in image[..rgba_count].chunks_exact(4) {
+            rgb.extend_from_slice(&pixel[..3]);
+        }
+        self.generate(&rgb, width, height, max_tokens)
     }
 
     /// Encode image patches to hidden-state embeddings.
@@ -4121,6 +4651,23 @@ impl Drop for CrispPix2Struct {
 // Granite Vision OCR — LLaVA-Next (OCRBench 852)
 // ======================================================================
 
+fn vision_image_len(
+    width: i32,
+    height: i32,
+    channels: i32,
+    rgb_intermediate: bool,
+) -> Option<usize> {
+    if width <= 0 || height <= 0 || !matches!(channels, 1 | 3 | 4) {
+        return None;
+    }
+    let area = width.checked_mul(height)?;
+    let count = area.checked_mul(channels)?;
+    if rgb_intermediate {
+        area.checked_mul(3)?;
+    }
+    Some(count as usize)
+}
+
 /// Granite Vision OCR model (SigLIP ViT + Granite-3.1-2B decoder).
 ///
 /// Not `Sync` — do not share between threads. Each thread should hold its
@@ -4157,11 +4704,14 @@ impl CrispGraniteVision {
 
     /// Recognize text from raw pixel bytes.
     ///
-    /// - `pixels`   — row-major RGB(A) bytes.
+    /// - `pixels`   — row-major grayscale/RGB/RGBA bytes, at least width*height*channels.
+    ///                Extra bytes are ignored.
     /// - `width`    — image width in pixels.
     /// - `height`   — image height in pixels.
-    /// - `channels` — 3 (RGB) or 4 (RGBA).
+    /// - `channels` — 1 (grayscale), 3 (RGB) or 4 (RGBA).
     /// - `prompt`   — optional prompt; `None` for default OCR prompt.
+    ///
+    /// Invalid dimensions, unsupported channels, or short buffers return `None` before native code.
     pub fn recognize(
         &mut self,
         pixels: &[u8],
@@ -4170,6 +4720,9 @@ impl CrispGraniteVision {
         channels: i32,
         prompt: Option<&str>,
     ) -> Option<String> {
+        if pixels.len() < vision_image_len(width, height, channels, false)? {
+            return None;
+        }
         let prompt_c = prompt.map(|p| CString::new(p).ok()).flatten();
         let prompt_ptr = prompt_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
         let mut out_len: i32 = 0;
@@ -4236,10 +4789,13 @@ impl CrispLightOnOcr {
 
     /// Recognize text from raw pixel bytes.
     ///
-    /// - `pixels`   — row-major RGB(A) bytes.
+    /// - `pixels`   — row-major grayscale/RGB/RGBA bytes, at least width*height*channels.
+    ///                Extra bytes are ignored.
     /// - `width`    — image width in pixels.
     /// - `height`   — image height in pixels.
-    /// - `channels` — 3 (RGB) or 4 (RGBA).
+    /// - `channels` — 1 (grayscale), 3 (RGB) or 4 (RGBA).
+    ///
+    /// Invalid dimensions, unsupported channels, or short buffers return `None` before native code.
     pub fn recognize(
         &mut self,
         pixels: &[u8],
@@ -4247,6 +4803,9 @@ impl CrispLightOnOcr {
         height: i32,
         channels: i32,
     ) -> Option<String> {
+        if pixels.len() < vision_image_len(width, height, channels, true)? {
+            return None;
+        }
         let mut out_len: i32 = 0;
         let ptr = unsafe {
             crispembed_sys::crispembed_lightonocr_recognize(

@@ -54,6 +54,23 @@ class ModelInfo {
   });
 }
 
+/// Licence facts for one registry entry ([CrispEmbed.modelLicenseInfo]).
+class ModelLicenseInfo {
+  final String name;
+  final String spdx;
+  final String modelCardUrl;
+  final String displayName;
+  final bool requiresAcceptance;
+
+  const ModelLicenseInfo({
+    required this.name,
+    required this.spdx,
+    required this.modelCardUrl,
+    required this.displayName,
+    required this.requiresAcceptance,
+  });
+}
+
 /// Text embedding model using ggml inference.
 ///
 /// Supports dense embeddings, sparse retrieval (BGE-M3/SPLADE), ColBERT
@@ -158,8 +175,9 @@ class CrispEmbed {
     }
     if (state.any((v) => !v.isFinite) ||
         question.any((v) => !v.isFinite) ||
-        options.any((row) => row.any((v) => !v.isFinite)))
+        options.any((row) => row.any((v) => !v.isFinite))) {
       throw ArgumentError('Embeddings must be finite');
+    }
     final s = calloc<Float>(768),
         q = calloc<Float>(768),
         o = calloc<Float>(options.length * 768);
@@ -169,10 +187,14 @@ class CrispEmbed {
       s.asTypedList(768).setAll(0, state);
       q.asTypedList(768).setAll(0, question);
       final flat = o.asTypedList(options.length * 768);
-      for (var i = 0; i < options.length; ++i) flat.setAll(i * 768, options[i]);
+      for (var i = 0; i < options.length; ++i) {
+        flat.setAll(i * 768, options[i]);
+      }
       if (_decisionScoresFn!(
               _ctx, s, q, o, options.length, typeId, logits, probabilities) ==
-          0) throw StateError('Decision scoring failed');
+          0) {
+        throw StateError('Decision scoring failed');
+      }
       return {
         'logits': List<double>.from(logits.asTypedList(options.length)),
         'probabilities':
@@ -926,6 +948,63 @@ class CrispEmbed {
       return resolved;
     } finally {
       calloc.free(arg);
+    }
+  }
+
+  /// Resolve like [resolveModel], accepting exactly the one licence tag
+  /// [acceptedSpdx] for this call only. `all`, `*` and an empty tag are
+  /// refused, as is a model under a different licence. Never prompts.
+  static String resolveModelAccepting(String modelPath, String acceptedSpdx,
+      {String? libPath, bool? autoDownload}) {
+    if (acceptedSpdx.isEmpty || acceptedSpdx == 'all' || acceptedSpdx == '*') {
+      throw ArgumentError.value(
+          acceptedSpdx, 'acceptedSpdx', 'must be one exact licence tag');
+    }
+    final lib = _openNativeLib(libPath);
+    final fn = lib.lookupFunction<CrispembedResolveModelAcceptingNative,
+        CrispembedResolveModelAccepting>('crispembed_resolve_model_accepting');
+    final shouldDownload = autoDownload ??
+        (!modelPath.contains('.gguf') &&
+            !modelPath.contains('/') &&
+            !modelPath.contains('\\'));
+    final arg = modelPath.toNativeUtf8();
+    final spdx = acceptedSpdx.toNativeUtf8();
+    try {
+      final out = fn(arg, shouldDownload ? 1 : 0, spdx);
+      final resolved = out == nullptr ? '' : out.toDartString();
+      if (resolved.isEmpty) {
+        throw Exception('Could not resolve model: $modelPath');
+      }
+      return resolved;
+    } finally {
+      calloc.free(arg);
+      calloc.free(spdx);
+    }
+  }
+
+  /// Licence facts of the registry entry [modelName] resolves to, or `null`
+  /// when it is not in the registry.
+  static ModelLicenseInfo? modelLicenseInfo(String modelName,
+      {String? libPath}) {
+    final lib = _openNativeLib(libPath);
+    final fn = lib.lookupFunction<CrispembedModelLicenseInfoNative,
+        CrispembedModelLicenseInfo>('crispembed_model_license_info');
+    final arg = modelName.toNativeUtf8();
+    final outs = calloc<Pointer<Utf8>>(4);
+    try {
+      final rc = fn(arg, outs, outs + 1, outs + 2, outs + 3);
+      if (rc < 0) return null;
+      String read(int i) => outs[i] == nullptr ? '' : outs[i].toDartString();
+      return ModelLicenseInfo(
+        name: read(0),
+        spdx: read(1),
+        modelCardUrl: read(2),
+        displayName: read(3),
+        requiresAcceptance: rc == 1,
+      );
+    } finally {
+      calloc.free(arg);
+      calloc.free(outs);
     }
   }
 
@@ -2030,6 +2109,30 @@ class CrispLightOnOcr {
 // General OCR Pipeline (text detection + recognition)
 // ---------------------------------------------------------------------------
 
+// Mirror the complete public C record. dart:ffi supplies pointer alignment and
+// array stride for each ABI; manual byte offsets omit padding on 64-bit targets.
+final class _NativeOcrResult extends Struct {
+  @Float()
+  external double x;
+  @Float()
+  external double y;
+  @Float()
+  external double w;
+  @Float()
+  external double h;
+  @Float()
+  external double confidence;
+  external Pointer<Utf8> text;
+  @Int32()
+  external int textLen;
+  @Int32()
+  external int orientationCorrected;
+  @Int32()
+  external int orientationAngle;
+  @Float()
+  external double orientationConfidence;
+}
+
 /// Result from the general OCR pipeline (one detected text region).
 class OcrResult {
   final String text;
@@ -2108,32 +2211,18 @@ class CrispOcrPipeline {
 
     if (ptr == nullptr || n <= 0) return [];
 
-    // The C API returns crispembed_ocr_result structs:
-    //   float x, y, w, h, confidence; const char* text; int text_len; int orientation_corrected;
     final results = <OcrResult>[];
-    final structSize =
-        sizeOf<Float>() * 5 + sizeOf<Pointer>() + sizeOf<Int32>() * 2;
+    final native = ptr.cast<_NativeOcrResult>();
     for (var i = 0; i < n; i++) {
-      final base = ptr.cast<Uint8>() + i * structSize;
-      final floats = base.cast<Float>();
-      final x = floats[0];
-      final y = floats[1];
-      final w = floats[2];
-      final h = floats[3];
-      final confidence = floats[4];
-      // text pointer is at offset 5 * sizeof(float)
-      final textPtrAddr = (base + 5 * sizeOf<Float>()).cast<Pointer<Utf8>>();
-      final textPtr = textPtrAddr.value;
-      final text = textPtr != nullptr ? textPtr.toDartString() : '';
-      final orientation = (base + 5 * sizeOf<Float>() + sizeOf<Pointer>() + sizeOf<Int32>()).cast<Int32>().value != 0;
+      final row = (native + i).ref;
       results.add(OcrResult(
-        text: text,
-        x: x,
-        y: y,
-        w: w,
-        h: h,
-        confidence: confidence,
-        orientationCorrected: orientation,
+        text: row.text != nullptr ? row.text.toDartString() : '',
+        x: row.x,
+        y: row.y,
+        w: row.w,
+        h: row.h,
+        confidence: row.confidence,
+        orientationCorrected: row.orientationCorrected != 0,
       ));
     }
     return results;
@@ -4242,6 +4331,16 @@ class CrispOcrOrchestrator {
 
     _runFn(_ctx, pathPtr, outN, outText, outConf);
 
+    final failed = outText.value == nullptr;
+    var error = 'OCR pipeline recognition failed';
+    if (failed && _lib.providesSymbol('crispembed_ocr_pipeline_last_error')) {
+      final lastError = _lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+          Pointer<Utf8> Function(Pointer<Void>)>('crispembed_ocr_pipeline_last_error');
+      final detail = lastError(_ctx);
+      if (detail != nullptr && detail.toDartString().isNotEmpty) {
+        error = detail.toDartString();
+      }
+    }
     final n = outN.value;
     final text = outText.value != nullptr ? outText.value.toDartString() : '';
     final conf = outConf.value;
@@ -4251,7 +4350,30 @@ class CrispOcrOrchestrator {
     calloc.free(outText);
     calloc.free(outConf);
 
+    if (failed) throw StateError(error);
     return (text: text, nRegions: n, meanConfidence: conf);
+  }
+
+  /// Copy the versioned review snapshot after run(). Returns null before a run,
+  /// after disposal, or with a native library predating the additive accessor.
+  /// Check geometry validity and score units before drawing region overlays or
+  /// character confidence; the legacy sequence array can contain token scores.
+  Map<String, dynamic>? reviewSnapshot() {
+    if (_disposed ||
+        !_lib.providesSymbol('crispembed_ocr_pipeline_review_json')) {
+      return null;
+    }
+    final review = _lib.lookupFunction<CrispembedOcrPipelineReviewNative,
+        CrispembedOcrPipelineReviewDart>('crispembed_ocr_pipeline_review_json');
+    final length = calloc<Int32>();
+    try {
+      final pointer = review(_ctx, length);
+      if (pointer == nullptr || length.value <= 0) return null;
+      return jsonDecode(pointer.toDartString(length: length.value))
+          as Map<String, dynamic>;
+    } finally {
+      calloc.free(length);
+    }
   }
 
   void dispose() {
@@ -4412,31 +4534,45 @@ class CrispPreprocess {
   /// Returns list of bounding boxes {x, y, w, h}.
   List<({int x, int y, int w, int h})> ccDetect(
       Uint8List gray, int width, int height) {
-    final inp = calloc<Uint8>(width * height);
-    inp.asTypedList(width * height).setAll(0, gray);
-    final outN = calloc<Int32>();
-    final ptr = _ccDetectFn(inp, width, height, outN);
-    final n = outN.value;
-    calloc.free(inp);
-    calloc.free(outN);
-    if (ptr == nullptr || n <= 0) return [];
-    // Parse crispembed_ocr_result structs (same layout as OcrResult)
-    final structSize =
-        sizeOf<Float>() * 5 + sizeOf<Pointer>() + sizeOf<Int32>() * 2;
-    final results = <({int x, int y, int w, int h})>[];
-    for (var i = 0; i < n; i++) {
-      final base = ptr.cast<Uint8>() + i * structSize;
-      final floats = base.cast<Float>();
-      results.add((
-        x: floats[0].toInt(),
-        y: floats[1].toInt(),
-        w: floats[2].toInt(),
-        h: floats[3].toInt(),
-      ));
+    // Resolve before allocation, preserving unrelated preprocessing on older
+    // runtimes without guessing a system allocator for their returned memory.
+    if (!_lib.providesSymbol('crispembed_cc_detect_free')) {
+      throw StateError(
+          'CC detection requires a native library with crispembed_cc_detect_free; update the native library');
     }
-    calloc.free(ptr);
-    return results;
+    final freeResults = _lib.lookupFunction<CrispembedCcDetectFreeNative,
+        CrispembedCcDetectFreeDart>('crispembed_cc_detect_free');
+    Pointer<Uint8> inp = nullptr;
+    Pointer<Int32> outN = nullptr;
+    Pointer<Void> ptr = nullptr;
+    try {
+      inp = calloc<Uint8>(width * height);
+      outN = calloc<Int32>();
+      inp.asTypedList(width * height).setAll(0, gray);
+      ptr = _ccDetectFn(inp, width, height, outN);
+      final n = outN.value;
+      if (n < 0 || (ptr == nullptr && n > 0)) {
+        throw StateError('CC detection returned invalid result count');
+      }
+      final results = <({int x, int y, int w, int h})>[];
+      final regions = ptr.cast<_NativeOcrResult>();
+      for (var i = 0; i < n; i++) {
+        final region = regions[i];
+        results.add((
+          x: region.x.toInt(),
+          y: region.y.toInt(),
+          w: region.w.toInt(),
+          h: region.h.toInt(),
+        ));
+      }
+      return results;
+    } finally {
+      if (ptr != nullptr) freeResults(ptr);
+      calloc.free(inp);
+      calloc.free(outN);
+    }
   }
+
 }
 
 // ---------------------------------------------------------------------------
@@ -4608,45 +4744,47 @@ class CrispRestormer {
 String? ocrRender(DynamicLibrary lib, List<OcrResult> results, int pageWidth,
     int pageHeight, String format) {
   if (results.isEmpty) return null;
+  if (!lib.providesSymbol('crispembed_ocr_render_free')) {
+    throw StateError(
+        'OCR rendering requires a native library with crispembed_ocr_render_free; update the native library');
+  }
+  final freeOutput = lib.lookupFunction<CrispembedOcrRenderFreeNative,
+      CrispembedOcrRenderFreeDart>('crispembed_ocr_render_free');
   final renderFn =
       lib.lookupFunction<CrispembedOcrRenderNative, CrispembedOcrRenderDart>(
           'crispembed_ocr_render');
-
-  // Build the C result array. crispembed_ocr_result layout:
-  // 5 floats (x,y,w,h,conf) + pointer (text) + two int32 fields
-  final structSize = sizeOf<Float>() * 5 + sizeOf<Pointer>() + sizeOf<Int32>() * 2;
-  final arr = calloc<Uint8>(results.length * structSize);
+  Pointer<_NativeOcrResult> arr = nullptr;
+  Pointer<Utf8> fmtPtr = nullptr;
+  Pointer<Utf8> ptr = nullptr;
   final textPtrs = <Pointer<Utf8>>[];
-
-  for (var i = 0; i < results.length; i++) {
-    final r = results[i];
-    final base = arr + i * structSize;
-    final floats = base.cast<Float>();
-    floats[0] = r.x.toDouble();
-    floats[1] = r.y.toDouble();
-    floats[2] = r.w.toDouble();
-    floats[3] = r.h.toDouble();
-    floats[4] = r.confidence.toDouble();
-    final textPtr = r.text.toNativeUtf8();
-    textPtrs.add(textPtr);
-    (base + sizeOf<Float>() * 5).cast<Pointer<Utf8>>()[0] = textPtr;
-    (base + sizeOf<Float>() * 5 + sizeOf<Pointer>()).cast<Int32>()[0] =
-        r.text.length;
-    (base + sizeOf<Float>() * 5 + sizeOf<Pointer>() + sizeOf<Int32>()).cast<Int32>()[0] =
-        r.orientationCorrected ? 1 : 0;
+  try {
+    arr = calloc<_NativeOcrResult>(results.length);
+    for (var i = 0; i < results.length; i++) {
+      final r = results[i];
+      final row = (arr + i).ref;
+      row.x = r.x;
+      row.y = r.y;
+      row.w = r.w;
+      row.h = r.h;
+      row.confidence = r.confidence;
+      final textPtr = r.text.toNativeUtf8();
+      textPtrs.add(textPtr);
+      row.text = textPtr;
+      row.textLen = utf8.encode(r.text).length;
+      row.orientationCorrected = r.orientationCorrected ? 1 : 0;
+      row.orientationAngle = 0;
+      row.orientationConfidence = 0;
+    }
+    fmtPtr = format.toNativeUtf8();
+    ptr = renderFn(arr.cast<Void>(), results.length, pageWidth, pageHeight, fmtPtr);
+    if (ptr == nullptr) return null;
+    return ptr.toDartString();
+  } finally {
+    if (ptr != nullptr) freeOutput(ptr);
+    calloc.free(fmtPtr);
+    for (final tp in textPtrs) {
+      calloc.free(tp);
+    }
+    calloc.free(arr);
   }
-
-  final fmtPtr = format.toNativeUtf8();
-  final ptr =
-      renderFn(arr.cast<Void>(), results.length, pageWidth, pageHeight, fmtPtr);
-  calloc.free(fmtPtr);
-  for (final tp in textPtrs) {
-    calloc.free(tp);
-  }
-  calloc.free(arr);
-
-  if (ptr == nullptr) return null;
-  final result = ptr.toDartString();
-  calloc.free(ptr);
-  return result;
 }

@@ -1,5 +1,267 @@
 # CrispMath and CrispEmbed: current state and executable lanes
 
+## Current entry — 3 December 2026
+
+See the [actual-results and resumption handoff](validation/qualification-20261203/STATUS.md)
+for current qualified scopes, exact PR integration states and hosted queue blockers.
+
+This entry supersedes the older dated status sections below; their source-bound
+results and negative gates remain historical evidence. Baseline main is
+`bb0e7a7eb5d1315c9baa4941bd5e5a09415653b3`. Published
+[v0.17.21](https://github.com/CrispStrobe/CrispEmbed/releases/tag/v0.17.21)
+uses tag source `e93b58b89dfcf1919097360812c3e40a42b5fe81` and lists16 assets.
+A release listing is not independent consumer qualification.
+
+- **PCS:** resolved by mixed-precision artifact selection inPR266, shipped in
+  v0.17.20. Current `pcs` and q8_0 are strictly gated at67/67 across all four
+  heads and6/6 decoded. The old q4_k-imatrix artifact retains its recorded,
+  SHA-bound loss. [Root cause](pcs-quality-root-cause.md),
+  [selection](../tests/results/pcs/mixed-q4-selection-20261120.json).
+  The earlier "missing payload/unresolved PCS" handoffs are dated history.
+- **PP-OCRv6:** corrected tiny horizontal strides and ordered Vulkan graphs
+  shipped in v0.17.21. Recognition crops pass the recorded Windows hardware
+  panel. The [bounded CPU qualification](validation/ppocrv6-qualification-20261203/README.md)
+  now passes corrected tiny stage/actual graph references, exact line decoding
+  and two production-default pages. Receipt CER0.022113/WER0.171429 and all
+  decoded errors are retained. Production recognition confidence remains-1;
+  diagnostic original CTC comparisons do not establish calibration. Independent
+  Paddle-backbone and broader corpus/platform qualification remain separate.
+- **Integrated default-off PP-OCR confidence:** [PR281](https://github.com/CrispStrobe/CrispEmbed/pull/281)
+  adds default-off original CTC mean probability. Six native cases pass exact
+  original/OFF/ON output/logit/decision neutrality and same-logit score comparison
+  (max2.97601e-7, fixed1e-6 budget). Its original capture remains failed at a
+  trailing harness image-load control. The authenticated
+  [retained-binary continuation47045893823](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47045893823)
+  now passes its mandatory gate and all three remaining controls, without
+  rebuild or six-case replay. PR281 passed65 exact-head states after settling
+  and merged normally as `3296b68c72e3b61740fb3fce88f791d3a583568f` with the
+  exact qualified source tree. The actual main push PCS/fullstop job passes;
+  all62 original main states across14 push workflows are green after settling.
+  [CI-only PR282](https://github.com/CrispStrobe/CrispEmbed/pull/282) merged as
+  `d53e496d3bc6072fe583bb36ba7eb93a65de64aa`, adds main-push CTC unit coverage
+  and freezes the same accepted gate inputs. Its new push passed all14 states
+  across3 workflows with [actual immutable identities/counts](validation/qualification-20261203/pcs-main-d53-result.json):
+  Q8/default heads67/67 and decoded6/6; fullstop reached and passed. The old direct
+  Q8/fullstop downloads were not runtime-hash-authenticated. Released confidence
+  behavior, production defaults and app pins are unchanged; calibration and
+  broader tier/backend qualification remain separate.
+  [Evidence and limits](validation/ppocrv6-confidence-20261203/README.md).
+- **Consumers:** live CrispSorter main `169de567573d50ff4c2e1ad7cdbba57ce3a07dd6`
+  already pins runtime0.17.21 in `scripts/crispembed-runtime-lock.json`.
+  All16 released payload identities and strict PCS C API consumers now pass on
+  Linux/macOS/Windows in [release qualification](validation/release-mobile-20261203/README.md).
+  The actual app-module consumer also passes21/21 retained controls in
+  [47006062939](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47006062939).
+  No app repin is needed. Complete app UI and physical-device behavior remain
+  unqualified.
+- **Completed integration:** PR235/236, PCS PR260/266 and release PR275 are
+  merged. The old pending worksheet merge steps are archived in
+  [closed checkpoints](closed-worksheet-checkpoints.md). Unlimited-OCR-2 fused
+  decoding is default-on with an opt-out and recorded exact paired results.
+- **Still gated:** OvisOCR2 GPU confidence/default and second-architecture
+  qualification; broader LightOn quality; new GPU residency candidates;
+  physical-device Arabic SDK execution and persistent SDK distribution;
+  MoGe-3 native inference/reconstruction. Standalone Arabic packages pass full
+  ABI3 and extracted-package consumers on iOS Simulator and Android emulator.
+  MoGe-3's pinned third-party Apple depth graph passes the1,200-token profile
+  with0/1/3 refinement steps; [native M1–M5](moge3.md) remain pending.
+  Current source inspection must locate the actual remaining GPU fallback:
+  the earlier "final norm" description is a hypothesis, not a confirmed node.
+
+The [active qualification table](../PLAN.md#active-qualification-continuation--3-december-2026)
+claims isolated PP-OCR, release/mobile and GPU source lanes plus roadmap/MoGe
+coordination. All heavyweight execution is hosted. No release, model publication,
+consumer repin or default promotion follows from source preparation. Actual source-bound results and the single GPU admission blocker are linked in
+that table. Keep execution evidence separate from exact-head PR integration;
+do not repeat consumed panels or completed captures to refresh a checkpoint.
+
+
+## Native spaCy W7 completion — 18 November 2026
+
+The [paired completion](validation/native-spacy-w7-20261118/completion-20261118/paired-completion.json)
+records verified Linux package reproduction/installation and current Python/Dart
+operational consumers. Independent audits authenticate the saved executions and
+all 342 sealed Quds sources. Main `be20e497` is integrated in the W7 branch;
+the accepted native/model bytes and consumed linguistic panels are preserved.
+The [current continuation](validation/native-spacy-w7-20261118/CONTINUE.md)
+supersedes the old pending/uncompiled handoff and provides read-only auditors.
+The independently valid Linux PR237 is merged; immutable publication/readback,
+real ARM64 Mac component and new finite grammar/quantization assessments now
+have actual [source-bound results](validation/native-spacy-w7-20261118/owner-execution/results.json).
+The current completion scope includes explicit hosted W7 qualification and
+supersedes the dated no-Actions local-closure constraint. Signed ARM64 Runner/native-worker and normal startup pass at44279211190;
+the isolated AVX2/F32 development candidate also passes its frozen gates,
+remaining OFF and unpromoted. CrispCloud draftPR271 is the tested source
+candidate. Quds139/153 integration, final app pin and Mac grammar remain open;
+the provider stays OFF.
+All quantized candidates are rejected; accepted F32 and both consumed grammar
+panels remain unchanged. Do not repeat consumed native/W6/new-W7 held-out runs.
+
+## Current portfolio checkpoint — 12 November 2026
+
+This dated checkpoint supersedes conflicting status claims in the older sections
+below. Recheck live PR heads and hosted jobs before dispatching work.
+
+- **CrispEmbed:** [v0.17.19](https://github.com/CrispStrobe/CrispEmbed/releases/tag/v0.17.19)
+  is published from `c364feb974b91e14cbf328c6949f3df36e89ce81`. The 0.17.18
+  integration included the formerly stacked LightOn4B research and retained
+  negatives; the experimental paths remain gated and the observed table/held-out
+  gaps do not establish general quality. PDF Craft work is included in the
+  integrated release history. Refer to current PLAN and HISTORY rather than the
+  earlier queued or draft snapshots below.
+- **OvisOCR2:** the CPU graph decoder and threaded vision attention are defaults
+  with opt-out gates. The GPU ggml path is default-off. The T4 receipt covers
+  three decoded-exact documents; the CPU ggml path covers eleven decoded-exact
+  cases. Confidence drift and independent second-architecture, Metal and Vulkan
+  evidence remain open before any broader default decision. A second-architecture
+  [admission attempt](https://github.com/CrispStrobe/CrispEmbed/pull/222) allocated
+  no GPU and stopped before model work; it is not a quality result.
+- **Desktop runtime tooling:** [PR 228](https://github.com/CrispStrobe/CrispEmbed/pull/228)
+  merged as `548597d787e79a23488f595b58ff38b45cabf217` after 40
+  source-sealed hosted fixture tests passed. Its explicit desktop candidate mode
+  does not publish releases; actual desktop archive builds and consumer execution
+  remain unqualified.
+- **Ovis application path:** the [bounded comparison](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/crispsorter-ovis-comparison-20261112.json)
+  returned blank Ovis output on seven admitted real pages. A
+  [direct diagnostic](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/crispsorter-ovis-diagnostic-20261112.json)
+  confirmed the native image patch limit rejected a real page before vision,
+  while a small control decoded identically on CPU and GPU. The app treated the
+  native error as an empty success. [Runtime PR 227](https://github.com/CrispStrobe/CrispEmbed/pull/227)
+  merged as `2d2ab3275022e095f4a8f580e276bb2e3aa3f59c`: Linux CPU tests
+  cover HTTP and production Python/Dart bindings, and an earlier native source
+  passed strict T4 controls. A default-off Tesseract gutter candidate reached
+  CER 0 on the tested two-column fixture after the historical reading order;
+  single-column and blank controls were unchanged. This is not broad quality or
+  Android qualification. No runtime release or consumer repin has been made.
+- **CrispSorter:** main `02d372b0` pins CrispEmbed 0.17.19 and includes OCR
+  document review, consolidated PDF editing and search/storage work. CPU consumer
+  [PR 218](https://github.com/CrispStrobe/CrispEmbed/pull/218) merged after its
+  retained 21/21 CPU consumer report was reviewed against the exact release/app
+  pin ([receipt](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/releases/crispsorter-01719-consumer.json));
+  this does not establish other platform parity.
+  [Model manager PR 55](https://github.com/CrispStrobe/CrispSorter/pull/55) merged
+  as `87cf0b447e7b94d1c464e8cb0ee5e1af6bb5d221`; its
+  [focused follow-up 58](https://github.com/CrispStrobe/CrispSorter/pull/58)
+  was incorporated, addressing build and installer-integrity failures. At the
+  earlier source `8138f0b8`, hosted Linux [controls](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/crispsorter-model-manager-live-20261112.json)
+  passed 29 model-manager and eight Paddle tests, plus a separate live install,
+  resume and recognition test. A second [hosted Linux control](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/crispsorter-model-manager-head-20261112.json)
+  passed the same 29 manager, eight Paddle and one live test at `b34c6f83`;
+  the next PR commit changes Android smoke utilities and documentation only.
+  [App typecheck](https://github.com/CrispStrobe/CrispSorter/actions/runs/43295346396)
+  passed at `98331a43`; a later [typecheck](https://github.com/CrispStrobe/CrispSorter/actions/runs/43303387596)
+  passed its app job at `a7fc4e75`. [Receipt contracts](https://github.com/CrispStrobe/CrispSorter/actions/runs/43305456011)
+  passed 15 Linux and two Windows controls at `a63a9676`, with non-Unix receipt
+  operations failing closed. An [Android gate check](https://github.com/CrispStrobe/CrispSorter/actions/runs/43298111978)
+  passed 11 steps at dedicated app source `0dbb1e69` with immutable runtime
+  `c364feb9`. Default whole-page CER was 0.502857; explicit experimental CC
+  crops reached 0.022857 but omitted characters. Relevant OCR app files match
+  merged main, while other app files and the test harness differ. The option
+  remains default-off; full-page coverage and physical devices are unqualified.
+  [PR 62](https://github.com/CrispStrobe/CrispSorter/pull/62) merged as
+  `8a630606bd099cf75702b9ad210b0f43f2188fcd`. Bounded Ovis sizing remains
+  opt-in and still needs actual app/runtime and representative decoded-quality
+  qualification. Its security and release controls retain documented filesystem
+  race, provider CAS, TLS integration and signed-device limits. The replacement
+  [SMB fixture and app typecheck](https://github.com/CrispStrobe/CrispSorter/actions/runs/43320512232)
+  subsequently passed after the fixture repair; this is not a live-provider or
+  representative OCR-quality result.
+  [Provider PR 52](https://github.com/CrispStrobe/CrispSorter/pull/52)
+  merged after a targeted vendored-source conformance run. [Follow-up 56](https://github.com/CrispStrobe/CrispSorter/pull/56)
+  merged as `7d6032bd15aded92bebb5c59b5f83f441d68ad64` using the reviewed
+  upstream provider source. The earlier Windows application suite had two
+  full-text repair I/O failures. A [narrow Windows reproduction](https://github.com/CrispStrobe/CrispSorter/actions/runs/43235808370)
+  at `a113b4d1` independently reproduced the same access-denied error during
+  Tantivy commit. Subsequent [paired stress controls](https://github.com/CrispStrobe/CrispSorter/actions/runs/43253065385)
+  at `01b27b0e` completed 120 independent indexes per arm with no real-index
+  failures. A separate [injected commit-denial test](https://github.com/CrispStrobe/CrispSorter/actions/runs/43262281694)
+  at `03cc4004` exposed a recovery defect: after reopening, replay collided with
+  a stale deletion file. [Recovery PR 61](https://github.com/CrispStrobe/CrispSorter/pull/61)
+  merged as `b35ecb26caa121e8607225c086122402bf485d2c`; its
+  [targeted Windows run](https://github.com/CrispStrobe/CrispSorter/actions/runs/43269603178)
+  passed both tests in both control and tracing arms. The original denial's
+  trigger remains unproven, and a mapped obsolete file can delay recovery.
+- **CrispMath:** source `2b9d0982a3fd780deb2ffd67835da3ce658dce27` sets
+  `1.2.1+28` and retains its immutable CrispEmbed 0.17.15 pin. The
+  [10 November inspection](https://github.com/CrispStrobe/CrispMath/actions/runs/42870085016)
+  recorded build 28 as valid and awaiting external beta review. The read-only
+  [12 November verification](https://github.com/CrispStrobe/CrispMath/actions/runs/43232521219)
+  confirms the same source and valid build, with beta review approved and an
+  app-store-eligible audience type. It submitted nothing; it does not establish
+  App Review submission or physical-device coverage.
+- **Test hygiene:** the [release-source audit](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/plain-pytest-v01719-20261112.json)
+  at `c364feb97` recorded 2,099 passes, 168 skips and seven source-guard failures;
+  the shallow clone passed 2,032 with 242 skips. The first differences trace to
+  release-version metadata. Explicit chained amendments preserve the original
+  values and budgets; [focused controls](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/release-version-guard-controls-20261112.json)
+  passed 54/54 on a full clone and 32 with 22 skips on a shallow clone at
+  `8174d039`. A [whole-suite replay](https://github.com/CrispStrobe/CrispEmbed/blob/main/tests/results/plain-pytest-fixed-guards-20261112.json)
+  at that source passed: pytest reported 2,124 passes and 233 skips in a full
+  clone, and 2,050 passes and 307 skips in a shallow clone, with no failures.
+  The receipt separately records JUnit testcase counts. This is model-free
+  evidence, not runtime quality qualification.
+  The [initial GitHub dispatch](https://github.com/CrispStrobe/CrispEmbed/actions/runs/43228796357)
+  failed before collection because its checkout was shallow; its queued retry
+  was cancelled in favor of the bounded remote CPU audit.
+## Full-Q6 observed controls — 13 November 2026
+
+[PR 234](https://github.com/CrispStrobe/CrispEmbed/pull/234) merged the separately
+gated physical full-Q6 profile as `1d9a9f2cfc0bc7260142e92d1f4078caa321140c`.
+The three previously observed cases matched upstream Q6 IDs, text and EOS. Against
+the same BF16 outputs, table character/word edits improved from 348/97 to 0/0,
+form from 189/46 to 154/31, and Arabic remained 0/0. Ten native and 13 Python
+controls passed; independent review passed ten controller and three packer tests.
+The gate remains default-off. Representative quality, numerical/operator parity,
+source-vision parity and broader platforms are not qualified. No release or app
+pin change follows. See the [observed results](https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/lighton4b-full-q6-observed.md).
+
+## Source-aligned fixed raw audit — 13 November 2026
+
+The [independent artifact audit](lighton4b-source-aligned-fixed-audit.md) passes at candidate `f8bffd1217fa41a958047d88dafb782a4b1cd989`. All six receipt-first arms close; all three aligned ON outputs match their quantized source IDs/text, reach EOS and pass the unchanged provisional source floors. Receipt improves from 468 to 465 generated IDs and 25/19 to 24/18 character/word edits; book654 and inventory248 remain exact. All 581 current artifacts and 5,023 current/reused/baseline vocabulary rows were rehashed remotely, including the tested runtime, retained quantized model and metadata preflight executable.
+
+Next bounded work is review of this frozen evidence and selection of a separately declared quality lane. Preserve the earlier receipt failure, capped book OFF and BF16 table/form regressions. The audit does not recompute the source component comparisons or reread the original observed-source responses; it reads only three original source first-score vectors, not full source decode row inventories. No quality qualification, default/release/app promotion or performance claim. Do not repeat completed model forwards for report-only checks.
+
+## Prior physical RoPE fixed panel — 12 November 2026
+
+The [independent fixed raw audit](lighton4b-physical-rope-fixed-audit.md) closes all six book-first arms at candidate `a8a22749ab0b757ae1f317b6fa5b84ffd148b939`: 578 current artifacts/4,812,973,943 bytes and all3,619 current,849 reused-observed and2,249 prior-baseline raw rows verified remotely. Book1536/noEOS→654/EOS and inventory248/EOS meet their unchanged provisional source floors; receipt465→468/EOS regresses and fails its floor. All ON arms complete; only2/3 floors pass. The initial artifact-only failure and all three missing-log/binary/intermediate-bootstrap limitations remain explicit. No quality/default/release/app promotion.
+
+This prior receipt failure led to the source-aligned attribution and fixed audit above; its initial negatives and evidence limits remain preserved.
+
+
+## Current cross-repository checkpoint — 12 November 2026
+
+CrispEmbed [v0.17.19](https://github.com/CrispStrobe/CrispEmbed/releases/tag/v0.17.19) is published at tag source `c364feb974b91e14cbf328c6949f3df36e89ce81`; the release lists 16 uploaded native/WASM assets. This is a release listing, not an independent asset readback or app-consumer qualification. CrispMath main `2b9d0982a3fd780deb2ffd67835da3ce658dce27` pins CrispEmbed 0.17.15 in `pubspec.lock`; its 1.2.1+28 commit is a TestFlight build, while the latest GitHub release remains 1.2.0. A newer vendor release does not update the app automatically. Recheck release and distribution status before acting.
+
+The fixed [LightOn4B Q6 provisional replay](https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/lighton4b-q6-heldout-provisional-results.md) at `52e1cfcec` passes two of three frozen case floors but the receipt misses upstream: 25 versus 24 character edits and 19 versus 18 word edits. The [planner-only replay](https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/lighton4b-planner-heldout-provisional-results.md) at `a6164205620c71427a39c97ab386591406c4ca73` retains that receipt failure; inventory passes, and the extended book reaches 1,536 tokens without EOS. Thus only one of three planner floors passes. The labels are provisional, cases were previously observed, and the capped book is incomplete. Preserve the initial timeout, wrapper failure and independent artifact audits; keep experimental gates off and do not promote an alias or claim decoded qualification.
+
+At CrispEmbed main `c364feb974b91e14cbf328c6949f3df36e89ce81`, the standalone source-prefill planner helper and its historical test remain, but the runtime hooks and cache fields exercised by that test are absent. The historical planner results above belong to their pinned source, not current main. An isolated restoration at `7340a6366` passed 4,165 Kaggle synthetic controls, but decoded model replay remains pending; keep the gate off and preserve source-bound evidence before any qualification.
+
+Choose a bounded lane from [CrispEmbed PLAN](https://github.com/CrispStrobe/CrispEmbed/blob/main/PLAN.md) and its [executable handoff](https://github.com/CrispStrobe/CrispEmbed/blob/main/docs/next-agent-handoff.md). Bind exact sources and retained artifacts, trace the earliest differing inference stage with magnitudes and absolute errors, and compare final decoded output under frozen gates. Large artifacts stay remote. Recheck current owner branches and evidence before dispatch; historical checkpoints below describe their dated state and do not override this section.
+
+## PDF Craft adoption — 9 November 2026, feature branch
+
+The user authorized the full [implementation checklist](pdf-craft-tasks.md).
+[Draft PR 192](https://github.com/CrispStrobe/CrispEmbed/pull/192) preserves all
+checkpoints on `feature/pdf-craft-document-quality-20261109`: repetition diagnostics,
+native noncommercial model admission, extraction artifacts, source-linked chunks,
+multilingual spacing, references/page labels and bounded lifecycle with bindings.
+The owner explicitly authorized local validation while the hosted queue was
+blocked. [Final Linux evidence](../tests/results/marker/pdf-craft-local-2026-11-09/README.md)
+at native source `891ea3d3632c6a3c3155e25b34705da6a02ec807` includes 480 native
+lifecycle checks, 48 strict real-PDF and 14 cross-build checks, six actual
+Rust/Dart scenarios, native admission and Python/CLI/HTTP replay. Current
+Python/Dart wrappers also pass 68 compatibility checks against immutable,
+hash-verified v0.17.15. Initial environment/probe failures and the corrected
+incremental provenance omission are retained separately.
+
+Continue from the task checklist's remaining Windows/macOS, Flutter archive/app
+and representative OCR/retrieval gates. Do not wait on GitHub to repeat already
+completed local work; rerun affected controls only when their sources change.
+Keep future checkpoints on the upstream feature branch. No merge, publication
+or default promotion is authorized by these execution results. Preserve unrelated
+owner lanes and the exact source/artifact identities in the evidence.
+
+
 ## Integrated checkpoint — 6 November 2026
 
 [CrispEmbed PR165](https://github.com/CrispStrobe/CrispEmbed/pull/165) merged as `cb56aeec6559f7676ddfd639a29d471121008088` and closed issue 164. Its empty-frame acceptance and changing-shape rebuild remain independently opt-in. Hosted CPU and real CUDA T4 detector/server controls passed; the [CPU](../tests/results/ppocrv6/issue164-cpu-initial.json), [CPU server](../tests/results/ppocrv6/issue164-cpu-server.json) and [CUDA](../tests/results/ppocrv6/issue164-cuda.json) receipts retain their scope and numerical limits. Development 0.17.16 is not a published release.
@@ -14,6 +276,17 @@ CrispEmbed [v0.17.15](https://github.com/CrispStrobe/CrispEmbed/releases/tag/v0.
 
 CrispMath's recorded App Store state on 5 November is build 27 awaiting review, not proof of a later approval; physical-device evidence remains open. Older dated sections below are historical snapshots and cannot supersede this checkpoint or current linked run results.
 
+## LightOn4B conversion continuation — 4–5 November 2026
+
+On the separate `audit/lighton4b-convert-runner-20261104` branch, the pinned
+checkpoint was converted and experimental F32-vision/F16, Q8_0 and Q4_K GGUFs
+were uploaded and independently read back on the worker. [The conversion review](../tests/results/qwen35-ocr/lightonocr3-4b-kaggle-conversion-review.json)
+and [complete tensor audit](../tests/results/qwen35-ocr/lightonocr3-4b-conversion-tensor-audit.json)
+record the immutable public revision, all hashes and the nonfatal `sitecustomize`
+warning. All 723 tensor records and 297 protected vision payloads were checked.
+The earlier failed CPU attempts remain recorded in [PLAN](../PLAN.md). Native
+format-5 inference, full-position/original comparisons and decoded document
+quality are still open; the experimental files have no registry alias.
 
 ## State on 4 November 2026 — reviewed OCR execution
 
@@ -67,12 +340,18 @@ closure before reuse. This is a qualification gap, not a demonstrated numerical
 regression. No expensive shared-host work, new model publication, tag, default
 flip or app upgrade follows from these bounded reports.
 
-New draft [PR143](https://github.com/CrispStrobe/CrispEmbed/pull/143),
-head19531b886, adds723-tensor LightOn3-4B source preflight and23 profile controls.
-Its ordinary checks pass on its older base. Current-main rebase/integration and
-combined controls are still required; keep its owned implementation intact and
-preserve the complete PR141 receipts. It does not load weights, export GGUF or
-admit native4B. PLAN scopes both integration and the separate native effort.
+[PR143](https://github.com/CrispStrobe/CrispEmbed/pull/143) adds the 723-tensor
+LightOn3-4B source preflight and 23 profile controls. Main `17c96639` is integrated
+at `91b24764`; all seven selected workflows pass, including 317 controls in
+27 suites. The explicit 4B converter and separate 24-layer precision recipe now
+require exact source/payload/schema proof and emit unqualified format 5.
+All 16 export controls pass at `aa661568` (333 overall); a shared inline-command
+workflow assertion stopped five ordinary workflows before compilation and is
+repaired by restoring the original source-preflight step. Default-off grouped-head
+APIs and hosted original/meta protocols are implemented. Actual meta construction,
+208 component stages/cache controls and combined regression CI are next. Component evidence and
+export admission do not qualify a native model. See PLAN and the
+[4B technical handoff](lightonocr3-4b.md) for ownership and remaining gates.
 
 ## State on 3 November 2026
 

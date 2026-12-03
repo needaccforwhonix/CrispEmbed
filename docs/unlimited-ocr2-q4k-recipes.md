@@ -139,3 +139,70 @@ is **below the 0.97 Q8_0 bar** (0.9555; CPU 0.9739): TODO, a Q8_0 recipe for CUD
 shared experts / attention F16) before the published Q8_0 is claimed qualified on CUDA.
 (`q8` is quantized from the published F16 with `c.pos_embed` F16, so it is not
 byte-identical to the published F32-sourced Q8_0; the published file was not re-scored.)
+
+## Round 3: CUDA Q8_0 lane (Kaggle T4, 8 November 2026, source 15d8fefe)
+
+[Summary](../tests/results/unlimited-ocr2/q4k-sweep/kaggle-cuda-v3/summary.md). Same kernel and T4 as v1/v2.
+The current runtime has moved: the F16 CUDA control's paragraphs case is now 0.9989 (v2 0.9879) and plain
+`q8` is **0.97000** (v2 0.9555), exactly on the bar. Keeping decoder groups at F16 adds margin:
+
+| recipe | MiB | CUDA final cos min (case) |
+|---|---|---|
+| q8 | 3397 | 0.9700 (paragraphs) |
+| q8at16 (attention F16) | 3468 | 0.9726 (receipt) |
+| q8hd16 (head + embedding F16) | 3693 | 0.9737 (receipt) |
+| q8sh16 (shared experts F16) | 3465 | 0.9762 (receipt) |
+| q8sa16 (shared + attention F16) | 3535 | 0.9791 (german) — equal to the F16 CUDA control (0.9789) |
+
+All recipes keep box-stripped text equal to F16 on 4/4. The CPU leg of the "≥ 0.97 on CPU and CUDA" bar has
+not been re-measured for the new recipes or the current runtime.
+
+CPU leg (Kaggle CPU kernel `crispembed-uocr2-q8-cpu`, same source; [summary](../tests/results/unlimited-ocr2/q4k-sweep/kaggle-cpu-v3/summary.md)):
+
+| recipe | MiB | CPU min | CUDA min | min of both |
+|---|---|---|---|---|
+| q8 | 3397 | 0.9743 | 0.9700 | 0.9700 (on the bar) |
+| q8sh16 | 3465 | 0.9728 | 0.9762 | **0.9728** |
+| q8sa16 | 3535 | 0.9729 | 0.9791 | 0.9729 |
+
+All three pass "≥ 0.97 on CPU and CUDA"; box-stripped text equals F16 4/4 on both. Recommended:
+`q8sh16` (+68 MiB over q8, same CPU/CUDA margin as q8sa16 at half the extra size). Publication needs an
+owner decision.
+
+## Round 4: Q4_K_MIX re-score on the current runtime (Kaggle T4 + CPU, 8 November 2026)
+
+[CUDA](../tests/results/unlimited-ocr2/q4k-sweep/kaggle-cuda-v4/summary.md),
+[CPU](../tests/results/unlimited-ocr2/q4k-sweep/kaggle-cpu-v4/summary.md); source `3bb0e47f`.
+
+| recipe | MiB | CPU min (3 Nov) | CPU min (now) | CUDA min (3 Nov) | CUDA min (now) |
+|---|---|---|---|---|---|
+| q4kns (= published Q4_K_MIX) | 2189 | 0.9634 | 0.9320 (german) | 0.9540 | 0.9291 (german) |
+| q4kns16 (shared experts F16) | 2256 | - | 0.9283 (german) | - | 0.9326 (german) |
+
+The same recipe and F16 reference now score ~0.03 lower on both backends, worst on the German case, while
+Q8_0 moved the other way (round 3). Box-stripped text still equals F16 4/4. Keeping the shared experts F16
+does not help, so the loss sits in the 4-bit routed experts/attention. **Open:** attribute the runtime change
+between the 3 November sweep and now (candidates: the F32-vision default flip and any decoder/MoE kernel
+changes); bisect with the round-1 commit vs current on the German case before any new Q4 search.
+
+## Round 4b: bisect of the Q4_K_MIX drop (Kaggle CPU, 9 November 2026)
+
+Same kernel, recipe `q4kns` (= published Q4_K_MIX), four frozen cases, each arm teacher-forced against its own
+native F16 run. Receipts: [old](../tests/results/unlimited-ocr2/q4k-sweep/bisect-old/summary.md),
+[now](../tests/results/unlimited-ocr2/q4k-sweep/bisect-now/summary.md),
+[now, VISION_F32=0](../tests/results/unlimited-ocr2/q4k-sweep/bisect-nowvf16/summary.md).
+
+| arm | source | final cos min (case) | per case |
+|---|---|---|---|
+| old | `1148513b` (3 Nov sweep) | 0.9634 (receipt) | paragraphs 0.9693, table 0.9674, receipt 0.9634, german 0.9679 |
+| now | current main | 0.9320 (german) | paragraphs 0.9482, table 0.9734, receipt 0.9648, german 0.9320 |
+| now, `CRISPEMBED_UNLIMITED_OCR2_VISION_F32=0` | current main | **0.9634 (receipt)** | identical to old, all four cases |
+
+Attributed: the drop is entirely the 3 November F32-vision default flip. Nothing else in the runtime changed the
+Q4_K_MIX numbers. With F32 vision the F16 reference itself runs F32 x F32 vision products (the variant that is
+more often exact against the original), while the Q4_K vision weights stay Q4-limited, so the Q4-vs-reference
+gap widens, mostly on the German page. This is a reference change, not a Q4 regression: the published file is
+byte-identical and decodes the same box-stripped text (4/4). The card and alias numbers are now stated for the
+default runtime (0.9320 CPU / 0.9291 CUDA), with the F16-vision path's 0.9634 / 0.9540 as the historical figure.
+A better 4-bit candidate would keep the SAM/CLIP block matrices above Q4 (the `sam`/`clip` round-1 arms showed
+SAM is the most Q4-sensitive group).

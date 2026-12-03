@@ -18,9 +18,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -55,6 +57,11 @@ static std::vector<int> v_projection(const uint32_t * bits, int w, int h, int wp
     return proj;
 }
 
+// Indices are nonnegative and ordered; avoid overflowing their sum near INT_MAX.
+static int projection_midpoint(int begin, int end) {
+    return begin + (end - begin) / 2;
+}
+
 // Find positions where projection exceeds threshold (line candidates)
 static std::vector<int> find_line_positions(const std::vector<int> & proj, int length, float min_fraction) {
     int thresh = (int)(length * min_fraction);
@@ -65,7 +72,7 @@ static std::vector<int> find_line_positions(const std::vector<int> & proj, int l
             // Find center of this line cluster
             int start = i;
             while (i < (int)proj.size() && proj[i] >= thresh) i++;
-            positions.push_back((start + i - 1) / 2);
+            positions.push_back(projection_midpoint(start, i - 1));
         } else {
             i++;
         }
@@ -86,7 +93,7 @@ static std::vector<int> find_boundaries_from_valleys(const std::vector<int> & pr
             while (i < (int)proj.size() && proj[i] == 0) i++;
             int gap_len = i - start;
             if (gap_len >= min_gap) {
-                bounds.push_back((start + i) / 2);
+                bounds.push_back(projection_midpoint(start, i));
             }
         } else {
             i++;
@@ -108,6 +115,10 @@ struct Grid {
 
 static Grid detect_grid(const uint8_t * gray, int w, int h) {
     Grid grid;
+    using MorphBuffer = std::unique_ptr<uint32_t, decltype(&morph_free)>;
+
+    // A uniform page contains no discernible table lines or text.
+    if (std::all_of(gray + 1, gray + w * h, [gray](uint8_t value) { return value == gray[0]; })) return grid;
 
     // Binarize (foreground = dark pixels = 1).
     // For table images the foreground (lines/text) is dark and the background
@@ -117,24 +128,28 @@ static Grid detect_grid(const uint8_t * gray, int w, int h) {
     // Use half-way between Otsu and white — ensures dark pixels are foreground
     uint8_t bin_thresh = (uint8_t)std::min(254, std::max((int)otsu_t + 1, ((int)otsu_t + 255) / 2));
     int wpl = 0;
-    uint32_t * bits = morph_u8_to_1bit(gray, w, h, bin_thresh, &wpl);
+    MorphBuffer bits(morph_u8_to_1bit(gray, w, h, bin_thresh, &wpl), morph_free);
     if (!bits) return grid;
+    // Empty foreground has no table structure; whole-image valleys would invent cells.
+    if (std::none_of(bits.get(), bits.get() + wpl * h, [](uint32_t word) { return word != 0; })) return grid;
 
     // Try to detect ruled lines first
     // Horizontal lines: erode with wide horizontal SE (keeps only long h-runs)
     int h_se_w = std::max(31, w / 4) | 1; // odd, at least 1/4 image width
-    uint32_t * h_lines = morph_erode_brick(bits, w, h, wpl, h_se_w, 1);
+    MorphBuffer h_lines(morph_erode_brick(bits.get(), w, h, wpl, h_se_w, 1), morph_free);
+    if (!h_lines) return grid;
 
     // Vertical lines: erode with tall vertical SE
     int v_se_h = std::max(31, h / 4) | 1;
-    uint32_t * v_lines = morph_erode_brick(bits, w, h, wpl, 1, v_se_h);
+    MorphBuffer v_lines(morph_erode_brick(bits.get(), w, h, wpl, 1, v_se_h), morph_free);
+    if (!v_lines) return grid;
 
     // Project h_lines onto Y axis → row boundaries
-    auto h_proj = h_projection(h_lines, w, h, wpl);
+    auto h_proj = h_projection(h_lines.get(), w, h, wpl);
     auto row_lines = find_line_positions(h_proj, w, 0.15f);
 
     // Project v_lines onto X axis → column boundaries
-    auto v_proj = v_projection(v_lines, w, h, wpl);
+    auto v_proj = v_projection(v_lines.get(), w, h, wpl);
     auto col_lines = find_line_positions(v_proj, h, 0.15f);
 
     if (core_env::on("CRISPEMBED_TABLE_DEBUG")) {
@@ -150,8 +165,8 @@ static Grid detect_grid(const uint8_t * gray, int w, int h) {
         fprintf(stderr, "table_parse: row_lines=%zu, col_lines=%zu\n", row_lines.size(), col_lines.size());
     }
 
-    morph_free(h_lines);
-    morph_free(v_lines);
+    h_lines.reset();
+    v_lines.reset();
 
     bool has_ruled_lines = row_lines.size() >= 2 && col_lines.size() >= 2;
 
@@ -169,10 +184,10 @@ static Grid detect_grid(const uint8_t * gray, int w, int h) {
     } else {
         // Borderless table: use projection-based splitting
         // Dilate text to merge characters, then project
-        uint32_t * dilated = morph_dilate_brick(bits, w, h, wpl, 5, 3);
+        MorphBuffer dilated(morph_dilate_brick(bits.get(), w, h, wpl, 5, 3), morph_free);
         if (dilated) {
-            auto h_text = h_projection(dilated, w, h, wpl);
-            auto v_text = v_projection(dilated, w, h, wpl);
+            auto h_text = h_projection(dilated.get(), w, h, wpl);
+            auto v_text = v_projection(dilated.get(), w, h, wpl);
 
             // Row boundaries from horizontal gaps
             int min_row_gap = std::max(3, h / 40);
@@ -181,12 +196,10 @@ static Grid detect_grid(const uint8_t * gray, int w, int h) {
             // Column boundaries from vertical gaps
             int min_col_gap = std::max(3, w / 20);
             grid.col_bounds = find_boundaries_from_valleys(v_text, h, min_col_gap);
-
-            morph_free(dilated);
         }
     }
 
-    morph_free(bits);
+    bits.reset();
 
     // Validate: need at least 2 rows and 2 columns
     if (grid.n_rows() < 1 || grid.n_cols() < 1) {
@@ -306,10 +319,17 @@ static std::string trim(const std::string & s) {
     return s.substr(start, end - start + 1);
 }
 
+static bool valid_table_image(const uint8_t * gray, int width, int height) {
+    if (!gray || width <= 0 || height <= 0 || width > INT_MAX - 31 || width > INT_MAX / height) return false;
+    // Vertical morphology uses y + half_window, including the minimum 31px SE.
+    const int vertical_radius = (std::max(31, height / 4) | 1) / 2;
+    return height - 1 <= INT_MAX - vertical_radius;
+}
+
 // ── Public API ────────────────────────────────────────────────────────
 
 char * table_parse_to_html(table_parse_context * ctx, const uint8_t * gray, int width, int height) {
-    if (!ctx || !gray || width <= 0 || height <= 0) return nullptr;
+    if (!ctx || !valid_table_image(gray, width, height)) return nullptr;
 
     const bool bench = ctx->bench;
     auto t_total = std::chrono::steady_clock::now();
@@ -374,8 +394,12 @@ void table_parse_free_string(char * str) {
 }
 
 int table_parse_detect_grid(const uint8_t * gray, int width, int height, int * out_n_rows, int * out_n_cols) {
+    if (out_n_rows) *out_n_rows = 0;
+    if (out_n_cols) *out_n_cols = 0;
+    if (!valid_table_image(gray, width, height)) return -1;
     Grid grid = detect_grid(gray, width, height);
+    if (grid.n_rows() < 1 || grid.n_cols() < 1) return -1;
     if (out_n_rows) *out_n_rows = grid.n_rows();
     if (out_n_cols) *out_n_cols = grid.n_cols();
-    return (grid.n_rows() > 0 && grid.n_cols() > 0) ? 0 : -1;
+    return 0;
 }

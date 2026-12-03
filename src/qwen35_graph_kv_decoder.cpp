@@ -62,10 +62,11 @@ std::vector<ggml_tensor *> f32_copy_sources(const decoder_weights & weights) {
     return sources;
 }
 
-matmul_mode mode_from_env() {
+matmul_mode mode_from_env(const char * fallback = nullptr) {
     const char * v = std::getenv("CRISPEMBED_QWEN35_GRAPH_MATMUL");
-    // Default "f32" since the 2026-11-02 MiniCPM default flip (the only caller); "exact"
-    // and "native" stay selectable.
+    // Unset/empty: the caller's default (qwen35_ocr passes "native"), else "f32" (the
+    // 2026-11-02 MiniCPM default). "exact" and "native" stay selectable.
+    if ((!v || !*v) && fallback) v = fallback;
     if (v && std::strcmp(v, "native") == 0) return matmul_mode::native;
     if (v && std::strcmp(v, "exact") == 0) return matmul_mode::exact;
     return matmul_mode::f32;
@@ -101,6 +102,11 @@ struct linear_param {
 struct rope_param {
     attention_config config;
     int past = 0;
+    // Optional multimodal positions ([3][count], qwen35_positions axes layout). When set,
+    // the interleaved mrope axis selection of qwen35_attention.cpp rotate() is used;
+    // nullptr keeps the 1-D sequential past + row positions (MiniCPM).
+    const float * axes = nullptr;
+    int count = 0;
 };
 
 // y = (x * rms_scale_cpu(x)) * (1 + w), per row of ne0 (= qwen35_decoder.cpp rms / attention norm_head).
@@ -129,9 +135,16 @@ void op_rope(ggml_tensor * dst, const ggml_tensor * a, int ith, int nth, void * 
         float * y = static_cast<float *>(dst->data) + r * d;
         std::memcpy(y, x, size_t(d) * sizeof(float));
         const float position = float(p->past + int(r / heads));
+        const int bt = int(r / heads);
         for (int i = 0; i < half; ++i) {
             const float frequency = 1.0f / std::pow(c.theta, float(2 * i) / c.rotary_dim);
-            const float angle = frequency * position;
+            float angle = frequency * position;
+            if (p->axes) { // = qwen35_attention.cpp rotate(): interleaved t/h/w sections
+                int axis = 0;
+                if (i % 3 == 1 && i < 3 * c.mrope_section[1]) axis = 1;
+                if (i % 3 == 2 && i < 3 * c.mrope_section[2]) axis = 2;
+                angle = frequency * p->axes[axis * p->count + bt];
+            }
             const float cosine = std::cos(angle), sine = std::sin(angle);
             const float left = y[i], right = y[i + half];
             y[i] = left * cosine - right * sine;
@@ -334,7 +347,7 @@ void graph_kv_decoder::reset() {
 }
 
 bool graph_kv_decoder::init(const decoder_weights & weights, const attention_config & config, ggml_backend_t backend,
-                            int capacity, bool allow_f32_copies) {
+                            int capacity, bool allow_f32_copies, const char * default_matmul) {
     if (!enabled() || !backend || !ggml_backend_is_cpu(backend) || !weights.embedding || !weights.head ||
         !weights.norm || weights.layers.empty() || weights.layers.size() > 64 || capacity < 1 || capacity > 32768)
         return false;
@@ -344,7 +357,7 @@ bool graph_kv_decoder::init(const decoder_weights & weights, const attention_con
     p.c = config;
     p.backend = backend;
     p.capacity = capacity;
-    p.mode = mode_from_env();
+    p.mode = mode_from_env(default_matmul);
     if (p.mode == matmul_mode::f32 && !allow_f32_copies) p.mode = matmul_mode::exact;
     p.width = int(weights.embedding->ne[0]);
     const auto & c = config;
@@ -457,7 +470,8 @@ bool graph_kv_decoder::init(const decoder_weights & weights, const attention_con
 }
 
 bool graph_kv_decoder::forward(const float * hidden, int tokens, int threads, std::vector<float> & logits,
-                               std::vector<std::vector<float>> * layer_capture, std::vector<float> * norm_capture) {
+                               std::vector<std::vector<float>> * layer_capture, std::vector<float> * norm_capture,
+                               const float * positions) {
     logits.clear();
     auto & p = *p_;
     if (!enabled() || !p.allocr || !hidden || tokens < 1 || threads < 1 || threads > 256 ||
@@ -479,6 +493,8 @@ bool graph_kv_decoder::forward(const float * hidden, int tokens, int threads, st
     ggml_cgraph * gf = ggml_new_graph_custom(g, kNodes, false);
     p.rope.config = c;
     p.rope.past = p.past;
+    p.rope.axes = positions;
+    p.rope.count = tokens;
 
     ggml_tensor * input = ggml_new_tensor_2d(g, GGML_TYPE_F32, D, T);
     ggml_set_input(input);

@@ -20,6 +20,7 @@ Pod::Spec.new do |s|
   # self-contained (no sibling libs needed).
   s.prepare_command = <<-CMD
     set -e
+    mkdir -p Libs Notices
     if [ ! -f Libs/libcrispembed-static.a ]; then
       mkdir -p Libs
       # CRISPEMBED_PREBUILT_VERSION (opt-in) fetches the libs of another published release
@@ -31,21 +32,50 @@ Pod::Spec.new do |s|
       curl -fsSL "$url" -o "$tmp/lib.tgz"
       tar -xzf "$tmp/lib.tgz" -C "$tmp"
       find "$tmp" -name 'libcrispembed-static.a' -exec cp {} Libs/ \\;
+      for notice in NOTICE.marker NOTICE.teleocr Apache-2.0.txt; do
+        if [ -f "$tmp/$notice" ]; then
+          cp "$tmp/$notice" "Notices/$notice"
+        fi
+      done
       rm -rf "$tmp"
     fi
+    # Local binary drops and older archives use the notices shipped with this
+    # plugin. A fetched archive's exact notices take precedence when present.
+    for notice in NOTICE.marker NOTICE.teleocr Apache-2.0.txt; do
+      if [ ! -f "Notices/$notice" ]; then
+        cp "../$notice" "Notices/$notice"
+      fi
+    done
   CMD
 
   s.vendored_libraries = 'Libs/libcrispembed-static.a'
+  # These files ship with the plugin: :path installs skip prepare_command.
+  s.resource_bundles = { 'crispembed_native_notices' => ['Notices/*'] }
 
   # Metal framework for GPU-accelerated ggml ops.
   s.frameworks = 'Accelerate', 'Metal', 'MetalKit'
+  # The complete native archive contains C++; Objective-C/Swift consumers must
+  # link its standard library even when they only call the public C ABI.
+  s.libraries = 'c++'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
-    # Force-load the static archive so all C symbols are visible to Dart FFI.
-    'OTHER_LDFLAGS' => '-force_load $(PODS_TARGET_SRCROOT)/Libs/libcrispembed-static.a',
   }
 
-  # Dummy source so CocoaPods doesn't complain about missing source_files.
-  s.source_files = 'Classes/**/*'
+  # FFI-only calls do not create link-time references. Force-load the archive in
+  # the final application, not the vendored-only pod target. PODS_TARGET_SRCROOT
+  # is unavailable there; resolve this pod's actual location relative to the
+  # Podfile so direct :path installs and Flutter's plugin symlinks both work.
+  # The public Apple C ABI uses `used` to survive Release dead stripping without
+  # disabling dead stripping or changing export rules for the rest of the app.
+  archive = Pathname.new(File.expand_path('Libs/libcrispembed-static.a', __dir__))
+  archive_relative = archive.relative_path_from(Pod::Config.instance.installation_root)
+  # Xcodeproj shell-splits OTHER_LDFLAGS and re-emits -force_load paths
+  # unquoted, so a plain "..." pair is lost and a path with spaces breaks the
+  # link. Single quotes keep the double quotes inside the token it re-emits.
+  s.user_target_xcconfig = {
+    'OTHER_LDFLAGS' => %($(inherited) -force_load '"$(PODS_PODFILE_DIR_PATH)/#{archive_relative}"'),
+  }
+
+  # This is a vendored-library pod; no dummy source file is required.
 end

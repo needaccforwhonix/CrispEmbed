@@ -1,6 +1,1439 @@
+## 3 December 2026 — Paddle checkpoint correspondence stops before inference
+
+[Run47115427744](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47115427744)
+at `daf3bf35e539a4978215df5c41f61dbe70bcf909` passes 24 mandatory controls and
+closed dependency/input/archive admission, then fails the complete weight ledger.
+All 84 retained GGUF tensors match the safetensors converter exactly; none of
+90 declared official-to-safetensors correspondences match, including 50
+non-folded rows. Raw stem/FC discrepancies precede inference; all inventory
+coverage closes. Independent JSON comparison verifies the same 90 official
+hashes/types/shapes/sizes loaded in the successful bootstrap. Zero trained,
+synthetic or native forwards run, and the original workflow exits nonzero.
+[Exact negative receipts and upstream dependency](docs/validation/ppocrv6-paddle-reference-20261203/CHECKPOINT_BLOCKER.md)
+preserve the failed gate, unknown export/conversion history and bounded metadata
+review without substituting weights or changing any tolerance. PR287 remains
+open/blocked; no production fix, quality, default, release or app-pin claim.
+
+## 3 December 2026 — original Paddle tiny constructor bootstrap
+
+[Hosted run47107806750](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47107806750)
+passes five source controls, authenticated 15-wheel CPU installation and the
+original immutable Paddle deployment constructor. Paddle 3.3.1/NumPy 1.26.4 load
+all 90 finite F32 parameters (4,417,976 raw-data bytes) in a separate Scope and
+expose the distinct pre-softmax/probability Values without a model forward.
+Effective GPU, XPU, oneDNN and IR optimization are disabled; the runtime uses
+two threads on the recorded AMD EPYC 9V74 CPU. PR285 passed all 36 exact-head
+states after 60 seconds settling and merged normally as
+`2a898f38f3fc243f2ca4467602c0d476a236d69b`.
+[Authenticated receipts and remaining gates](docs/validation/ppocrv6-paddle-reference-20261203/README.md#actual-constructorcensus-result)
+retain `same_weights_proven=false` and `output_neutrality_proven=false`.
+No inference, decoded-quality, runtime/default, app pin or release claim follows.
+
+## 3 December 2026 — PP-OCR CTC probability bounded qualification
+
+Default-off candidate [PR281](https://github.com/CrispStrobe/CrispEmbed/pull/281)
+completed all six frozen tiny CPU model cases in
+[47040850801](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47040850801).
+Original/newOFF/newON text, logits, native decisions and observer controls are
+exact across92 panels per arm. Same-logit original CTC score/emission maxima
+are2.97601e-7/3.57767e-7, below the unchanged1e-6 limits. Existing line stages
+and decoded page errors are preserved. The run remains failed: a harness variable
+collision supplied an ELF-loader string to a trailing image-load control before
+its forward. A separate missing-clean_exit static-guard failure is also retained.
+Harness-only corrections preserve all production source bytes from producer ef14.
+The authenticated retained-native continuation47045893823 passed its mandatory
+model-free gate, scalar/fused batch API controls and routine tiny graph-gold
+without rebuild or six-case replay. PR281 passed65 exact-head check/workflow
+states after60 seconds of settling and merged normally as
+`3296b68c72e3b61740fb3fce88f791d3a583568f`, with exact qualified source-tree
+closure. Its original main push passed all62 states across14 workflows after settling.
+CI-only PR282 subsequently passed14 exact-head states, merged as d53e496d and
+verified all14 new push states across3 workflows. The actual PCS/fullstop inputs
+are now immutable/hash-asserted before unchanged gates, with Q8/default heads67/67
+and decoded6/6. Raw identity/count/CPU/compiler receipts preserve historical
+legacy losses and the earlier mutable-fetch limitation. No runtime
+release, public ABI, calibration, app pin or production default change follows. [Exact receipts and boundary](docs/validation/ppocrv6-confidence-20261203/README.md).
+
+## 3 December 2026 — current CrispSorter modules with released v0.17.21
+
+[Hosted47006062939](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47006062939)
+passes21/21 retained app-module consumer controls at immutable CrispSorter
+`169de567573d50ff4c2e1ad7cdbba57ce3a07dd6` and release source
+`e93b58b89dfcf1919097360812c3e40a42b5fe81`. The app runtime/mobile locks
+already select0.17.21. Its own verifier accepts a freshly downloaded Linux
+archive; actual Rust app licence-consent/cache/formula modules load that shipped
+runtime, reject broad and wrong-model acceptance, perform a384-dimensional
+embedding call, and read formula/text with CER0.0 under unchanged contracts.
+The [receipt](tests/results/releases/crispsorter-01721-consumer-20261203.json)
+records all21 checks, module/source hashes, Rust/bootstrap/Cargo.lock identities
+and original artifact digest. No app UI, cross-platform app, original-model
+numerical parity, new runtime or automatic repin/publication is claimed.
+
+## 3 December 2026 — MoGe-3 complete Apple reference evaluation
+
+[Actual47004775887](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47004775887)
+strictly loads569 depth tensors from immutable ViT-L checkpoint9b41b7b9… and
+executes the pinned Apple-capable LibreYOLO graph on MPS at1,200 tokens, FP32,
+256×192. All0/1/3 refinement arms complete with49,152 valid pixels, depth/points,
+masks and normalized/pixel cameras. Camera recovery is CPU. Source/input/model
+hashes, actual devices, memory and raw-array hashes are in the
+[receipt](tests/results/moge3/apple-supported-profile-20261203.json).
+The64-token smoke remains below the checkpoint's supported range, and the
+macos-14 pre-execution refusal is retained. No native runtime, original-Microsoft
+parity, full-resolution or mesh-quality result is claimed. M1–M5 remain pending.
+No runtime release, model publication or consumer default changed.
+
+## 24 November 2026 — PP-OCRv6 Vulkan recognition
+
+PP-OCRv6 now allocates and executes its Vulkan graphs in build order. On
+Windows, the prior Vulkan scheduler path corrupted tiny recognizer text.
+Disabling Vulkan graph reordering restored parity on the comparison crops.
+The recognizer now avoids the reordering locally and uses direct depthwise
+convolution for Vulkan batches, where the im2col lowering requires a matrix
+broadcast the backend rejects. Unsupported graphs use the existing fallback.
+The tiny Vulkan recognizer accepts successful ordered graphs by default.
+Tiny, small and medium passed on the RTX A1000 and Iris Xe. See
+[the recognition benchmark](PERFORMANCE.md#pp-ocrv6-vulkan-recognition-24-november-2026).
+
+## 24 November 2026 — PP-OCRv6 tiny line parity
+
+The two tiny recognizer backbone downsampling stages now use Paddle's
+`(2, 1)` height and width strides. The same weights read all five generated
+line crops exactly after the fix on scalar and GGML CPU paths. The official
+tiny ONNX artifact read four exactly and had one character error on the
+fifth. The previous native decoder failed all five, including with freshly
+converted F32 weights. The torch parity dumper now reads the official
+stride tuples. The legacy result retains detector confidence and reports
+recognition confidence as unavailable for PP-OCRv6. The nightly OCR suite
+checks the generated long line against its transcription.
+
+Windows Vulkan returned malformed text with both the tiny and small
+recognizers after the stride correction. On the same five lines, routing
+those recognizers to CPU restored exact output for both tiers. The recognizer
+uses CPU when Windows selects a Vulkan backend while graph parity is open.
+
+## 21 November 2026 — v0.17.20 released; CrispSorter pinned
+
+- **Release.** PR #267 added `RELEASE_NOTES_v0.17.20.md` and bumped the remaining version strings
+  (VERSION, the Cargo.toml files, pyproject and pubspec were already 0.17.20). Tag `v0.17.20` is on
+  merge commit `d8420654`. The release covers #219-#266, including the PCS mixed-precision default
+  with the Apache-2.0 licence correction (#266) and the Unlimited-OCR-2 fused step default (#265,
+  `=0` opts out). ggml is unchanged (`3a27b6c6`). Unmerged DeepSeek-OCR2 work is not included.
+- **CUDA leg.** `Build linux-x86_64-cuda` failed on both attempts. `ubuntu-latest` now resolves to
+  Ubuntu 26.04, and NVIDIA has no CUDA 12.8 apt repo for `ubuntu2604`. #270 pins that job to
+  `ubuntu-24.04`. The two Linux CUDA archives were built from that branch with `workflow_dispatch
+  desktop_only=true runtime_source_commit=d8420654`. The job's identity step confirmed source
+  `d8420654` and ggml `3a27b6c6`. The archives were uploaded to the release, which now has all 16
+  assets. The tag did not move.
+- **CrispSorter pin** (CrispSorter #95). Every live v0.17.19 pin now points at v0.17.20. That
+  includes the bench vendor pins, whose vendored files are byte-identical. All seven locked archives
+  were re-downloaded and match the release digests and sizes. The runtime lock and the OCR-bench
+  CUDA digests are updated.
+- **Consumer kernel** `tools/kaggle/crispsorter-pin-01720-consumer` is retargeted from the 0.17.19
+  kernel. The app's `licence_consent` now uses its std-only `model_cache` module, so the probe
+  carries it. Formula OCR no longer downloads implicitly (`auto_download=Some(false)`), so the probe
+  first installs the consented model through the app's licence-gated resolver. Kaggle CPU run:
+  21/21 checks pass, posformer formula OCR CER 0.00 and parseq text OCR CER 0.00.
+
+## Kaggle ccache seed refreshed with host-ISA keys; refresh tools find a venv kaggle CLI — 21 November 2026
+
+`ccache_refresh.py --from-kernel crispembed-ccache-cpu-probe` failed with "output retrieval failed (service
+error)". Kaggle was fine: the tools ran `sys.executable -m kaggle`, and when the kaggle CLI is installed in its
+own virtualenv that is "No module named kaggle", which `service_result` reports as a service error.
+`kpush.kaggle_cmd()` now uses the interpreter's module when importable and otherwise the `kaggle` CLI on
+`PATH`; `kpush.py` and `ccache_refresh.py` share it. The upload then hit a second, host-local refusal: the
+CLI will not use a symlinked upload-state directory under the system temp dir. Pointing `TMPDIR` at a private
+directory avoids that. The seed dataset now has a new version from the CPU probe kernel (hit rate before 12.6%,
+181 MB tar) whose `crispembed-seed.json` records `host_isa`.
+
+## Plain pytest lane back to zero; Kaggle ccache keyed on host ISA — 21 November 2026
+
+Kaggle `crispembed-pytest-plain` at 12c9ff6a (after #265 fixed collection) gave 35 failed / 21 errors on a full
+clone and 16 failed / 21 errors with `--depth 1`. Every failure is classified; no budget, gate, reference or
+default changed.
+
+- **Missing prerequisites, now clean skips (c).** `test_spacy_text_api.py` is a standalone real-model script
+  (`--library/--bundle/--report`); conftest lists it with the other standalone scripts (21 setup errors).
+  `test_pcs_step_contract.py` read `sys.argv[1]` while it was imported, so under pytest its reader root was
+  `tests/` and it wrote numbered folders there. It now reads argv only as a script. Under pytest, conftest
+  gives it a temporary directory and skips the 7 reader cases without a built `crispembed-diff-pcs`
+  (`CRISPEMBED_PCS_DIFF_BIN`). The pcs-step-diff workflow call is unchanged.
+- **Collection hygiene.** `tests/test_collection_hygiene.py` fails if a collected test file reads CLI arguments
+  at import (`parse_args()` or `sys.argv[i]` outside `__main__`/functions). The pytest-plain kernel now fails
+  itself on pytest exit 2-5, `INTERNALERROR`, collection errors or fewer than 1,000 tests.
+- **Behaviour-neutral drift, recorded re-pins (a).** Commits, classification and reason are in
+  `tests/results/frozen-guards/*.json`. Affected guards: MoEdern public root/text/family, Q8 controls,
+  text-composed and Unigram; successor assets v2-v4; the OvisOCR2 final-v2 successor-tooling source; WASM layer3
+  F32/attribution and Q8_K cross. The changes are additive default-off gates and `EXCLUDE_FROM_ALL` targets
+  (PCS capture, LightOn4B physical controls), the opt-in successor desktop-candidate mode (841179b8; the default
+  full manifest is identical), OCR API ownership and error reporting, binding input validation, the 0.17.20
+  version number, a CI concurrency rule and the new spaCy/Arabic engines (outside the MoEdern closure).
+  New families: `wasm-layer3-attribution.json` and `wasm-q8k-cross.json`. These two tests now read their hashes
+  through the amendment chain.
+- **Guards anchored to their declaration commit.** WASM layer3 F32 required its protected dependencies to stay
+  byte-equal to BASE on HEAD, and the Q8 rounding source guard diffed `src`/`wasm` from its base to the working tree.
+  Both failed on every later unrelated commit. They now check BASE..declaration (`e3df7cfd`, `2283626f`).
+  HEAD stays exact through the amended hashes (layer3) and through the candidate block, which must be
+  byte-identical on HEAD (Q8 rounding).
+- **Default-path change, fresh replay first (b).** The OvisOCR2 final-integrated `src` tree (and its CMake,
+  bindings, release workflow, regression fixtures and `crispembed.cpp`) changed through 60 commits. Replays ran on
+  2ae58b3e with `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER=0`. Kaggle frozen 14-arm: gates 0/1 pass 14/14, gate0
+  retained ordinary vectors bit-exact, owning OCR cases exact. Hosted eleven-case first-F16 quality
+  ([44876199768](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44876199768)): all 1,841 IDs, text and EOS
+  exact; gate0 confidences 11/11 exact; gate1 drift 2.4796e-5, the same as originally. Receipt:
+  `tests/results/frozen-guards/replays/ovisocr2-final-integrated-20261121.json`. Diffs against the frozen
+  evidence: none.
+- **Real bugs (d).** Only the pcs argv read above.
+
+**ccache SIGILL.** The seed held `-march=native` objects from an AVX-512 host. ccache keys on the flag text, so an
+AVX2 host reused them and died with SIGILL. `kaggle_harness.install_build_toolchain()` now writes what
+`-march=native` resolves to (`gcc -Q --help=target`; `/proc/cpuinfo` flags without gcc) and adds it to
+`CCACHE_EXTRAFILES`. The seed records `host_isa`. Proof: `tools/kaggle/ccache_isa_proof.py` seeds on an AVX-512
+host and consumes as an AVX2 host (`qemu-x86_64 -cpu Haswell`). Receipt: `tests/results/kaggle-ccache-host-isa.json`.
+Without the key the AVX2 host hits the AVX-512 object and gets SIGILL. With the key it misses, builds AVX2
+code that runs, and hits on its own second build. On Kaggle, `ccache-cpu-probe` at this branch built all three
+trees and ran `minicpm-graph-controls` (rc 0). The old, unkeyed seed hit only within-run duplicates (12.6%) and
+is due for a refresh. Docs: [docs/kaggle-ccache.md](docs/kaggle-ccache.md).
+
+Kaggle `crispembed-pytest-plain` at c2a6396b (this branch merged with main): full clone 0 failed / 0 errors /
+2424 passed / 269 skipped; `--depth 1` 0 failed / 0 errors / 2350 passed / 343 skipped (PR #269).
+
+## DeepSeek-OCR2 device divergence: build ISA plus MoE router near-ties — 21 November 2026
+
+The Kaggle kernel `tools/kaggle/deepseek-ocr2-determinism` ran the 20 November documents on both Kaggle images,
+varying one factor at a time. A new diagnostic variable, `CRISPEMBED_DEEPSEEK_OCR2_TRACE_OUT`, records every
+step's top-2 logit margin and every MoE layer's router K/K+1 probability gap
+([receipt](tests/results/ocr-gpu-readiness/deepseek-ocr2-determinism-20261121.json)).
+
+- **The "CPU vs CPU across hosts" divergence was a build difference.** The 20 November GPU image ran a native
+  build (`-march=native`, AVX-512 Xeon), the CPU image a portable one (`GGML_NATIVE=OFF`, AVX2 Xeon). The
+  portable build gives identical IDs on both hosts (AVX2-only and AVX-512) for all three documents. It also
+  matches across 4 and 1 threads and on a repeat run. The native build on the AVX-512 host reproduces the old
+  "T4 host CPU" IDs exactly. CUDA is identical across repeats. Each path is deterministic. They differ from
+  each other because each uses different kernels.
+- **Mechanism.** The paths stay ID-identical until a small rounding difference changes which experts the MoE
+  router picks: before every first divergence the smallest router K/K+1 gap is 4.7e-7 to 8.6e-6. That
+  changes the hidden state, and a few steps later the argmax flips with a top-2 margin of 0.016 to 1.0 logits
+  (portable vs native: step 229 on the two-column page, step 78 on the receipt; CUDA vs CPU: steps 25 and 229
+  or 551). Router top-k ties are broken the same way in every path. This is genuine near-tie sensitivity,
+  not a defect in any one kernel.
+- **The weights' precision matters more than the device.** Q8_0 and F16 differ from Q4_K at steps 5, 19 and 27,
+  and from each other at steps 19 and 26 to 196 (Q8_0 margin 0.005 to 0.06). No precision gives one token-level
+  ground truth to pin, so no device default changes and no fix gate is added. Comparisons across devices must
+  judge decoded text, not IDs. CPU receipts must name the build (portable or native).
+- Side finding: the native build on the AVX2-only host died with SIGILL. The likely cause is that the ccache
+  seed holds `-march=native` objects compiled on an AVX-512 host: ccache hashes the flag, not the CPU it
+  resolves to (PLAN).
+
+## Unlimited-OCR-2 fused decode step on by default — 21 November 2026
+
+`CRISPEMBED_UNLIMITED_OCR2_FUSED_STEP` now defaults on (`core_env::explicitly_off`; `=0`/`false`/`off`/`no`
+restores the unfused two-graphs-per-layer step). Evidence is the 20 November receipt
+([deepseek-uocr2-20261120.json](tests/results/ocr-gpu-readiness/deepseek-uocr2-20261120.json)): IDs, text, EOS
+and bit-identical confidences against the unfused path in 21/21 pairs on CPU and T4 CUDA, every trial page
+original-exact, CUDA decode 1.13-1.32x faster, CPU within noise. The `ocr-gpu-readiness` kernel's `uocr2`
+engine now pins `=0` so it keeps measuring the unfused path. The frozen Unlimited-OCR-2 source guards
+authenticate against their pinned commits and are unchanged.
+
+## PCS default is now a mixed-precision 4-bit file — 20 November 2026
+
+Closes the PLAN item "PCS mixed-precision 4-bit artifact" (20 November). The
+registry alias `pcs` now resolves to `pcs-xlmr-base-q4_k-mixed.gguf`
+(`cstr/pcs-xlmr-base-GGUF@a685c2ea`, SHA-256 `341c26b8…2839`, 166,638,656 bytes),
+pinned by revision and hash. The previous default stays selectable as
+`pcs-q4k-imatrix`. Record: [selection](tests/results/pcs/mixed-q4-selection-20261120.json).
+
+- **Recipe.** The published q4_k-imatrix recipe (`crispembed-quantize … q4_k
+  --imatrix pcs-xlmr-base.imatrix`) plus the existing `--tensor-type` override:
+  `enc.0.*=q8_0` and `head.tc.*=q8_0` (6 encoder-layer-0 matrices and
+  `head.tc.fc2`; `head.tc.fc1` stays F32 as before). No quantizer change was
+  needed. Size +3.54 MB (+2.2 %) over q4_k-imatrix.
+- **Selection** (Kaggle CPU, `tools/kaggle/pcs-mixed-q4`). Each candidate was gated by
+  `tests/pcs_parity.py` with no allowance, and replayed in the pinned original
+  ONNX graph. The quantity is the row37 `o` logit; F32 gives +1.083 and q8_0 +0.992.
+
+  | Q8_0 groups | logit | size |
+  |---|--:|--:|
+  | none (published q4_k-imatrix) | −0.238 | 163.1 MB |
+  | enc.0 | +0.403 | 166.6 MB |
+  | head.tc | +0.121 | 163.1 MB |
+  | **enc.0 + head.tc** | **+0.688** | **166.6 MB** |
+  | + enc.3 | +0.952 | 170.2 MB |
+  | + enc.2, enc.3 | +1.135 | 173.7 MB |
+  | enc.0–5 + head.tc | +1.137 | 184.3 MB |
+
+  All six candidates and q8_0 pass natively: 67/67 on all four heads and 6/6
+  decoded. The original-graph replay with the original collector also decodes
+  6/6. enc.0 + head.tc is the smallest measured set with a margin of at least +0.5.
+  On this Intel runner the published q4_k-imatrix also passed natively, which is
+  the CPU-dependent luck the root-cause record describes. In the replay it still
+  decodes 5/6.
+- **Not byte-reproducible.** Re-running the published recipe with the current
+  quantizer gives the same per-tensor types but different bytes (`b0b4e54f…`).
+  Each file is gated on its own bytes.
+- **Gate.** `punct-parity` resolves `pcs` through `crispembed_resolve_model`
+  (download plus SHA-256 pin check) and gates it strictly. q8_0 stays strict.
+  The recorded-loss pin is unchanged and applies only to the old q4_k-imatrix
+  SHA.
+- **Licence.** Upstream is Apache-2.0, not MIT. The PCS registry entries and the
+  Hub card are corrected; the card also lists the SHA-256 of every file and the recipe.
+- **CrispASR.** `--punc-model pcs` now downloads the same file. Its plain-q4_k
+  default had the `I'm ok` regression; that file stays selectable as `pcs-q4k`.
+- `tools/pcs_weight_replay.py` accepts `--model PATH`.
+
+## PCS `I'm oK` root cause: 4-bit artifact precision, gate re-pinned — 20 November 2026
+
+Closes the PLAN items "PCS main failure: confirmed stored-weight quality
+blocker" and "PCS matched-operator continuation" (18 November). Full record:
+[docs/pcs-quality-root-cause.md](docs/pcs-quality-root-cause.md).
+
+- **Root cause.** The q4_k-imatrix artifact (`faee4bf8…`) loses row37's `o`
+  casing decision in exact arithmetic: the pinned original ONNX graph with its
+  dequantized weights gives −0.2383 versus +1.0832 with the original weights.
+  New `tools/pcs_tensor_bisect.py` replaces one tensor group at a time; no group
+  flips the sign alone (enc.0 −0.435, head.tc −0.268, enc.3 −0.260, enc.2 −0.185,
+  enc.6–11 ≈0), so it is summed 4-bit rounding, not a defective tensor, converter
+  step or runtime operator. AVX2 native (−0.098) agrees in sign; the Intel 67/67
+  pass was rounding luck at a near-zero margin. q8_0 gives +0.9921
+  ([attribution](tests/results/pcs/tensor-group-attribution-20261120.json)).
+- **Ruled out as causal** (preserved, 18 Nov): the one-ULP embedding-sum
+  difference and the ten composed F32 QK budget exceedances (sub-1e−3 against a
+  1.3-logit weight-precision shift); the F32-matrix runtime alternative
+  (rejected, still 66/67).
+- **Gate.** `punct-parity` now gates q8_0 strictly (ground truth) and
+  q4_k-imatrix exactly except for one SHA-bound recorded loss
+  (`tests/pcs_parity.py --recorded-quant-loss`,
+  `tests/regression/pcs/q4_k-imatrix-recorded-loss.json`); any other difference
+  or file fails. Native [44682047609](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44682047609):
+  q8_0 strict 67/67 all heads, 6/6 decoded. No runtime source, default or
+  environment variable changed.
+- **Diagnostics folded in** from draft PR #243 (step-diff, gate capture, operand
+  analysis), with `tests/pcs_step_diff.cpp` routed through `core_util::clean_exit`
+  and formatted with clang-format 18.
+- Open, optional: a mixed-precision 4-bit artifact (enc.0 + truecase head at
+  Q8_0, what-if +0.65) — PLAN.
+
+## OCR GPU benchmark: DeepSeek-OCR2 and Unlimited-OCR-2, fused decode step — 20 November 2026
+
+Kaggle `ocr-gpu-readiness` at 7f2d17de ran DeepSeek-OCR2 (Q4_K) and Unlimited-OCR-2 (F16, FAST decoder)
+on a T4 (CUDA and the same binary on the CPU backend) and on a Kaggle CPU, on the three realistic documents
+of the OvisOCR2 receipts. Unlimited-OCR-2 also ran the four trial pages with frozen original outputs
+([receipt](tests/results/ocr-gpu-readiness/deepseek-uocr2-20261120.json), PERFORMANCE 20 November). A P100
+was requested; Kaggle served a T4 again.
+
+- T4 versus Kaggle CPU: DeepSeek-OCR2 5.5 vs 55 s/page (146 vs 18 decode tok/s), Unlimited-OCR-2 12.1 vs
+  91.9 s/page (53 vs 9.7 tok/s). Unlimited-OCR-2 is ID/text-exact on every device and all 24 trial runs match
+  the original. DeepSeek-OCR2 diverges on two pages between devices and between CPU hosts, as on 12 November.
+- `CRISPEMBED_UNLIMITED_OCR2_FUSED_STEP` (default off, 260 lines in `src/unlimited_ocr.cpp`) gives the same
+  IDs, text, EOS and bit-identical confidences as the unfused path in all 21 pairs, and every trial page is
+  original-exact. It speeds up CUDA decode 1.13-1.32x (12.1 → 10.1 s/page); on the CPU it is within noise
+  (0.85-1.21x). It is merged, still default off.
+- The unified `crispembed_ocr_model_confidences` now returns Unlimited-OCR's per-token confidences. The
+  orchestrator already exposed them; the unified API returned none.
+- Remaining CPU fallbacks on CUDA are 55 nodes for DeepSeek-OCR2 and 40 for Unlimited-OCR-2 (SAM/CLIP vision:
+  RMS_NORM/NORM/CONT/IM2COL/patch MUL_MAT), plus Unlimited-OCR-2's host DASH routing (123 CPU splits, 35
+  fused). PLAN holds the per-engine GPU port plan.
+- `minicpm-ocr-graph` failed to link: the qwen35 TUs call the LightOn4B physical helpers. `tests/minicpm-graph`
+  and `tests/josev-quant` now link those TUs (closed stubs without the SGEMM ABI define, as in the main
+  library). The frozen `tests/josev-packed` CMake is unchanged. `ccache-cpu-probe` builds and runs them.
+- CPU-kernel ccache: the seed toolchain check counted the CPU image's missing nvcc as a mismatch and forced an
+  export on every CPU kernel. It now compares only tools present on the running image. With the seed
+  refreshed once from the CPU probe, the warm rerun hit 293/293 objects (100%, 4.4 s), against 40/293
+  (13.7%, 494 s) before (docs/kaggle-ccache.md).
+
+
+## OvisOCR2 GPU drift bisect: F32 device-matrix gates — 20 November 2026
+
+Two default-off gates for `CRISPEMBED_QWEN35_OCR_GPU`, `CRISPEMBED_QWEN35_OCR_GPU_F32_VISION` and
+`CRISPEMBED_QWEN35_OCR_GPU_F32_DECODER`, upload the vision or decoder matrices to the device widened to F32.
+The Kaggle bisect kernel `tools/kaggle/ovisocr2-gpu-precision` ran on 12 November (both the T4 and the P100
+request were served on a Tesla T4, sm_75); the results were not recorded until now
+(`tests/results/qwen35-ocr/ovisocr2-gpu-precision.json`). All arms are token- and text-exact on the three
+documents. Maximum confidence drift against the frozen CPU receipt: GPU default 1.49e-3, F32 vision
+1.49e-3 (identical), F32 decoder 1.11e-3 (historical receipt 1.15e-3 → 1.25e-4), both 1.11e-3, at about
+25% longer recognition. F16 rounding of decoder GEMM inputs is part of the drift, not all of it; the
+remainder comes from CUDA reduction order. Defaults are unchanged. P100 (sm_60) remains unmeasured because
+CUDA 13.0 on the current image cannot target it.
+## Main health: Arabic morph test routes through clean_exit — 20 November 2026
+
+`tests/test_arabic_morph.cpp` (from the Arabic morph PRs) had a bare `main()`,
+failing the `Static guards` clean-exit check on main. It now wraps
+`crispembed_test_main()` in `core_util::clean_exit`; the guard passes for all
+339 one-shot mains.
+
+## spaCy English and French bundles published — 18 November 2026
+
+`cstr/crispembed-spacy-en-core-web-sm-3.8.0` (`eb659259`, MIT) and
+`cstr/crispembed-spacy-fr-core-news-sm-3.8.0` (`5e905931`, LGPL-LR) hold the v2
+bundles; v2 capsules from main `45b05770` load them exactly on Linux x86-64,
+Linux arm64 and macOS arm64 (EN 2,077/2,077, FR 416/416 texts incl. entities).
+[Receipts](docs/validation/native-spacy-en-fr-distribution-20261118/README.md).
+
+## spaCy v2 profile: English and French exact — 18 November 2026
+
+Branch `feat/spacy-en-v2-20261118`. A generic spaCy 3.8 CNN converter and
+runtime path (`spacy_pipeline_v2`) add en_core_web_sm and fr_core_news_sm:
+2,077/2,077 UD English-EWT test texts (25,531 tokens, 1,876/1,876 entities)
+and 416/416 UD French-GSD test texts (9,786 tokens, 469/469 entities) are
+identical to original spaCy through the C ABI. German v1 is unchanged.
+[Audit](docs/validation/native-spacy-v2-20261118/README.md).
+
+## spaCy ggml+SGEMM default, F16 upcast and opt-in NER — 18 November 2026
+
+Branch `feat/spacy-default-ner-20261118`. On 1,776 UD German GSD sentences
+(28,139 tokens) against original spaCy run on the same host, the ggml+SGEMM
+engine is exact on macOS arm64 and Linux AVX2 ([44294318084](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44294318084),
+[44295825163](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44295825163))
+at 6–7× the scalar engine, and passes the frozen development gates with both
+engines; it is now the default (`CRISPEMBED_SPACY_GGML=0` keeps scalar). F16
+changes 3/1,776 sentences, reproduced exactly by original spaCy with the same
+weights, and stays gated; `CRISPEMBED_SPACY_GGML_UPCAST` runs F16 storage at
+F32 speed. Opt-in NER (`ner.gguf`, `CRISPEMBED_SPACY_NER`) matches 1,758/1,758
+original entities on both hosts. The published W7 capsule is unchanged and
+must be rebuilt/requalified before it carries the new default.
+[Audit](docs/validation/native-spacy-ggml-20261118/README.md).
+
+## W7 isolated AVX2/F32 development assessment — 18 November 2026
+
+[Run44284405910](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44284405910)
+at `41195dc43b27ed15c19a991803aa8519fff4d7ee` passes four CTest controls and
+unchanged prepared/rawtext parity for scalar and opt-in AVX2 reductions:
+16development cases/1,201stages/1,406,553floats/244parserstates/339decisions per
+arm. One new72token operational input has exact copied token records across
+10alternating measured pairs after3warmup pairs; sampled RSSgrowth0. The
+predeclared finite timing signal passes, but this is not a broad speed result
+or an accepted runtime profile. Default remains OFF; original F32 production
+sources/capsule and all consumed splits remain unchanged.
+[Exact sources, numerical gates and diagnostic timings](docs/validation/native-spacy-w7-20261118/owner-execution/optimized-f32-assessment.json).
+
+## W7 same signed Runner: ARM64 worker and normal startup — 18 November 2026
+
+[Run44279211190](https://github.com/CrispStrobe/CrispCloud/actions/runs/44279211190)
+at `b01676d417a57b116451e3d0314ad36f0bf32cb8` passes actual signed/sandboxed
+ARM64 native-worker context/forward (3warmups/25requests), copied results after
+disposal, descriptor9/9/9 and RSSgrowth786,432bytes. A second launch of the
+same universal release Runner with probe environment absent passes the existing
+30second credential/setup UI startup smoke. Strict signatures/library validation
+and signing-material cleanup pass. Both normal startup and probe remain reachable
+in this binary. This qualifies ARM64 operational loading/startup; final Quds pin,
+Mac grammar, manual-provider UI activation, broad accuracy, comparative speed,
+leak freedom and macOS x86-64 remain separate. Provider stays OFF. Retain the
+three initial failures and earlier diagnostic-only PASS separately.
+[Exact report hashes, code identities and actual output](docs/validation/native-spacy-w7-20261118/owner-execution/signed-app-assessment.json).
+
+## W7 real CUDA quantization assessment — 18 November 2026
+
+Kaggle kernel145760385/version1 at `607052f90e6f11daa0925c3ed1ec307b11a24f88`
+completed real CUDA quantization and prepared graph execution on Tesla T4,
+Torch2.11.0+cu130. F32 passes all16development cases/113tokens/244reference
+parser states/1,201stages/1,406,553floats. Each compressed candidate fails1,197
+stages under unchanged2e-4/2e-5 budgets. F16 classifier/legal choices remain
+exact; Q8 changes one classifier case; Q4 changes six classifier cases and four
+legal-action cases on the frozen reference states. This is not free native
+parser/text decoding. All39GPU-produced tensor types/payloads match the prior
+rejected CPU recipes. An independent fresh-byte reader confirms all39
+tensor shapes/types/payloads and metadata values match per profile. The first
+archive difference is byte596, where metadata order differs; full archives
+retain distinct SHA-256 identities. Retain both source-bound
+assessments separately. No CPU build/inference, held-out replay, accepted quant
+profile, speed/default/app change or native GPU backend qualification.
+[Exact counts, errors, hashes and limits](docs/validation/native-spacy-w7-20261118/owner-execution/kaggle-cuda-assessment.json).
+
+## W7 signed ARM64 Runner/native worker — 18 November 2026
+
+[Run44274988880](https://github.com/CrispStrobe/CrispCloud/actions/runs/44274988880)
+at `b07d1307cb807804b46f89ffc5d47e37b2eddae8` passes actual signed/sandboxed
+Runner loading, owned native worker context/forward, 3 warmups and25 measured
+operational requests; copied results survive disposal. Descriptor counts stay
+9/9/9; RSS grows2,179,072bytes. Strict app/native signatures, library validation
+and signing-material cleanup pass. This diagnostic build does not qualify
+normal GUI startup, Mac grammar, broad accuracy, leak freedom or comparative
+speed. Provider stays OFF; Quds139/153 final integration remains blocked.
+The three initial failed attempts remain in the source-bound execution receipt.
+
+## 18 November 2026 — W7 hosted publication, Mac component and bounded assessments
+
+PR237 is owner-merged at `73f8a91e` from `fa964043` after12 PASS/10 SKIP.
+[Publication44258325121](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44258325121)
+publishes the unchanged Linux x86-64/AVX2 F32 capsule to Hub revision
+`659dae33997d00296ae12b76510fa4dfe26540e0`; all11 payload files have fresh
+HTTP hash/length verification, complete-tree checking and immutable installation.
+An independent fresh readback verifies the three principal artifacts and installer.
+Exact URLs, sizes and SHA-256 values are in the
+[execution receipt](docs/validation/native-spacy-w7-20261118/owner-execution/results.json).
+
+[Actual ARM64 Mac44262399612](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44262399612)
+passes16 development cases/1,201 stages/1,406,553 floats,244 parser states and21
+native API controls. Static PCRE2/native dependency construction, ARM64-only
+binary inspection and finite lifecycle controls pass. Its unsigned native
+candidate and reports are hosted with fresh readback at `a0455e70740688161b3a494e553f09bbc783ecc9`.
+Initial unsupported macos-14 and unavailable ARM64 Python3.12.14 attempts remain
+preserved; the actual successful run records macOS15.8.2/Python3.12.10. This
+component result is distinct from signing, sandbox, app and Mac grammar gates.
+
+The new96-case panel was frozen before outputs at `0dc3cef7` and consumed once
+by [44262982569](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44262982569):
+40 errors,40 valid cases,12 guards and4 unsupported-language cases. The baseline
+corrects14/40 errors, combined24/40, leaving16 misses. Valid/guard findings are
+zero,24 corrected rechecks are clean, and the source map is unchanged. The exact
+original result/seal and initial quantization failures are durably retained and
+freshly downloaded at `4d3f24b39c70f1f6f2b70c0eaed3c3b1dbc0af23`.
+Original W6 5/30,22/30 and eight misses remain unchanged. Neither consumed panel
+is rerun; these authored samples do not establish broad grammar accuracy.
+
+[Quantization44265895817](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44265895817)
+completes F16/Q8/Q4 storage admission,18 actual OFF-gate controls and7,200 calls
+to the real crispembed-diff stage comparator. All candidates are rejected by
+unchanged element budgets:1,197/1,201 prepared stages fail in each. F16 retains
+16/16 discrete outputs, Q8 15/16, and Q4 7/16 with incomplete raw-text parser/
+stage denominators. High cosine does not waive these failures. All three
+diagnostic models/reports are immutable and fresh-readback verified at
+`8ee4b35366003654a043c80f616d6ba77fd4e746`. The default F32 production sources,
+model and package remain unchanged; no quantized profile or speed win is qualified.
+
+## 18 November 2026 — Native spaCy Linux package and worker evidence closed
+
+The [paired W7 completion](docs/validation/native-spacy-w7-20261118/completion-20261118/paired-completion.json)
+authenticates the saved package and consumer work: 25 package controls, two
+byte-identical complete-input archives matching the original hash/length,
+immutable installation, 21 current Python controls and a four-process
+operational run, and 17 compiled Dart controls with an eight-case owned-worker
+run. The first Dart outcome and subsequent source-label correction are retained.
+
+Independent retained-evidence review passes 1,031 Python/package assertions and
+recomputes Dart coordinates, all 38 source/configuration identities and all 342
+sealed W6 sources. The fresh closure performs no native inference, model rebuild,
+linguistic qualification or Actions operation. It integrates main `be20e497`,
+retains the original native/model bytes and corrects stale ENOSPC handoffs.
+The concurrent [615-check paired review](docs/validation/native-spacy-w7-20261118/resume-20261118/independent-review.json)
+and strict 341-direct-plus-lockfile source mapping are preserved separately;
+audit assertion totals are not treated as independent observations.
+Hosted publication/readback, portable dependencies, other platforms/devices and
+production activation remain separate. No runtime release is published here.
+
+## 15 November 2026 — Worksheet cleanup component validation
+
+The straightness follow-up replaces the single-angle assumption for explicitly
+requested ruled-photo cleanup. Two robust line families determine a homography;
+edge-pixel refinement removes Hough-bin bias, and an angular deadband retains
+already aligned grids. Three independent camera/shear controls and three
+no-warp controls pass. Initial coarse-bin and no-op drift failures are retained
+in the bounded execution evidence; the tests' error ceiling was not relaxed.
+The six private output rasters and packed PDF are retained outside Git. The
+native component remains a candidate, not a new release or broad OCR claim.
+The existing independent PDF reader probe now locates Mach-O/Windows binaries as
+well as ELF; the corrected PDFium scalar/streamed replay passes on macOS.
+
+PR235 corrects centered whitening, preserves connected one-pixel rules during
+despeckling, selects the identical edge percentile without a full sort, and
+packs binary PDF rasters losslessly. Focused native components at `6ffeaa41d`
+pass 39 cleanup and 70 renderer controls plus photo geometry. An independent
+centered-closing oracle covers oversized windows and both gradient directions;
+the initial legacy test used the wrong ramp direction and was corrected without
+changing the production result. Independent odd-width PDF reader checks pass.
+Private six-page replay retains exact released pixels under legacy opt-outs and
+verifies every candidate PDF against its prepared pixels. The initial broader
+artifact attempt lacked PDFium; its setup failure is retained for the corrected
+reader replay. Full hosted builds remain queued. No model inference, app pin
+change or release publication follows from the component evidence.
+
+## 13 November 2026 — Fresh authored Q4/Q6 document comparison
+
+The [Kaggle six-arm quality screen](docs/lighton4b-authored-q6-q4-quality.md)
+completes at `90914b674` without builds, imports, originals or old-case replay.
+Both profiles return identical IDs/text, all EOS (182/296/199 tokens), exact
+invoice 16/16 cells and 1,354 checked vocabulary rows. Frozen v1 prose/dispatch
+residuals are presentation markup; independent actual-image/gold/output review
+finds no transcription error. Primary scores remain unchanged. Earliest saved
+cross-precision differences begin at decoder layer 0 despite exact final text.
+The initial 1000px setup rejection and 512px correction before any model output
+are retained. No Q6 quality/speed gain, representative/platform qualification,
+default change or release follows; large arrays stay remote.
+
+## 12 November 2026 — Kaggle ccache: image pinning, warm OvisOCR2 GPU bench, merge guard
+
+**Why the #216 OvisOCR2 GPU bench built cold.** The seed was attached and warmed (1,385 files), yet the
+build had 0/193 hits and took 1,556 s. The cause was the Kaggle image, not the seed. An existing kernel keeps
+the image of its first push. The seed kernel was still on GCC 11.4 / CUDA 12.8, while the newly created
+bench got GCC 13.3 / CUDA 13.0. `CCACHE_COMPILERCHECK=content` keys every object on the compiler binaries,
+so nothing could hit. The bench also had no committed `kernel-metadata.json`.
+
+- `kpush.py` now sets `docker_image_pinning_type: "latest"` unless the metadata pins an image, so the seed
+  and its consumers share one toolchain. It also fails when the Kaggle CLI refuses a push but exits 0 (for
+  example at the GPU session limit). Before this, `--refresh-ccache` waited on the previous version.
+- The seed records `toolchain` (the `c++` and `nvcc` version lines). At warm-up the harness warns when the
+  image differs and marks the seed stale.
+- The seed's CUDA tree also builds `test-ovisocr2-quality-run` and `test-qwen35-profile`. It adds trees for
+  `CE_CCACHE_SEED_ARCHS` (default `75,60`) that this nvcc can target. CUDA 13.0 has no sm_60, so P100 is
+  skipped on the current image. Both P100 requests made today (this bench and another agent's precision
+  kernel) were served on a Tesla T4.
+- `tools/kaggle/ovisocr2-gpu-bench` gained its metadata (seed attached) and uses `ensure_build_cache()`.
+- Results (`tests/results/kaggle-ccache.json`): the seed on the new image ran cold first (CPU 0/212, CUDA
+  9/355, 31.6 min), then warm (CPU 212/212 in 4.0 s, CUDA 355/355 in 11.5 s, no export). The bench was run
+  twice: 197/197 hits with a 14.6 s build, then 197/197 hits with a 9.9 s build. All ten OCR runs had exact
+  IDs and text against the frozen CPU receipt.
+- The `ce-ccache-bootstrap` block in all 59 kernels now also finds clones under `/tmp` and two levels deep.
+  Before this, kernels that cloned into `/tmp/<x>/CrispEmbed` or `/kaggle/temp/<x>/CrispEmbed` skipped the
+  cache. The harness also warms from `crispembed-ccache` before `crispasr-ccache` when both are attached.
+- Smoke runs of the bootstrap block. The bootstrap ran and warmed in every kernel whose log could be
+  read: `moedern-quant` and `unlimited-ocr2-native` (CPU), the seed and the OvisOCR2 bench (GPU).
+  `crispembed-cuda-diag` (GPU) completed, but its log cannot be fetched: the kernel leaves a full CrispASR
+  tree in its output, which pushes the log past the CLI's 500-file page.
+  `minicpm-ocr-graph` failed at link time in its own `tests/minicpm-graph` project, which lacks the
+  `lighton4b_physical_*` sources. That failure is independent of ccache. These CPU kernels build their own
+  CMake projects with other flags, and on Kaggle's CPU image they had 0-7% hits.
+- `tools/kaggle/kv-cache-test/kv_cache_test.py` compiles again (stray indentation).
+- **Merge guard.** `tools/ci/wait_required_checks.py` waits on every check run, status and Actions
+  workflow run for one pinned PR head SHA. It fails if the head moves and treats queued, pending, cancelled and neutral as not green. It exits 0 only
+  when every check is success or skipped, and only after a settle period. CLAUDE.md now requires it, followed
+  by `gh pr merge --match-head-commit`. This follows CrispSorter #49, which was merged on a stale poll. The
+  same script went to CrispSorter.
+
+## 13 November 2026 — complete registry tree reads
+
+The registry pin/size resolver now follows every Hub tree API page instead of
+silently treating later-page LFS models as missing. An offline two-page fixture
+fails against original source `ebbe3ee70` with the second model's digest/size
+absent, then passes after correction. Eleven focused model-free controls pass:
+full existing pin identity, adjacent URLs, later-page hash/size resolution,
+page-local retry, unsafe/malformed links, cycles, relative links, invalid or
+missing pages, exhausted transient continuation and redirect credential scope.
+Only complete trees are accepted; transient failure retains the existing
+unreachable classification and rewrite refusal. The existing scheduled live
+scan and hosted PR regression remain separate evidence. No header regeneration,
+model quality, runtime version or publication follows from this tooling repair.
+
+## 12 November 2026 — v0.17.19 released; CrispSorter pinned
+
+- **Release.** PR #217 bumped the versions in the same files as v0.17.18 and added
+  `RELEASE_NOTES_v0.17.19.md`. Tag `v0.17.19` is on merge commit `c364feb9`. `release.yml` succeeded
+  with all 16 assets attached (pub.dev publish skipped as before). The release covers #205-#216. Two
+  OvisOCR2 / Qwen3.5-OCR defaults changed: the graph decoder with `native` matmul and the threaded
+  vision attention are now on. `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER=0` and
+  `CRISPEMBED_QWEN35_VISION_THREADED_ATTN=0` restore the old paths. `CRISPEMBED_QWEN35_OCR_GPU` is
+  opt-in. ggml is unchanged (`3a27b6c6`).
+- **CrispSorter pin** (CrispSorter #49). The pin covers every place #40 pinned v0.17.18, plus the later
+  `smb-source.yml` and `docs/ocr-engine-options.md` pins. All seven locked archives were re-downloaded,
+  and their sha256 and sizes match the release asset digests. The runtime-lock digests are updated.
+- **Consumer kernel** `tools/kaggle/crispsorter-pin-01719-consumer` is retargeted from the 0.17.18 kernel.
+  CrispSorter now wraps formula OCR in operation logging, so the probe also compiles the app's own
+  `logged_formula` and `operation_log.rs`, with a no-op `app_log` and a `uuid` dependency. Kaggle CPU run:
+  21/21 checks pass. The checks are tag/lock identity, hash-verified install, build and link, licence
+  consent gates, posformer formula OCR (CER 0.00) and parseq text OCR (CER 0.00).
+
+## 11 November 2026 — OvisOCR2 / Qwen3.5-OCR on GPU: standard-ggml-op pipeline (default off)
+
+`CRISPEMBED_QWEN35_OCR_GPU` (`src/qwen35_ocr_gpu.cpp`, default off) builds the `qwen35_ocr` vision
+encoder and decoder from standard ggml ops only. It replaces the nine CPU-only custom ops of the graph
+decoder (`op_rms`, `op_rope`, `op_gate`, `op_swiglu`, `op_conv_silu`, `op_decay`, `op_beta`,
+`op_gated_norm`, `op_rowdot`) and the hand-written C++ vision tower. The replacements are
+`rms_norm`+`mul`, `rope_multi` IMROPE, `sigmoid`, `swiglu_split`, `ssm_conv`+`silu`,
+`softplus`, `gated_delta_net`, `norm`, `tanh`, `gelu_erf` and `soft_max_ext`. The code is derived from
+transformers 5.5.4 `modeling_qwen3_5.py`, with line citations in the source. The matrices are copied
+once to the preferred backend. `ggml_backend_sched` places each graph, and the CPU backend is used
+when no GPU is present. The host position and rotary tables come from `vision_host_inputs`, which
+runs the same code as `vision_cpu`. `CRISPEMBED_QWEN35_OCR_GPU_LOG` prints the placement and
+`CRISPEMBED_QWEN35_OCR_GPU_STRICT` rejects any fallback.
+
+- **Kaggle T4** (`tools/kaggle/ovisocr2-gpu-bench`, receipt
+  `tests/results/qwen35-ocr/ovisocr2-gpu-bench.json`): every node runs on CUDA0 and no node falls back
+  to the CPU (vision 732, prefill/decode 1,324 nodes, one split each). The three realistic documents
+  have exact IDs, text and stop against the frozen CPU receipt. They take 2.7 / 10.0 / 12.6 s per page,
+  at 65-70 tok/s end to end and 89 tok/s decode (11.2 ms/token). The maximum confidence drift is 1.49e-3.
+- **Same graphs on the CPU backend**: exact on the three documents, with maximum drift 6.8e-5. On the
+  same host this is about as fast as the CPU default (29 vs 32 s for the inventory page). The full
+  eleven-case set ran on the hosted lane (`ggml-ops` arm, run
+  [43119710108](https://github.com/CrispStrobe/CrispEmbed/actions/runs/43119710108), receipt
+  `tests/results/qwen35-ocr/ovisocr2-ggml-ops-quality.json`): all 11 cases (1,841 tokens) have exact
+  IDs, text and EOS, with maximum drift 9.09e-5. The historical receipt takes 77.6 s there, versus
+  125.7 s for the CPU default.
+- **Proposed, not flipped**: make the gate default on when a GPU backend is present (see PLAN).
+
+## 11 November 2026 — OvisOCR2 / Qwen3.5-OCR: graph decoder and threaded vision attention on by default
+
+Owner-approved flips of the two PR #213 gates.
+
+- **`CRISPEMBED_QWEN35_VISION_THREADED_ATTN` is default on** (`=0` restores the scalar loop). It was
+  bit-identical to the scalar loop on the three OvisOCR2 documents at 2 and 4 threads (#213). It is
+  also bit-identical on LightOnOCR-3-0.8B (`tests/results/qwen35-ocr/lighton08-graph-ab.json`).
+- **`CRISPEMBED_QWEN35_OCR_GRAPH_DECODER` is default on with `native` matmul** (`=0` restores
+  `decoder_cpu`). `CRISPEMBED_QWEN35_GRAPH_MATMUL` now defaults to `native` for `qwen35_ocr`. MiniCPM
+  keeps `f32`. The full eleven-case OvisOCR2 quality set ran on the hosted lane
+  `ovisocr2-graph-quality.yml`, with unchanged inputs, model, prompts, caps and budgets. All eleven cases
+  (1,841 tokens) have exact IDs, raw/processed text, EOS, stop and cap in each arm:
+  - `native`: run [43077711176](https://github.com/CrispStrobe/CrispEmbed/actions/runs/43077711176),
+    maximum selected-confidence drift 8.434e-6.
+  - `f32`: the same run, maximum drift 7.271e-6.
+  - Gates unset at the flip commit: run [43082880625](https://github.com/CrispStrobe/CrispEmbed/actions/runs/43082880625).
+    Its confidences are bit-identical to the explicit `native` arm.
+
+  The paired screens, scores and C ABI text are also unchanged. `native` was chosen because both modes
+  are exact and `native` needs no F32 copies (about 3 GB less RAM).
+- **Qwen3.5-OCR (LightOnOCR-3-0.8B) shares the path.** Kaggle `qwen35-ocr-graph-ab` reconstructed the
+  qualified F16 GGUF byte-identically and ran the three realistic documents (cap 512, 1,233 tokens per
+  arm). Against the old default in the same kernel, IDs, text and stop are exact in both modes. The
+  maximum confidence drift is 5.6e-6 (`native`) and 7.5e-6 (`f32`). Decode is 3,665-4,111 → 112-116
+  ms/token, and the inventory page drops from 955 s to 47 s.
+- **New recorded reference.** The graph-path confidences are frozen as an additive reference in
+  `tests/results/qwen35-ocr/ovisocr2-graph-quality.json`. It holds the amendment record (old and new
+  reference, commits, reason, run and artifact receipts), checked by `tests/test_ovisocr2_graph_quality.py`.
+  The first-F16 receipt stays the frozen `decoder_cpu` reference and is not modified. The frozen-guard
+  replays now set `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER=0`. The source re-pins for this tree are backed by
+  fresh replays of that lane (receipt `tests/results/frozen-guards/replays/ovisocr2-graph-default.json`).
+
+## 11 November 2026 — Kaggle ccache seed refreshes itself
+
+Build kernels now keep the `crispembed-ccache` seed warm without manual steps. At exit,
+`kaggle_harness` writes `ccache-export.json`. It also writes a size-capped `ccache.tar`
+when the seed is stale: hit rate below 0.95, more than 150 commits or 21 days old, or no
+seed info. `kpush.py <dir> --refresh-ccache` waits for the kernel, then
+`ccache_refresh.py --from-kernel` versions the private dataset only when a tar was
+exported. All CrispEmbed build kernels, except the hash-pinned frozen-guard replays,
+attach the seed. They load the harness from their clone through a `ce-ccache-bootstrap`
+block. Two consecutive T4 seed runs used the automated path
+(`tests/results/kaggle-ccache.json`). Run 1 replaced the legacy seed (74 MB). Run 2 was
+warm and left the dataset unchanged: CPU 210/210 hits (4.2 s), CUDA 331/332 (10.9 s),
+99.8% combined. The bootstrap block in the other kernels has not run on Kaggle yet.
+See [docs/kaggle-ccache.md](docs/kaggle-ccache.md).
+
+## 11 November 2026 — OvisOCR2 graph decoder and threaded vision attention (opt-in); Kaggle ccache seed
+
+**OvisOCR2 speed.** Two default-off gates (PR #213):
+`CRISPEMBED_QWEN35_OCR_GRAPH_DECODER` runs `qwen35_ocr` prefill and decode on the existing
+`graph_kv_decoder`. `forward()` now takes the t/h/w position axes and applies the same
+interleaved mrope selection as `qwen35_attention.cpp` `rotate()`, the qualified reference
+rotation whose positions were audited against the original model
+(`tests/results/qwen35-ocr/ovisocr2-position-attribution.json`). No model behaviour is new. `CRISPEMBED_QWEN35_VISION_THREADED_ATTN`
+splits the vision attention over the context threads with the same per-element operation order.
+On Kaggle CPU (receipt `tests/results/qwen35-ocr/ovisocr2-graph-speed-ab.json`):
+decode 3,994 → 143 ms/token (`f32` matmul) or 84 ms/token (`native`); vision 25.5 → 8.3 s.
+Pages run 19-21x faster: historical receipt >3,600 s → 101-163 s, inventory 730 → 34-38 s.
+All 1,753 IDs and texts match the frozen first-F16 receipt. Threaded vision is bit-identical
+to the default path at 2 and 4 threads. The graph decoder's maximum confidence difference is
+2.49e-4. Defaults are unchanged; both flips need owner approval (see PLAN).
+The frozen OvisOCR2 final-integrated and MoEdern source guards carry recorded re-pins. The
+Ovis re-pin is backed by fresh replays of the v2 frozen and quality lanes on this tree.
+
+**Kaggle ccache.** No `crispembed-ccache`/`crispasr-ccache` dataset existed on the account,
+so every CrispEmbed kernel built cold. A side-file `kaggle_harness.py` never reached the kernels
+either, because Kaggle uploads only the code file. The harness now uses `CCACHE_BASEDIR=/kaggle`,
+`compiler_check=content` and mtime sloppiness. The seed kernel imports the harness from its
+pinned clone, and `tools/kaggle/ccache_refresh.py` publishes the seed dataset. Two consecutive
+GPU-worker runs from different commits and clone paths were measured
+(`tests/results/kaggle-ccache.json`). CPU: cold 331 s, warm 9.1 s (99.0% hits). CUDA: cold
+1,794 s, warm 14.9 s (99.7% hits). Workflow: [docs/kaggle-ccache.md](docs/kaggle-ccache.md).
+
+## 11 November 2026 — Frozen guards re-pinned from fresh replays; delta checks anchored
+
+The 9 frozen-guard failures left after #209 are resolved. Two guards were re-pinned
+from fresh replays of their ground-truth runs. Three guards with a delta check now
+anchor it to their declaration commit (owner-approved). No budget, gate, reference
+or default changed.
+
+- **WASM Q8 rounding A/B and source guards.** Hosted replay
+  [42951893756](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42951893756)
+  of the full A/B on the current runtime tree is bit-identical to frozen run 40391544739:
+  108 vector/stage/interleaving hashes, every token stream and all metrics match, and
+  the same 16 controls reject. ggml a06fc0bb→3a27b6c6 changes only lazy NVFP4 lookup-table
+  init on CPU. The default-on `CRISPEMBED_POS_EMBD_TRUNCATE` keeps the 512-token limit for
+  this BERT model (offset 0). The encoder bytes, ggml gitlink, runtime tree digests,
+  `ggml-cpu.c` and the changed-file list are re-pinned (`tests/results/frozen-guards/wasm-q8-rounding.json`,
+  receipt `tests/results/frozen-guards/replays/wasm-q8-rounding-ab.json`).
+- **OvisOCR2 final-integrated v1/v2.** The frozen 14-arm lane was replayed on Kaggle at gates 0/1.
+  All arms pass; at gate 0, all 12 retained ordinary vectors are bit-exact to the frozen producer,
+  and both owning OCR cases are exact. The eleven-case first-F16 quality lane was replayed on hosted
+  run [42965732626](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42965732626).
+  All IDs, text, EOS and caps match, with 1,841 tokens. Gate 0 confidences are exact; the gate 1
+  maximum drift is 2.4796e-5, the same as the original run. The C ABI smoke passes. The default flips
+  in the pinned `src` tree do not reach the Ovis path. 49 re-pins
+  (`tests/results/frozen-guards/ovisocr2-final-integrated.json`, receipt under
+  `replays/`). v1 pins the same frozen evidence; its `ovis_composed` dependency was
+  never reviewed, so only the v2 lane is replayable. Kaggle CPUs are about 2.5x slower than the
+  hosted runners, and the quality lane's `historical-receipt` document exceeded its unchanged
+  3600 s budget there. Quality was therefore replayed on the hosted runner class.
+- **Delta checks anchored to the declaration commit.** WASM layer3 F32 (#211) and the MoEdern
+  public root/family closures previously diffed base..HEAD, so every unrelated new file broke
+  them (#211 itself did). They now diff base..declaration (`e3df7cfd`, `5f710ade`, `0b7f7095`).
+  All protected and owned hashes stay exact on HEAD through recorded re-pins.
+
+Replay tooling: `tools/ci-heavy/frozen_guard_replay_{wasm_q8,ovis}.py` run the unchanged
+drivers with only the frozen source-identity asserts replaced by recorded identities.
+The workflows are `frozen-guard-replay-{wasm-q8,ovis-quality}.yml`. The Kaggle kernels
+`crispembed-frozen-guard-replay-{ovis,wasm}` serve GitHub artifacts from a private dataset of
+recorded API responses through a replay-only `gh` shim, so no token is present in the kernel.
+
+Kaggle `crispembed-pytest-plain` at 050ffc1c gives 0 failed / 2118 passed / 233 skipped
+on the full clone, and 0 failed / 2044 passed / 307 skipped with `--depth 1`. The WASM Q8 source guard
+now skips without an initialized `ggml` submodule; it still runs unchanged wherever ggml is checked out.
+
+## 10 November 2026 — Recorded re-pins of stale frozen guards
+
+After PR #206 the plain-environment lane still had 41 real failures on a full
+clone: 40 frozen-guard tests whose pinned files later commits changed, and one
+test defect. The owner chose recorded re-pins. Frozen values stay unchanged;
+`tools/frozen_guard_amendments.py` reads per-family records in
+`tests/results/frozen-guards/*.json` (guard, path, frozen value and every re-pin
+with its commits, classification and reason). Same chain rule as the qwen35 and
+UltraBERT source-pin amendments: a guard still matches exactly, against the
+frozen value or the newest recorded re-pin. UltraBERT RoPE reuses the existing
+UltraBERT amendment chain, and quant-profile extends its inline amendment list.
+
+Re-pinned as behaviour-neutral (additive default-off gates, formatting,
+includes, wiring, unrelated modules): the eight MoEdern guards, successor
+assets v2–v4 (a test-only change plus exact recorded later-added files),
+UltraBERT RoPE and quant-profile, LightOn3 Pixtral eps (gated F32 KV cache),
+Josev packed runtime (default-false quant argument) and OCR RGB input (a
+`_WIN32`-only STB macro). The MoEdern root/family guards and successor v2 now
+pin an exact recorded set of later-changed or added paths, so they break again
+on the next unrecorded change, as before.
+
+Not re-pinned, because default-path behaviour changed (these need a fresh
+replay, owner decision): OvisOCR2 final-integrated v1/v2 (the pinned `src`
+tree includes default flips such as MiniCPM graph decoding, Unlimited-OCR-2 F32
+vision and bge-m3 sparse specials; 1c95cfe1 drops the Qwen3.5 OCR sources from
+the WASM build), WASM q8-rounding A/B and q8-rounding source
+(`src/crispembed.cpp` gains default-on `CRISPEMBED_POS_EMBD_TRUNCATE` in
+0fb9e738; ggml moved a06fc0bb→3a27b6c6), and WASM layer3 F32, whose check that
+nothing outside nine owned files differs from its base fails on every later
+commit. These stay red.
+
+`test_ci_process` RSS units: on Linux a child's `ru_maxrss` starts from the
+forking parent's resident set, so a large pytest parent inflated the "small"
+child. Both children are now launched from a fresh minimal interpreter, which
+also checks reaping; the 8 MiB separation and KiB→byte units are unchanged.
+Two MoEdern tests also had harness defects (a `__pycache__` write into the
+materialized tree, and the conftest module purge bypassing a patched
+`contract`); both are fixed without loosening. The native-v2 schema purity
+control (no numpy imported) now runs in a fresh process like the other
+purity controls.
+
+Kaggle `crispembed-pytest-plain` at cd477abe: the full clone gives 9 failed /
+2110 passed / 232 skipped / 0 errors. All 9 failures are the replay-needed
+guards above. The `--depth 1` clone gives 1 failed / 2044 passed / 306 skipped.
+
+## 10 November 2026 — v0.17.18 released; remote branch cleanup
+
+v0.17.18 ([release](https://github.com/CrispStrobe/CrispEmbed/releases/tag/v0.17.18), PR #204) ships the integrated
+LightOn4B stack from #199 (experimental, default-off) with the MoEdern/UltraBERT/Josev/GOT consumer tests; all 16
+assets published. 431 fully merged remote branches were deleted, listed in
+[the archive](docs/archive/deleted-branches-2026-11-10.md).
+
+## 10 November 2026 — Plain-environment pytest lane
+
+`pytest tests` on a plain environment (pytest, numpy, pillow, gguf,
+sentencepiece, tokenizers; no models, token, native build or torch) gave
+172 failed / 27 errors on main 5a84ed29. It now gives 0 errors; every test
+passes, fails for a real reason, or skips with a specific reason.
+`tests/conftest.py` adds `requires_model`, `requires_network`,
+`requires_binary`, `requires_torch`/`requires_module` and
+`requires_git_commit`. It also ignores the retained `tests/results`
+source snapshots during collection. Repository modules with ambiguous names
+(`contract`, `reference`, ...) are evicted between test files, so each file
+imports its own tool's module. The import-purity controls (no numpy, gguf or
+torch imported) run in a fresh subprocess. A git failure that names a commit
+absent from the clone is reported as a skip. A git failure on a commit that
+is present still fails. Import-time side effects are fixed: the BidirLM lite
+check now runs only under `__main__`, and the `gguf` exit in
+`models/quantize.py` now happens only on the CLI path. The CLI behaviour is
+unchanged. Optional cv2, fitz and torch imports skip at module level.
+The new `tools/kaggle/crispembed-pytest-plain` kernel runs the full and the
+shallow clone and writes a summary JSON. Its run at 8e91c7e2 gave a full
+clone result of 41 failed / 2078 passed / 232 skipped / 0 errors and a
+`--depth 1` result of 18 failed / 2028 passed / 305 skipped / 0 errors. The
+kernel uses a separate venv; the Kaggle image's sitecustomize needs `wrapt`
+there, or it writes an error to the stderr of every child process.
+
+Remaining failures are real and stay red. Most are frozen-source and
+frozen-hash guards whose pinned files have since changed on main (MoEdern
+text/unigram/public/q8, OvisOCR2 final-integrated v1/v2, successor assets
+v2–v4, UltraBERT RoPE/quant-profile, WASM layer3/q8-rounding, LightOn3
+Pixtral eps, Josev packed runtime, OCR RGB input). There is also one test
+defect: in `test_ci_process`, the RSS of the "small" child includes the
+pre-exec image inherited from a large pytest parent.
+
+## 10 November 2026 — Aggregate integration PR199 (LightOn4B stack)
+
+PR199 folds the LightOn4B qualification stack (PR155, PR157 and their stacked
+audit/evidence branches), the MoEdern consumer receipts and the 7 November
+publication review into main. It ships in v0.17.18, not v0.17.17. Defaults are
+unchanged and every new path stays env-gated. Superseded side branches were
+merged with the stack's evolved code kept and only their new files imported.
+`heavy-cpu.yml` was rebuilt from the stack tip, keeping 90-day retention for all
+LightOn4B evidence scripts. The dedicated `lighton4b_mixed_step33_compare.py`
+dispatch job was dropped because its run is complete; its receipts stay in
+`tests/results`. The script can still be run through the ordinary job. Style-only
+re-pins for `src/qwen35_linear.cpp` and `src/qwen35_math.h` are recorded in the
+source-pin amendments.
+
+The integration's Python lane found 12 tests that fail with this combination of
+branches; each passed on its own branch:
+- **`lighton4b_bf16_mixed_freegen.py`:** the step33 `cap` extension and the
+  q4-freegen output-prefix extension are combined in one tool, matching the
+  q4-freegen branch's own tool and test.
+- **Shared protocol path:** sibling BF16 tools set a shared `base.PROTOCOL` at import.
+  Their tests now capture their own protocol path at load time, so a single pytest
+  session no longer leaks one tool's protocol into another tool's tests.
+- **Frozen hash pins:** the GDN-out Q6 protocols pin runtime file hashes at
+  `runtime_reference_commit`. These are now checked against that commit's blobs,
+  following the existing frozen-commit guard convention. Previously they were
+  checked against the current tree.
+- **MiniCPM graph-source guard:** it compares the default (non-physical) Qwen3.5
+  norm/cache/attention arithmetic. The default-off LightOn4B physical branches are
+  excluded from the byte comparison and gamma(false) = 1 + w is asserted
+  explicitly.
+- **LightOnOCR-3-4B no-model-library checks:** these now run in a fresh interpreter.
+  In a shared pytest session they were reading modules that unrelated tests had
+  imported.
+
+No guard was skipped or relaxed beyond these exact scopes.
+
+## 5 November 2026 — PR145 complete final-source CI
+
+## 5 November 2026 — Actual original BF16 CPU generation
+
+The source-pinned Kaggle CPU run `07543dcc80ebcecad644815d9397be2570a51dd4`
+loaded the full verified original 4B checkpoint with all 723 parameter objects in
+BF16, retaining the single tied head. The frozen form/empty-prompt request used
+official Transformers generation, 154 input tokens and cap256; 177 generated
+tokens ended in EOS after 567.890 seconds. The [original report](tests/results/qwen35-ocr/lightonocr3-4b-bf16-cpu-capture.json)
+and [independent review](tests/results/qwen35-ocr/lightonocr3-4b-bf16-cpu-capture-review.json)
+retain exact sources, checkpoint/tokenizer identity, decoded output, scores and
+measured memory. All 177 score objects remain on remote worker output; their names
+were independently enumerated and only first/last rows were downloaded and hash/
+finite/argmax checked. Python reported missing `wrapt` in `sitecustomize`;
+execution continued and pip check found no broken requirements. This is a separate
+BF16 CPU original output, not F32 equivalence, observer-off neutrality,
+native/quantized parity or document-quality qualification.
+
+## 5 November 2026 — Separate original BF16 capture preparation
+
+Hosted [41992437849](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41992437849)
+passed all5 synthetic methods but failed before checkpoint acquisition/forward:
+the official processor also requires torchvision. The distinct BF16 requirements
+now pin torchvision0.28.0+cpu alongside torch2.13.0+cpu; historical F32 requirements
+are unchanged. Corrected [41993030552](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41993030552)
+at `07543dcc80ebcecad644815d9397be2570a51dd4` passes all5 methods and official
+processor preparation. Independent review verifies source and saved-input hashes,
+the torchvision backend, grid `[1,20,28]`, pixels `[560,1536]` F32 and IDs/mask/types
+`[1,154]` int64. The [receipt](tests/results/qwen35-ocr/lightonocr3-4b-bf16-preflight.json)
+retains both runs. No checkpoint/model forward or decoded-quality claim is made.
+
+## 5 November 2026 — Separate document-v2 packaging/consumption controls
+
+Re-query at `2d36eeb9492d4c241040411fb5340b6368a6b6f2` finds all13
+selected workflows completed successfully. The actual
+[Build41930954667](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930954667)
+aggregate and Static guards now pass;
+[Lint41930954656](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930954656),
+model-free/decoded/Ovis controls and the macOS/Linux/Windows contracts pass.
+[The final CI receipt](tests/results/qwen35-ocr/lightonocr3-4b-text-owner-ci.json)
+retains every workflow and check identity plus actual build-job conclusions.
+No further scoped source repair was needed. Earlier initial style/static/fixture
+failures and superseded cancellations remain historical; original source gates
+stay unchanged. This closes the text-owner PR source-CI follow-up only. The
+3498 owner/36 Python component evidence remains separate from full-model
+inference, decoded quality, publication, aliases and runtime-release gates.
+
+## 4 November 2026 — LightOn4B text-owner initial PR checks retained
+
+Initial PR145 checks at `16dac27f6` failed independently of the positive
+3498-component run: [Build41929695234](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41929695234)
+stopped at the clean-exit static guard and its aggregate correctly rejected the
+resulting skipped builds; [style41929695310](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41929695310)
+reported formatting in the two new C++ files. The test entry now uses the
+required clean-exit wrapper and those files use clang-format18.
+[Controls41929695255](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41929695255)
+exposed a stale GDN test census (25/31 expected versus mandatory26/32 after
+the preserved empty-cache correction). Only the test expectation is updated,
+with an explicit empty-cache-control assertion; the real parser protocol stays
+unchanged. [Controls41929695342](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41929695342)
+rejected a synthetic historical Ovis fixture that inadvertently included the
+new opt-in header. The fixture excludes that metadata-only file, matching its
+existing explicit opt-in exclusions; the real 29-file frozen guard and actual
+current-tree rejection stay unchanged. A subsequent [style41930124505](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930124505)
+then isolated9 inherited wrapping violations in the GDN test-only optional-cache
+call sites; clang-format18 fixes whitespace only, without altering the frozen
+original reports, real protocol or any source-hash guard. The larger-input
+historical test fixture likewise explicitly excludes the new owner header; its
+real strict source contract stays unchanged. Fresh hosted component/protocol
+checks are now positive: [41930138239](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930138239)
+at `522ed4aa6` passes all3498 owner controls,17 GDN controls,6 historical
+replay controls and13 historical larger-input controls. Independent readback
+verifies all426 unique rows and every recorded current source digest; subsequent
+GDN test formatting is whitespace-only and outside the owner executable.
+[The repair receipt](tests/results/qwen35-ocr/lightonocr3-4b-text-owner-pr-repair.json)
+retains exact source/artifact/log identities. At `f58d961cc`, actual
+[style41930419067](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930419067),
+Static guards in [Build41930419071](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930419071),
+and [Ovis controls41930419488](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41930419488)
+pass. The overall selected platform build aggregate remains separate. No initial
+failure is relabeled.
+
+## 4 November 2026 — LightOn4B exact text ownership component
+
+[Hosted41929343665](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41929343665)
+at `291b0a171d6ed75e2248cb27626ada4367c0491b` passes all3,498 model-free
+controls for the separate default-off text owner. Independent small-artifact
+review verifies all426 unique original-header rows (249 matrices/177 protected
+tensors), the schema digest and the recomputed control census. Tests cover
+every mapped pointer, per-tensor missing/axis/type/stride rejection, stored-head
+and pointer aliases, gate unset/empty/zero, F16 matrices and all-F32 ownership.
+[The receipt](tests/results/qwen35-ocr/lightonocr3-4b-text-owner.json) retains
+exact source/header/binary/artifact identities. No weight payload was allocated;
+format-5 admission and model inference remain false. This closes only borrowed
+text-tensor ownership, not composed decoder, tokenizer, vision, vocabulary
+projection, decoded quality or publication qualification. Existing mapper and
+source closures remain unchanged.
+
+## 4–5 November 2026 — LightOn4B experimental conversion and readback
+
+The third Kaggle CPU attempt at source `94ad7bda378ac285f03fda28dcb97d29cb496418`
+completed the source/meta checks, pinned checkpoint conversion, Q8_0 and Q4_K
+quantization, complete tensor scans and independent empty-cache worker readback.
+The [public experimental model revision](https://huggingface.co/cstr/LightOnOCR-3-4B-GGUF-experimental-6b9dfe91eaa2/tree/a7ec2e54103165a96b8bb6dc3478a2887edd7459)
+contains all three files, license, notice, baseline manifest and receipt. Baseline
+is 9,757,493,600 bytes (474 F32/249 F16); Q8 is 5,815,503,232 bytes (474 F32/
+249 Q8_0); Q4 is 4,030,957,952 bytes (474 F32/248 Q4_K/1 Q8_0). Each contains
+723 tensors. All 297 vision payloads, including 100 matrices, are byte-identical
+across candidates; no undeclared fallback was observed. Hashes and all per-tensor
+records are in [the review](tests/results/qwen35-ocr/lightonocr3-4b-kaggle-conversion-review.json)
+and [original audit](tests/results/qwen35-ocr/lightonocr3-4b-conversion-tensor-audit.json).
+Readback checked whole-file hashes and GGUF metadata on the worker, not local large
+downloads. The first two CPU attempts failed before checkpoint acquisition on
+credential delivery and venv creation respectively. Python `sitecustomize`
+reported missing `wrapt` on the successful attempt; the source/meta probes and
+conversion continued and `pip check` reported no broken requirements. The
+converter's original `gguf_roundtrip_verified=false` field remains unchanged;
+the separate audit records reader verification. No native model inference,
+decoded comparison, quality qualification, registry alias or release followed.
+
+## 4 November 2026 — Hosted LightOn4B quantizer build
+
+[41926516321](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41926516321)
+built the portable CPU quantizer from `0c0ebb322cf20167eba63ac881cc25b5d057c32e`
+with ggml `3a27b6c665b191cb230be367db5c52d81dd3e2ac`. The independently
+read-back 907,856-byte executable hashes to
+`a09dd36ebc5a28d757a2950624c4b517363f3353b1dddf22dbf6519a65f9ae0f`;
+[the receipt](tests/results/qwen35-ocr/lightonocr3-4b-quantizer-build.json)
+retains source/compiler/artifact identities. Static ggml has no external libggml
+dependency. No model conversion, inference, publication or quality check ran in
+this build. Small independent reader controls passed all 723 synthetic tensors
+and rejected a corrupted manifest; actual runner-sized Q8/Q4 dequant scans
+accepted finite blocks and rejected infinite scales. The Python library does not
+implement Q4 quantization; actual candidate packing uses the hosted C++ binary.
+
+## 4 November 2026 — LightOn4B grouped-head component and original-reference CI
+
+The additive `linear_grouped_core_cpu`/`linear_grouped_cpu` APIs keep compact
+Q/K/V convolution channels, repeat complete Q/K heads after convolution/SiLU,
+and preserve separate native recurrent/cache state. Both the OCR master gate
+and new `CRISPEMBED_QWEN35_GDN_GROUPED_HEADS` gate use default-off `core_env::on`;
+literal0 disables the new entry. Existing equal-head and projection bodies are
+byte-preserved against main17c, equal-head calls delegate unchanged, and the
+reviewed addition has a separate source-pin amendment. No owning model admission.
+
+The hosted original protocol executes pinned Transformers5.5.4 on four synthetic
+cases, including actual16K/32V head geometry with synthetic hidden16/F32 weights.
+It freezes original arrays before native build, checks observation neutrality,
+prefill/two cached steps/full-prefix consistency, and compares 208 native stages
+plus106 controls across independently carried native cache lanes. Magnitudes,
+absolute errors and row cosine retain the0.002/0.99999 budgets. Actual execution
+is pending. A separate original meta-device probe verifies the full723+1 tensor
+schema and tied parameter identity without checkpoint acquisition. The existing
+controls workflow now contains the selected reference job,51 new stdlib protocol/
+selector controls and90-day raw evidence retention; no new standalone workflow.
+
+At converter `aa661568`, all16 export controls and333 total controls pass in
+[41919572206](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41919572206),
+and the Ovis export audit passes. Five ordinary workflows stopped before build
+execution on the same1/51 selector failure: the frozen test required the source
+preflight command on its own inline `run:` line. The original step is restored
+and added controls use a separate block; the old test is unchanged. The
+[retained receipt](tests/results/lightonocr3-4b/export-controls-aa661568.json)
+records successful controls and every failed workflow. Full model/export/
+document/publication qualification remains false.
+
+## 4 November 2026 — LightOn4B explicit conversion contract; integrated CI passes
+
+All seven selected workflows on integrated `91b24764c2b6a89fcbc1d95d0ebed578f414c95d`
+pass, including [controls41916906725](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41916906725)
+(317 tests in 27 suites) and [Build41916906714](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41916906714).
+The [receipt](tests/results/lightonocr3-4b/integration-ci-91b24764.json) records
+the exact PR checkout and all seven run IDs. This closes the combined integration
+check after merging main `17c96639`; historical pending statements below retain
+their original checkpoint meaning.
+
+The explicit `--profile lightonocr3-4b` conversion path now requires the exact
+model/revision, six small source files, full tokenizer and checkpoint SHA-256,
+original Transformers 5.5.4 implementation and 724-key meta schema. It exports
+723 tensors with source/converted hashes, retaining the tied head once. The new
+24-layer `lightonocr3-4b-vision-f32` recipe protects 100 matrices and leaves the
+old 52-matrix `vision-f32` recipe unchanged. Format 5 remains rejected by current
+native admission; all model/export/document/publication qualification flags stay
+false. Sixteen stdlib controls are added to the existing workflow; hosted execution,
+meta-schema observation, actual conversion and GGUF readback remain separate gates.
+No model weights were downloaded or executed locally.
+
+## 4 November 2026 — LightOn4B continuation integrates current main
+
+The owner requested continued implementation and incremental pushes on
+`feat/ocr-next-models-20261104` / [PR143](https://github.com/CrispStrobe/CrispEmbed/pull/143).
+All seven selected workflows at `19531b886` finished successfully, including
+[Build41908784558](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41908784558),
+both WASM builds, Rust, image contracts, controls and Secret scan. Main advanced
+to `17c96639a5507c4cee51898b9eeb05ad58d2ebdc` after PR141 merged. The continuation
+reconciles workflow/PLAN/HISTORY/roadmap overlaps, preserving all PR141 receipts,
+294 existing controls and 23 source-preflight controls. Combined hosted validation
+remains pending at this merge checkpoint; no old-source result is relabelled.
+
+The active next slice is pinned original-component reference execution,
+default-off unequal-head native primitives and an explicit 4B export contract
+with a separate 24-layer vision recipe. Full native model admission and quality,
+quantization/publication and runtime-default decisions remain separate gates.
+
 Historical running/queued statements below describe their recorded phase. Start
 with [the current executable continuation](docs/ocr-qualification-2026-11-04.md)
 for final verdicts, live jobs and remaining tasks.
+
+
+## 9 November 2026 — DBNet text-mask fix approved by owner (issue 71)
+
+Owner re-reviewed the street/DBNet case after PR #197 (both subtitle lines covered in all five variants,
+Q4_K 0.956 vs F32) and accepted it, including the wider mask that also erases faint signage. The
+undilated-score default for `--mask-from-text` stands; no subtitle-band default is added
+(`--mask-region` remains the opt-in for subtitle-only runs).
+
+## 9 November 2026 — DBNet text-mask first line fixed (issue 71)
+
+Root cause of the owner-review miss: the DB post-processor averaged each component's probability over its
+one-pixel dilation ring, so the thin first subtitle line of the street crop (two components, 0.62 / 0.64 on
+thresholded pixels) scored 0.43 and fell below the 0.5 box threshold. Upstream PaddleOCR `DBPostProcess`
+scores against the probability map and never the dilation (default `use_dilation=False`). `--mask-from-text`
+now scores over thresholded pixels (`CRISPEMBED_INPAINT_TEXT_MASK_SCORE_UNDILATED=0` restores the old scoring;
+OCR detection unchanged). Kaggle CPU re-run of the 7-case panel
+([receipt](tests/results/inpainting/dbnet-mask-first-line-cpu-2026-11-09.json)): line coverage 0.0 / 0.998
+before, 1.0 / 1.0 after in every variant; 512-F32 masked PSNR 9.84 → 11.95 dB; the 30 exact-mask results and
+the temporal metric are identical to the owner-review receipt, and the gate-off column reproduces it exactly.
+The mask also picks up more signage (11,949 → 21,430 px), so subtitle runs should add `--mask-region`.
+## 9 November 2026 — PDF Craft feature local execution
+
+The owner authorized bounded local CPU builds/tests while GitHub Actions was
+queued. Feature checkpoint [`16b544e`](https://github.com/CrispStrobe/CrispEmbed/commit/16b544e455309a367739bbd430aafdd817f77d87)
+retains [executed Linux x86_64 evidence](tests/results/marker/pdf-craft-local-2026-11-09/README.md)
+for native source `d4d508c460c6e172fd1d7d4afc6b9c78652ad607`: 185 document,
+87 artifact, 400 lifecycle and 38 save checks; 19 converter, 17 Python client,
+57 TeleOCR loader, 106 Jina/CC-BY-NC admission and 33 actual Python lifecycle
+checks; six actual Rust/Dart scenarios with 111 assertions; five repository
+guards. Actual PDFium 151.0.7891.0 adds 39 backend/86 C API checks and 112 checks
+across eight owned PDFs through Python/CLI/HTTP. Python wheel/sdist/rebuilt-wheel
+readback passes 26 checks with exact notices and native bytes. Dart's publish
+dry-run selects all nine notice copies, with 15 scoped checks; full Flutter
+validation and retained-archive readback remain open.
+
+Initial native artifact/lifecycle attempts failed before any checks because the
+default temporary directory was unavailable. Both passed unchanged after a
+task-local `TMPDIR` was supplied. Those failures, environment setup corrections,
+actual source/binary/toolchain hashes and qualified package limits are retained.
+No model weights, production dependency, release or default promotion followed.
+Windows/macOS and representative OCR/retrieval quality remain separate gates.
+
+The subsequent real-PDF lifecycle comparison found missing stable provenance in
+incremental views. A native regression and a strict real-PDF comparison reproduce
+the omission before correction. The follow-up stores the existing provenance
+in the initial raw checkpoint, so partial/final and raw-reopened views inherit
+extraction-time fields. Stored processed artifacts retain their original metadata.
+The [rebuilt-source receipt](tests/results/marker/pdf-craft-local-2026-11-09/final-receipt.json)
+at `891ea3d3632c6a3c3155e25b34705da6a02ec807` passes 480 native lifecycle,
+48 strict real-PDF and 14 cross-build checks, plus all native/public-client and
+admission replays. Real-PDF comparison allows only the five declared
+run/lifecycle metadata fields to differ; processed reopen compares all four
+outputs byte for byte. Current Python and Dart wrappers also pass 68 checks
+against immutable hash-verified v0.17.15, preserving legacy conversion despite
+the absence of all six new symbols. Initial helper failures and the genuine
+provenance defect remain separate from these final successes.
+
+
+## 9 November 2026 — Inpainting owner review verdict (issue 71)
+
+Owner reviewed the 7-case panel (MI-GAN256 F32, MI-GAN512 F32/F16/Q8_0/Q4_K;
+[receipt](tests/results/inpainting/owner-review-panel-cpu-2026-11-09.json)). Six cases pass for every
+variant, including Q4_K: both exact-mask stills and all four video-pan frames. The DBNet-mask street still
+(the 0.9019 Q4_K caveat case) leaves the first text line visible in **every** variant, F32 included, so the
+defect is DBNet mask coverage, not quantization. Q4_K stays published as experimental; the follow-up is
+detector mask coverage/dilation for the first line, not precision.
+## 9 November 2026 — independently retained camera identity pixels
+
+[Follow-up run 42637037175](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42637037175/job/129247819057)
+passes at unchanged-production source `fe0e279`. The 51,568,001-byte artifact,
+all 41 member identities, all nine text/TSV pairs and nine source-file hashes
+were verified. Its retained 960×1280 identity PNG matches the original decoded
+RGB pixels exactly; perspective metrics and all printed-page CER values match
+the preceding run. The [new receipt](tests/results/ocr-phone-photo/camera-fe0/artifact-identity.json)
+closes the earlier identity-PNG retention gap while preserving that historical
+omission. No new physical-device capture or native recognition qualification.
+
+## 9 November 2026 — retained phone-photo geometry and text evidence
+
+The [camera fixture job](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42635475023/job/129222355005)
+passes at `8021ca2` using production geometry byte-identical to the qualified
+`9c44a69` runtime. The retained iPhone 7 photograph rectifies to 755×1259 pixels,
+with mean difference 0.104874/255 and 99th-percentile difference 1/255 against
+independent OpenCV mapping. Both photographic inputs recover the separately
+added −4.2° and +6.7° rotations. The English/French printed page's raw CER is
+0.1677%, 12.2442% and 61.4894%; the predeclared deskew-plus-whitening arm yields
+0.3690%, 0.4025% and 0.5032%. These are normalized text scores for this page,
+not a broad model benchmark. The small original-page regression and all
+three processing arms are preserved. Whitening stays optional and reviewable.
+
+The [verified artifact receipt](tests/results/ocr-phone-photo/camera-8021/artifact-identity.json)
+retains archive/member hashes, all text/TSV/report evidence, ground-truth and
+source identities. Full image arms remain in the hashed hosted artifact. No
+physical capture, mobile memory behavior or historical-document transcription
+is inferred. The original identity assertion passed, but its PNG was omitted;
+`fe0e279` retains that output in a separate unchanged-geometry run.
+
+## 9 November 2026 — qualified bounded writer and Windows path components
+
+The final [strict reader-limit job](tests/results/ocr-render/reader-limits-9c44a69.json)
+has now finished: five PDFium supplementary-search assertions and the unchanged
+Poppler dense-page assertion fail. A valid independent producer control also
+copies exact text but cannot find the complete emoji in the same pinned
+PDFium binary; raw surrogate queries find each unit. The Poppler output is the
+exact first 50,000 of 65,542 characters. These are retained failures, separate
+from the passing native components below, without weakening any assertion.
+
+The immutable `9c44a69cad0d949e26a200e2bda1ccd58e3f9b8a` source passes its
+[writer/archive/scalar-Unicode job](tests/results/ocr-render/writer-9c44a69.json)
+and [actual Windows file-I/O job](tests/results/ocr-render/windows-9c44a69.json).
+The writer job passes 70 native checks, 11 artifact methods, ten production
+Rust contracts and the explicitly executed >128 MiB file control. Thirteen
+actual PDFs pass veraPDF PDF/A-2b and both damaged controls are rejected.
+All 65,542 source scalars survive two pages and the font-subset transition.
+The 138,448,604-byte file retains eleven pages; the observed 10.48 seconds and
+59,128 KiB maximum RSS describe this hosted fixture only. The Windows source
+passes 21 production, 18 standalone and nine historical-negative checks, then
+independent exact pixels, physical sizes and copied text for four PDFs.
+
+Capability mask 47 advertises these components while withholding bidi bit16.
+The separate strict supplementary-search/dense-page diagnostic remains a
+distinct job, without weakening its assertions or claiming universal reader
+compatibility. The [reflected-axis experiment](tests/results/ocr-render/strategies-9cc9e10.json)
+produces 84 archival-valid, pixel-identical files with text bounds preserved;
+none of seven representations passes all twelve extraction/search cases.
+These reader failures remain outside production enablement. No runtime
+release, recognition-model default or release asset changes here.
+
+## 9 November 2026 — reviewed PDF export implementation checkpoint
+
+At [writer source `2111db64`](tests/results/ocr-render/writer-2111db6.json),
+70 C++ checks and nine production Rust writer contracts pass. Thirteen actual
+PDFs pass veraPDF PDF/A-2b and both damaged controls are rejected. A real
+138,448,604-byte streamed file preserves eleven pages, dimensions, text and
+source image pixels. The overall job remains failed on five PDFium
+supplementary searches and Poppler's 50,000-character exact prefix in the dense
+single-page test; both failures are retained separately. The
+[same-source strict reader run](tests/results/ocr-render/readers-2111db6.json)
+now has MuPDF 11/11 and pypdf 11/11 exact logical matches, but Poppler CLI 2/11
+and PDFium 1/11 keep bidi disabled. All 21 archival files pass and both damaged
+controls fail. These reports supersede the pending status below.
+
+The [first representation matrix](tests/results/ocr-render/strategies-3048ee7.json)
+retains 24 exercised native/run-fallback controls and 60 unexercised scalar
+controls that stopped in fontTools fixture construction. Those construction
+errors are not reader failures; the corrected source has its own hosted run.
+
+The [f06ea90 repaired-harness run](tests/results/ocr-render/readers-f06ea90.json)
+passes 59 native checks, all 16 veraPDF PDF/A-2b positives and two damaged
+controls. Its actual logical text matches are MuPDF 9/11, pypdf 11/11,
+Poppler CLI 2/11 and PDFium 1/11. At
+[ef8ab9a](tests/results/ocr-render/readers-ef8ab9a.json), both long MuPDF
+boundary cases recover, but inherited RTL context damages a following Latin
+fragment; MuPDF is 10/11 and the other counts remain unchanged. Exact
+ActualText and valid archival resources do not establish reader compatibility.
+The source, all extracted strings, raw word geometry and artifact hashes are
+retained. The older [scalar experiment](tests/results/ocr-render/character-593f827.json)
+also retains its failures and PDFium harness limitation.
+
+Writer checkpoint `2111db64` saves synchronous bounded object emission,
+original Rust I/O-error propagation and explicit cancellation/partial-write
+controls. It withholds bidi capability 16 and removes redundant ActualText
+from the ordinary scalar Unicode path. Its independent hosted writer/archive
+and unchanged strict bidi jobs remain pending; no pass follows from the
+implementation checkpoint alone.
+
+The initial [87357610 baseline](tests/results/ocr-render/baseline-87357610.json)
+passed 51 native checks and all five two-page archival pixel/text-preservation
+cases. Arabic and Hebrew extraction reversed in all three readers; a mixed-text
+reader crash stopped the remaining cases. The old validator's missing-input
+precondition prevented all conformance validation, so no PDF/A pass follows.
+The corrected reader branch preserves logical run mappings and isolates reader
+processes. A separate limits checkpoint adds whole-document ceilings and
+progressive buffer release without cancelling that pending reader run.
+
+The isolated `feat/ocr-reviewed-pdf-conformance` lane adds an explicit native
+and Rust Unicode bidi option and PDF/A-2b resources to reviewed exports. The
+existing image/text renderer and compatibility default remain available for
+comparison. The pinned Unicode engine compiles into the same native archive.
+Hosted independent extraction, image-preservation and veraPDF validation are
+pending at this checkpoint; no conformance pass or release is claimed. The
+[contract](docs/ocr-reviewed-pdf.md) documents resources, options and gates.
+
+## 9 November 2026 — reviewed PDF export implementation checkpoint
+
+The isolated `feat/ocr-reviewed-pdf-conformance` lane adds an explicit native
+and Rust Unicode bidi option and PDF/A-2b resources to reviewed exports. The
+existing image/text renderer and compatibility default remain available for
+comparison. The pinned Unicode engine compiles into the same native archive.
+Hosted independent extraction, image-preservation and veraPDF validation are
+pending at this checkpoint; no conformance pass or release is claimed. The
+[contract](docs/ocr-reviewed-pdf.md) documents resources, options and gates.
+## 9 November 2026 — explicit photo and mobile contract review
+
+At `fde19180`, [photo run 42590335637](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42590335637)
+passes actual public C geometry/blank controls, direct ASan/UBSan, three safe Rust
+wrapper tests and five synthetic downstream OCR cases. The PR merge source has
+the exact same tree as the feature head. [Prebuilt run 42590335633](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42590335633)
+passes six policy and four real build-script configuration tests; these use
+placeholder libraries and do not qualify a mobile binary.
+
+The [metadata run 42590335645](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42590335645)
+is a false green: both C and sanitizer processes abort because their test
+incorrectly requires HTTPS URLs for existing local-conversion entries. `tee`
+masks the failures; both JSON artifacts are empty. Four actual Rust wrapper
+tests pass separately. The correction preserves truthful empty URL/no-pin
+metadata, checks that case explicitly, retains downloadable HTTPS/pin checks,
+and enables pipeline failure propagation in the three focused workflows.
+Corrected hosted execution remains pending. The complete quality report, all
+negative measurements, original failed job log and checksummed artifacts are
+retained in [the review receipt](tests/results/ocr-phone-photo/hosted-contract-review-fde19180.json).
+No runtime code, registry entry, model pin, default or release changes.
+
+## 9 November 2026 — opt-in phone-photo geometry
+
+`feat/ocr-photo-preprocessing` adds true projective OCR-region crops and bounded
+deskew analysis while keeping defaults stable. Independent coordinate-ramp error
+falls from 11.1119 to 0.283081 in 8-bit units; all 24 corner permutations,
+disabled-gate byte controls and malformed-input controls pass. A five-case
+synthetic actual-OCR panel is positive after the declared phone recipe: three
+skewed text cases have CER/WER zero, while perspective/shadow CER is 0.00415.
+The initial deskew-only shadow failures remain retained and reported separately;
+the existing background whitening is required for those cases. See
+[the protocol and limitations](docs/ocr-phone-photo.md) and
+[the source-hashed quality receipt](tests/results/ocr-phone-photo/quality-v1.json).
+Hosted native run
+[42577017175](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42577017175)
+passed geometry, ASan/UBSan and all five actual text cases at `03a862a4`.
+The [run receipt](tests/results/ocr-phone-photo/hosted-42577017175.json) retains
+its immutable source/job/artifact identities. Real-camera/device evidence and
+recognition-model qualification remain separate. No runtime release or default changes.
+
+## 9 November 2026 — Unlimited-OCR-2 Q4_K_MIX drop attributed
+
+Kaggle CPU bisect: the published Q4_K_MIX scores 0.9634 at the 3 November source and 0.9320 on current main,
+and current main with `CRISPEMBED_UNLIMITED_OCR2_VISION_F32=0` reproduces 0.9634 on all four cases exactly. The
+drop is the F32-vision default flip changing the F16 reference, not a Q4 regression; quantized-models.md now
+states both figures ([round 4b](docs/unlimited-ocr2-q4k-recipes.md)).
+
+## 7 November 2026 — MinerU full native document route default (owner decision) and OCR gold corpus v1
+
+- **MinerU default.** `CRISPEMBED_MINERU25_PRO_FULL_DOC` is now quantization-aware: default-on
+  for F16/F32 GGUFs, opt-in only (`=1`) when the loaded GGUF has any quantized tensor (detected
+  from tensor header types at `crispembed_mineru_init`; new C ABI
+  `crispembed_mineru_is_quantized` / `crispembed_mineru_full_doc_enabled`). `=0` restores the
+  basic route everywhere. Hosted run [42370991098](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42370991098)
+  at `222563d7` re-ran the MinerU route panel with the gate **unset**: 8/8 protocol cases
+  identical to the original pipeline (blocks JSON, Markdown, per-region requests), recorded
+  replay and all weight-free gates pass, and the C ABI reports F16 unquantized/route on
+  (unset) and off (`=0`) ([receipt](tests/results/mineru25/native-doc-default-42370991098.json)).
+  No frozen panel needed a `=0` pin: the qualification lanes call the basic C API or the
+  Python helper directly, and the only orchestrator users (`ocr_wrappers.sh`) are
+  interface-only checks on F16, already on the full route since `03b3e9f5`.
+- **OCR gold corpus v1.** [`docs/ocr-gold-corpus-v1.json`](docs/ocr-gold-corpus-v1.json): 57
+  licensed pages (17 en / 13 de / 12 fr Wikisource Validated, 15 CORD receipts), all 20 v2
+  pages reused with unchanged pins, block types/order/tables with derived-vs-manual
+  provenance; reused v2 pages reproduce their v2 ground truth with CER 0. Hosted run
+  [42372548797](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42372548797)
+  verified 40/42 Wikimedia pins (two DjVu render variants recorded, not accepted), pinned the
+  new CORD bytes, and aligned Tesseract 5.3.4 word boxes: 307/381 blocks boxed. It also found
+  that the API-reported size of paged renders is wrong (served at 1920px) for 36 pages;
+  sizes are now measured. Layout scorer (block IoU/text matching, type accuracy, Kendall
+  tau-b, table cell F1) with unit tests. [Guide](docs/ocr-gold-corpus.md).
+## 8 November 2026 — Unlimited-OCR-2 Q8_0 (q8sh16) published; GOT-OCR2 gold attribution
+
+- Unlimited-OCR-2 `q8sh16` (Q8_0, shared experts F16; 0.9728 CPU / 0.9762 CUDA) published experimental as
+  `unlimited-ocr-2-q8_0-sh16.gguf` at Hub `238d25ee` from Kaggle `crispembed-uocr2-q8sh16-publish`: census equal
+  to the evaluated file, local = LFS = empty-cache readback sha256 `db317f10…`. Alias
+  `unlimited-ocr2-q8_0-experimental` (SHA-pinned); Kaggle consumer receipt passes
+  ([receipts](tests/results/unlimited-ocr2/q8sh16-publication/)).
+- GOT-OCR2: the original pipeline on all 57 gold pages (F16-r2 42/55 token-exact) and an F32 attribution of
+  the four early divergences: F32 diverges at the same tokens, then pixel/teacher-forced attribution: pixels
+  equal the original on PIL-decoded input and the divergences are raw-argmax near-ties (margins 0.002–0.21
+  logits) from floating-point accumulation order, not a pipeline difference; lane closed
+  ([research §9–11](docs/got-ocr2-q4-research.md)).
+
+## 7 November 2026 — GOT-OCR2 quantization search closed
+
+Rounds 1–3 (heavy-cpu runs 42375883471, 42382978017, 42392365607) and a 57-page gold-corpus run on
+Kaggle: the 4-bit decoder drift is weight precision, not vision quantization or CPU activation
+quantization. A full Q8_0 decoder is exact on the 3-case panel but only 17/55 token-exact on the gold
+corpus; Q8_0 and the mixed `q8_ffn_gu_q4k` are on par with F16 on gold CER (0.357 / 0.345 vs 0.363).
+Details: [docs/got-ocr2-q4-research.md](docs/got-ocr2-q4-research.md).
+Owner decision: both published as experimental at Hub `fcd5c99c` (`got-ocr2-q8_0-r2.gguf`, `got-ocr2-q8-q4k-mix.gguf`; run 42414908797, rebuilt bytes equal the Kaggle-evaluated sha256, LFS + empty-cache readback match, LICENSE/NOTICE present). Aliases `got-ocr2-q8_0-experimental`, `got-ocr2-q8-q4k-mix-experimental` (SHA-pinned); `got-ocr2-q4_k-experimental` marked superseded. Consumer receipt (Kaggle `crispembed-got-alias-consumer`, 8 Nov): both aliases download with matching SHA-256, decode `fox.png`, reuse offline, equal the explicit-path output and are rejected with the licence gate off ([receipts](tests/results/got-ocr2-q4/alias-consumer-kaggle-20261108/)).
+
+## 7 November 2026 — `got-ocr2` alias now resolves to F16-r2
+
+Owner decision: the default `got-ocr2` alias points to the token-exact F16-r2 at pinned Hub
+commit `c0f1aa7b` (same file as `got-ocr2-f16`); the Q4_K file is only reachable as
+`got-ocr2-q4_k-experimental`. The unpinned `/main/` Q4 URL and its hash entry are removed.
+
+## 7 November 2026 — Experimental quantized publications (owner decision)
+
+Owner decision of 7 November: publish the Q4_K/Q4_K_MIX queue as experimental, each with a
+per-model quality table on its card and in [docs/quantized-models.md](docs/quantized-models.md).
+All runs ended "published and re-verified" (remote LFS identity plus empty-cache readback):
+
+| Model | Run | Hub commit | File | Bytes | SHA-256 |
+|---|---|---|---|---:|---|
+| UltraBERT-Embed-150M Q4_K last-four FFN (new repo) | 42371042739 | `5105fa99` | `ultrabert-embed-150m-q4_k-last-four-ffn.gguf` | 576,997,440 | `087c9be0…eb4533c` |
+| MoEdern 115M Q4_K_MIX | 42371134640 | `8e14d8bb` | `moedern-115m-text-q4_k-mix.gguf` | 89,483,616 | `01d0e507…145db110` |
+| MoEdern 27M Q4_K_MIX | 42371136944 | `5db7ae22` | `moedern-27m-text-q4_k-mix.gguf` | 32,008,416 | `5d31ac7e…f70d62` |
+| Josev-2B Q8_0 | 42371120858 | `7bc8a7ae` | `josev2b-systemone-q8_0.gguf` | 3,630,289,376 | `fc1663bb…e36b85` |
+| Josev-2B Q4_K_MIX | 42371120858 | `7bc8a7ae` | `josev2b-systemone-q4_k-down8.gguf` | 3,095,515,616 | `adc7fa47…74d5e582` |
+| MiniCPM-OCR Q4_K_MIX (+ F16/Q8_0 unchanged) | 42371025754 | `195ba6b1` | `minicpm-ocr-1.0-q4_k-mix.gguf` | 1,017,943,296 | `5ba6cd53…c511ed` |
+| Unlimited-OCR-2 Q4_K_MIX (+ F16/Q8_0 rebuilt) | 42371027698 | `7f5f82c4` | `unlimited-ocr-2-q4_k-mix.gguf` | 2,295,035,584 | `b71f158d…da493a` |
+
+UltraBERT, MoEdern, Josev and MiniCPM Q4 bytes equal the files their precision receipts measured.
+Unlimited-OCR-2's rebuilt F16/Q8_0 differ in whole-file SHA from Hub `e3af0c0c` only by embedded
+tokenizer metadata (tensor-data hashes equal); old aliases stay pinned there. Card refreshes
+(small files only, GGUF bytes verified unchanged) via the new `model-card-refresh.yml`:
+GOT-OCR2 `f557899a` (research-only card, F16-r2 recommended, Q4_K experimental, UPSTREAM_README
+added, LICENSE matches Qwen1.5-0.5B's Tongyi Qianwen LICENSE, NOTICE carries the 2(c) line),
+OXR `08d82435` (German one-step decode divergence), TeleOCR `d6cf3319`, MinerU `e7a85625`,
+MI-GAN512 `0b2d8319` (F16 normal, Q4_K experimental 0.9019). Original TeleOCR/MinerU/OXR/MI-GAN
+publication receipts were archived from their run artifacts. Registry: eight new SHA-pinned
+`-experimental` aliases; MI-GAN f16/q4_k descriptions updated.
+
+## 7 November 2026 — Hugging Face private storage cleanup (owner-approved)
+
+Freed about 30.4 GB of private storage: pruned 163 per-epoch checkpoints from
+`cstr/posformer-training-checkpoints` (kept each run's `latest.ckpt`; history squashed),
+deleted two unrelated 2024 experiment repos, and retired `cstr/crispembed-pixelhacker-private`
+after confirming every GGUF is byte-identical in the public PixelHacker/SDXL-VAE repos and
+mirroring its sidecars ([amendment](docs/inpaint-publication-v1-amendment-20261107.md)).
+A private granite Q4_K_M repo was kept (no byte-identical public copy). All other private repos
+are kept by owner decision.
+
+## 8 November 2026 — OXR quantized German divergence attributed
+
+Kaggle CPU A/B ([receipt](tests/results/oxr/kaggle-cpu-act-ab/report.json), commit `012f1e11`,
+kernel `tools/kaggle/oxr-cpu-act-ab`) of the published `oxr-1.0-q8_0` and `oxr-1.0-q4_k-head`
+GGUFs vs F16 with the new opt-in `CRISPEMBED_OXR_DECODE_F32_ACT=1` (quantized weights outside the
+vision tower widened to F32 in-graph, so no Q8_0/Q8_K activation quantization). German, first
+divergence vs F16: gate off token 55 (F16 13 vs 220) for both recipes; gate on token 209
+(F16 5649 vs 356), with identical IDs for both recipes, so the head type does not matter and the
+remainder comes from the shared Q8_0 LLM weights. German prefill logits cosine vs F16: Q8_0
+0.99956 -> 0.99977, Q4_K-head 0.99905 -> 0.99966. Formula, Japanese, table and receipt are
+token-exact both ways. Defaults unchanged; the gate costs 3-4x decode time on German.
 
 ## 7 November 2026 — OXR native document parity passes (comparator v2)
 
@@ -160,6 +1593,43 @@ in26 suites. [The receipt](tests/results/ocr-benchmark-expansion/source-ci-ddb66
 records exact workflow identities and bounded coverage. No further M1 compilation
 is needed; its pressure stop remains a preflight-only result. No runtime release,
 model alias/publication or application pin changed.
+
+## 4 November 2026 — OCR roadmap rechecked; LightOn4B source preflight passes hosted controls
+
+The owner requested the updated missing-model recommendations in the repository,
+then an environment-appropriate implementation slice with incremental feature-branch
+pushes. [PR143](https://github.com/CrispStrobe/CrispEmbed/pull/143), branch
+`feat/ocr-next-models-20261104`, begins from main `2f748825`. The initial roadmap
+checkpoint is [`6b7b78dd`](https://github.com/CrispStrobe/CrispEmbed/commit/6b7b78dd89063ea8eb2647aae80feaa46d4c9bd7).
+PLAN and the expansion guide now distinguish implemented/qualified/public models,
+the completed PR141 panels and exact-version weight terms. LightOnOCR-3-4B is the
+first new source lane; Qianfan and conditional Logics V3/dots.mocr remain planned.
+
+The [4B preflight and technical handoff](docs/lightonocr3-4b.md) pin HF revision
+`b71010f095dc3735de7ee6b9969bff8f8f50b39a`, preserve actual original metadata/header
+bytes, independently derive the tensor schema and validate 723 BF16 tensors /
+4,539,265,536 parameters. Contiguous offsets imply 9,078,531,072 payload bytes;
+with the 89,456-byte header and eight-byte prefix this matches the declared
+9,078,620,536-byte file. The checkpoint payload was not downloaded or hashed.
+Separate exact 65,536-byte tokenizer prefixes confirm 4B/0.8B regex and ByteLevel
+differences; full tokenizer contents and tokenizer execution remain unverified.
+The exact official Apache license and distinct checkpoint-card declaration are retained.
+
+Local syntax and bounded positive/negative CLI checks pass. At implementation
+[`c41469b2`](https://github.com/CrispStrobe/CrispEmbed/commit/c41469b24cb7835b4fe2706835b59db583392c76),
+[controls run 41908139315](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41908139315)
+passes all 23 new LightOn4B cases and all 236 tests across 18 unittest executions.
+[Static guards job 126848192178](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41908139236/job/126848192178)
+passes all 51 CI-selection tests, including the five new routing/workflow controls.
+The actual PR merge checkout `34fcb32e` has the identical implementation tree;
+the [receipt](tests/results/lightonocr3-4b/source-ci-c41469b2.json) records both identities.
+Other platform Build jobs were still running or queued at observation. These
+source/control results are not model parity. Native source review identifies fixed small-model dimensions,
+16-key/32-value-head support, the full-vocabulary projection bound and the old
+12-layer precision recipe as blockers. Native/export/publication flags remain
+false. No runtime defaults, source pins, version metadata or model aliases changed;
+PR141 retains the existing-model qualification and LightOn1B norm/cache lane.
+
 
 ## 4 November 2026 — Xiaomi bounded neural panel passes; exact LightOn namespace repair
 
@@ -20644,3 +22114,838 @@ OvisOCR3's frozen capped-page failure and all old strict LightOnOCR-3-0.8B verdi
 remain recorded. A separate review of complete retained logits finds F16/Q8 clear
 the current owner numerical bars; Q4 does not. Fresh current-source portable
 qualification is still required. See PR138's `docs/lighton08-precision-next.md`.
+
+### 5 November2026 — bounded LightOn4B decoder composition and retained attribution
+
+Draft PR150 adds a default-off exact32-layer hidden-state/cache orchestrator,
+preserving tested blocks and historical source closures. Synthetic original
+TextModel [41979168300](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41979168300)
+uses two explicitly shared full-width parameter sets across32 original modules:
+347 controls and290/291 numerical pairs pass, with one unchanged strict tiny-row
+recurrent-cache cosine failure. Retained block21-only
+[41980636649](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41980636649)
+verifies26 weight hashes/six bit-exact anchors;22+4 same-input/boundary comparisons
+pass. Changing only the original block input reproduces the rejection, attributing
+it sufficiently to accumulated upstream hidden drift. Preserve the original
+negative panel; no gate/default/release/model-support promotion. Exact magnitudes,
+source pins, dependencies and limits are in [the scope](docs/lighton4b-decoder-compose.md)
+and [combined review receipt](tests/results/qwen35-ocr/lightonocr3-4b-decoder-compose-attribution.json).
+
+### LightOn4B quantized payload owner controls — 5 November 2026
+
+[41997276699](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41997276699)
+at`fe27027bb4ebbfa0d4d9c8600db30cd7192044a4` passes hosted portable
+compilation and nine model-free gate/type/negative controls for the experimental
+format-5 Q8/Q4 payload owner. The
+[receipt](tests/results/qwen35-ocr/lightonocr3-4b-native-context-controls.json)
+retains initial41997019110's missing standalone matrix-helper declaration and
+corrected41997125120. No actual model payload was read; native decoded and
+intermediate quality remains unverified. Public API/release defaults are unchanged.
+
+### 5 November 2026 — Complete native Q8/Q4 decoded negatives and consolidated evidence
+
+Exactfd150b98 native Q842001328483 completes177 teacher positions and160 free
+IDs/EOS, with different French figure text (first differing ID9). PlainQ4
+42001333207 completes177 teacher positions but free decoding caps256/noEOS,
+leaving an incomplete HTML table. Raw native receipts and fidelity metrics are
+retained; no decoded or numerical parity promotion follows. DensePR152,
+BF16-prefillPR157, four-case sourcePR161 and gated candidate negatives are
+consolidated as a child of runtimePR155, retaining exact source refs and all
+runtime bytes. [The evidence umbrella](docs/lighton4b-qualification-consolidation.md)
+records existing checks and pending combined-source/full-comparison gates.
+
+Independent four-case BF16 evidence from source42e5ce6f9 completes one model
+load and549 scores after the all-input hash barrier. Table222/Arabic6/logo65
+reach EOS; heldout receipt caps256/noEOS. Frozen `handwritten_letter` is a
+red serif A logo, not handwriting; limits remain recorded without replacing
+inputs. Initial full comparers42011206392/42011236969 compared zero positions
+because consolidation omitted a standalone I/O dependency; the failure and
+scoped exact-Ref/stdlib-I/O repair remain separate from quality rejection.
+
+### 5 November 2026 — All177 actual BF16/Q8/Q4 score rows independently reviewed
+
+Corrected Q842012564139 andQ442012559942 fully authenticate/recompare all177
+rows (43,952,640 finite value pairs each) using the unchanged actualRef binary.
+Both reject every strict row; maximum errors2.93674088/11.067977 and minimum
+cosines0.958800077/0.666163504. Both final decoded outputs differ; Q4 also caps
+without EOS. Initial zero-position import failures stay separately preserved.
+[Raw complete comparisons and source-bound review](docs/lighton4b-qualification-consolidation.md)
+record the completed negative result without rerunning reference/model inference
+or introducing F32 as a prerequisite. Consolidation reduces the stack to two PRs.
+
+### 5 November 2026 — Completed mixed LightOn4B calibration rejects qualification
+
+[42013855293](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42013855293)
+completes both calibration cases on exacta3671602e with authenticated BF16 source
+references and native input equality. Both native generations reach EOS: table
+218 IDs differs from222 original IDs, while Arabic6 IDs/text are exact. All228
+actualRef score rows are finite but0/228 pass unchanged strict gates. Thus the
+red result is numerical/decoded rejection, not a cap, timeout or execution error.
+[Exact reports, decoded differences and limits](docs/lighton4b-qualification-consolidation.md#completed-sequential-mixed-calibration)
+retain source/model/report hashes and per-position magnitudes. No new job or
+reference/model rerun is needed to read this evidence. Heldout source completion
+and handwriting-coverage limitations remain; no model/default/release promotion.
+
+### 5 November2026 — bounded LightOn4B decoder norm attribution
+
+Retained-input norm-only42027758298 at28e4180b8 measures existing sequential and
+precise RMS independently. Precise F32 error improves to7.62939e-6, but BF16
+rounding still exceeds0.002 at0.00390625; an observed one-F32-ULP midpoint crossing
+is retained exactly. Legacy full layer/cache-mode controls pass. The producer's
+missing norm-row exit aggregation is preserved separately from its red numerical
+report. Source mean/scale isolation remains a distinct pending operator scope;
+no source/default/release promotion follows. See
+[the complete measured limits](docs/lighton4b-layer0-attribution-results.md).
+
+Source-fed LightOn4B norm42028839817/bdefd15c4 completes exact original norm
+reconstruction and bit-exact native original-mean→F32-rsqrt→affine output for all
+394,240 F32/BF16 values. Source-scale affine is also exact; F64-rsqrt leaves3
+BF16 differences. Mean reduction is the bounded earliest unresolved operator.
+The job remains red for preserved old alternatives, with no decoder/default
+promotion; [the full source-fed split](docs/lighton4b-layer0-attribution-results.md)
+retains all negative and exact controls.
+
+### 2026-11-05 — LightOn4B first vision norms follow actual original FMA semantics
+
+Source-fed42023264258 reconstructs original layer0 byte-for-byte; the original
+SHAae4fcfbe is independently checked from small retained manifests. Initial
+separate-affine norm A/B42024288946 remains negative. Operator-only42026490991
+then identifies actual PyTorch2.13 contraction, and production-helper42027253266
+matches both original norms/raw SHA values plus all means/rstd entries, preserving
+unset/empty/0 controls. Initial composed42028040544 stops on AVX512 original
+control drift before native execution; corrected original-AVX2-pinned42028668863
+preserves every baseline hash and improves vision merged RMS, but Q4 first-logit
+RMS worsens and both two-token decodes remain wrong`<table>`.
+
+Retained-only selected-dot42030085653 reconstructs the complete original QKV
+array exactly; source eight-register/eight-lane reduction matches all2,378 tested
+positions, including every171 native difference. Double/serial alternatives
+remain different. Full operator/runtime linear and decoded proof remain open.
+All complete small receipts are under`tests/results/qwen35-ocr/`; large raw arrays
+remain remote. The verified norm correction is default-off on the vision branch;
+this qualification handoff changes evidence only, not runtime or releases.
+
+LightOn4B mean-order42029945232/215f463bc authenticates pinned Torch source and
+reproduces all154 original means/scales plus394,240 F32/BF16 norm outputs with
+source-derived eight-lane grouping. Wider-vector and precision-only alternatives
+remain negative; old failures are preserved with red job conclusion. The scoped
+production-helper candidate remains default-off and separately unqualified.
+[The retained measured order](docs/lighton4b-layer0-attribution-results.md) does
+not upgrade complete quantized OCR/decoded quality.
+
+Actual LightOn4B gated RMS helper42031297677/5ba80426d matches154 scales,
+394,240 input-norm F32/BF16 outputs and630,784 source GDN pre-weight BF16 norm
+values exactly. This closes both128/2560 helper widths against real module input;
+legacy/cache/direct-entry controls pass and old alternatives remain red. The
+separate composed layer0 continuation still carries projection/GDN/FFN/decoded
+debt. [The actual-helper receipt](docs/lighton4b-layer0-attribution-results.md)
+imports no runtime source or release/default change into qualification.
+
+Composed LightOn4B exact-RMS42032626361/5b47ed44e reaches bit-exact input norm,
+then fails QKV (official0.015625, Q8/Q40.03125). Hidden error improves but remains
+strict-negative. All112 legacy stages and true same-process mode/cache controls
+pass. The complete report now records numerical rejection before its red exit;
+no decoder expansion or decoded-quality claim follows. Focused source-fed QKV dot
+attribution is a separate operator scope; [all measured limits and earlier
+failures](docs/lighton4b-layer0-attribution-results.md) remain preserved.
+
+Real Q8 source-fed QKV42036721968/f62b28879 completes with20 observed accepted
+F32 calls and full independent matrix/input matches. Eight-lane FMA reconstructs
+all1,261,568 native values. Tiny pre-round errors pass, but841 BF16 differences
+reach0.03125; all tested wider/F64 alternatives remain negative. Observer/repeat
+neutrality and selected product operands are exact. No dot fix/default is promoted;
+known full decoded failures remain. [The complete dot evidence](docs/lighton4b-layer0-attribution-results.md)
+stays separate from default-off verified RMS integration7d1e73464 in PR155.
+
+### 2026-11-05: source-exact vision attention, combined Q4 quality negative
+
+PR155 runtime head `26bce947d` preserves separate default-off gates. Retained
+source-fed QK/PV attention reduced 65 to 20 pooled differences (42047075420),
+then original AVX2 vector-header attribution 42052003211 and self-contained
+SLEEF-compatible production 42053439752 close all 5,017,600 F32 probabilities,
+8,960 reciprocals and 573,440 actual pooled values to bit-exact. Initial setup
+failure 42050508555 remains retained. Final integration 42055105090 passes
+old-gate bytes, exact pool, no invalid/divzero, native/context builds, context 9
+and decoder 20 model-free controls. Gate requires x86_64 AVX2/FMA and nearest
+rounding; no Torch runtime dependency. License and runtime stay in PR155 only.
+
+Ordinary Q4 A/B 42056882067 at `88aa296dc653c87c493f1357605196df1799f0e9`
+preserves all 30 fixed baseline hashes and decoder candidate is explicitly 0.
+Candidate patch/position/embedded are exact; layer 0 differences 35,896 to 40,
+RMS 0.000691054 to 0.0000239534. But merged RMS worsens 0.00973525 to
+0.01839050, first-logit RMS 0.56013479 to 0.59042975, and both decodes still
+wrong `<table>` against original `<figure`. Quality remains negative; no default,
+release, app-pin or decoded promotion. Runtime-generated rotary and source-fed
+activation (14,029 F32 differences/max 1.5367e-7) are next attribution boundaries.
+Full source/operator/negative receipts and 90-day artifact identities are under
+`tests/results/qwen35-ocr/lightonocr3-4b-{vision-attention,softmax}-*.json`.
+This qualification commit changes evidence only, not runtime or workflow.
+
+### 2026-11-05: remaining first-block differences fully attributed
+
+Retained-only 42060487656 at `915c1cd325a0bbe9e77885c17354d0c706e6a3bd`
+passes original byte controls and exactly reproduces actual candidate layer0
+from verbatim production rotary and GELU expressions. Rotary alone causes 32
+final differences; GELU alone 8; both 40. No unexplained first-block remainder.
+Native cosine differs at 2,488 and sine at 696 values (max 5.96e-8), leading to
+2 rotated-Q / 1 rotated-K differences and 5 pooled differences. Native GELU
+differs at 14,029 values (max 1.5367e-7), while installed AVX2 Gelu.h strict/
+contracted helpers match all original activation bytes. Rotary is earliest.
+Complete receipt `tests/results/qwen35-ocr/lightonocr3-4b-first-block-boundaries.json`
+contains exact source/artifact identity (13432171897, SHA
+`77fac62ebb8f4e3bb073984927cc0158ec8977e38788b34fe24f808399ca32ac`, 90-day retention).
+Prior combined Q4 decoded-quality negative remains; no runtime/default promotion
+in this evidence-only qualification commit.
+
+### 2026-11-05: verified GELU and actual MKL rotary backend, Q4 still negative
+
+PR155 head `fb94a5715` preserves all gates off. Initial source-math 42061899237
+at f0ea7ff1b is a retained numerical failure: inverse frequencies all exact,
+but fused SLEEF trig grid differs at 633 cosine and 237 sine values. Direct installed
+SLEEF headers in 42062871623 give those same differences and nonfused is also
+negative, so ROTARY_AVX2 is rejected and stays0 in quality candidates.
+
+Self-contained source-derived GELU matches all 2,293,760 activation bytes. Final
+integration 42064278334 at `9da1757cd3103180cfa809406452719e2368a87e` passes
+old/unset/empty/0, original/combined first-block controls, native/context builds,
+context 9 and decoder 20 plus env docs. Original build is oneMKL 2024.2 (20240605),
+AVX2; direct reference-only vmsCos/vmsSin HA calls match all 2,000 original grid
+angles bit-exact. No MKL/Torch product dependency or reference table is added.
+
+Ordinary Q4 GELU 42065352208 at `40c68f35f81c8403eb22b27b642037df3fd34c8d`
+preserves all 30 baseline hashes, decoder 0 and rejected rotary 0. Actual layer 0
+has 32 differences (RMS 2.28155e-5 / max 0.0078125), matching known rotary attribution.
+Merged RMS improves baseline 0.00973525 to 0.00775425 (max 1.21094 to 0.734375), much
+better than previous candidate 0.01839050. First-logit RMS 0.56432682 remains worse
+than baseline 0.56013479 (max 2.48687 versus 2.38528), though better than prior
+candidate 0.59042975. Both decodes remain wrong `[20353,29]`, `<table>`, against
+original `<figure>`. Quality stays negative/unqualified; no default/release/app
+promotion. Native elapsed 177.66 s, peak 4,510,707,712 bytes; not a speed claim.
+
+That run's test-only activation replay still hardcodes legacy GELU, so its 14,029
+activation differences do not observe the verified production helper. Actual
+native composed score/decoded path is unaffected. Observer is fixed in PR155
+for future runs, without runtime change or a duplicate model job. Complete
+source/failure/MKL/negative receipts and 90-day artifact identities are under
+`tests/results/qwen35-ocr/lightonocr3-4b-{source-trig-initial-negative,trig-dispatch-gelu-proof,gelu-integration-mkl-control,gelu-composed-negative}.json`.
+No further model jobs in this lane. A possible next bounded operator-only action
+is retained same-input merger GELU/erf attribution, keeping earliest MKL rotary
+dependency explicit. This qualification commit changes evidence only.
+
+### 2026-11-05: final measured merger correction, Q4 quality still negative
+
+PR155 final head `579aa53c1` preserves default-off corrections and alternatives.
+Merger attribution 42069010152 at `c398b710b34987b960ce54dddfb8feeed35a3b5d`
+passes complete original and actual merged byte controls using retained final
+vision-layer inputs and a bounded 54.5 MB original parameter range. Norm/up and
+installed original Gelu.h are exact. Native std::erf differs at 33 source-input
+and 26 actual-input activations (max 1.52588e-5), propagating to 84/58 merged
+values (max 0.00048828125). Source-derived FMA erf plus verified exp closes all
+573,440 activation and 358,400 merged values on each input to exact bytes.
+
+Focused production 42069996673 at `ca8e6dcade7fc85ec7adecb8dc904ee64c0db009`
+passes those complete original/actual controls and actual gated production
+outputs, unset/empty/0 preservation, nonfinite/unsupported-rounding guards,
+native/context builds, context 9, decoder 20 and environment docs. Separate
+MERGER_ERF_AVX2 gate remains off by default and uses the supported x86_64
+AVX2/FMA nearest-rounding profile; existing std::erf and fallback are preserved.
+Runtime and workflow changes remain in PR155 only, not this evidence commit.
+
+Final ordinary Q4 42070806605 at `e7730d91e7b7b6f9bec5c59b33c612ddcc97254b`
+uses all verified vision corrections, with rejected rotary and decoder gates
+explicitly 0. All 30 fixed baseline hashes reproduce; all eight source-fed
+first-block operators have zero differences, including the corrected activation
+observer. Ordinary native inference is independent of the source-fed arrays.
+Actual layer 0 retains exactly the 32 known MKL-rotary differences, RMS 2.28155e-5
+and max 0.0078125. Merged RMS improves baseline 0.0097352499 to 0.0077542505
+(max 1.21094 to 0.734375). First-logit RMS 0.5643236502 remains worse than
+baseline 0.5601347910 (max 2.48687124 versus 2.38527584), though slightly better
+than prior GELU candidate 0.5643268159. Both decodes remain wrong `[20353,29]`,
+`<table>`, unlike the original `<figure` prefix. Quality stays negative and
+unqualified; no default, release or app-pin promotion.
+
+Same-run native elapsed is 105.17 s baseline / 115.84 s candidate, user/system
+CPU 75.42/56.22 s versus 100.42/55.81 s, peak RSS 4,524,982,272 versus
+4,510,666,752 bytes. This is one Q4 image and two-token smoke, not a throughput
+benchmark, EOS or full-document qualification. Actual GGUF merger weights were
+not separately downloaded; complete actual merged byte control establishes
+compatibility of the original parameter range. The oneMKL rotary dependency
+remains unresolved in the product; no reference table or Torch/MKL product
+dependency is added. Exact sources, raw-byte controls, observer scope, timings,
+90-day artifact identities and limitations are in the three merger-erf receipts
+under `tests/results/qwen35-ocr/`. No further work or runs in this lane.
+
+Genuine BF16 quant-weight oracle source `048fd683f` completed original/Q8/Q4
+one-position arms with exact original first-score SHA and complete723-tensor
+mapping/readbacks. Q8 retainsID27 but fails max0.47265625/RMS0.07158037; Q4
+changes toID20353 (`<table`) and fails max2.546875/RMS0.59156984. This proves the
+Q4 first-token reversal occurs in the original BF16 model with quantized weights,
+independently of native runtime. Explicit parameter BF16 rounding and prior
+native probability comparison remain recorded; no full decoded/EOS or held-out
+quality claim follows. [Complete receipts and limits](docs/lighton4b-bf16-quant-first-score-results.md).
+No runtime/default/release/app-pin change.
+
+Fixed exploratory original-BF16 mixed policy `50307be7f` completed original+mixed
+one-token arms with exact baseline SHA, all723 original hashes and249 final
+parameter hashes verified.153 Q8 embedding/attention matrices plus96 Q4 FFN
+restore firstID27 on the previously observed image, but score max1.578125/
+RMS0.28579991/cosine0.99251625 rejects. No native inference, full decode/EOS,
+held-out calibration or architecture-quality selection claim. Complete receipts,
+protected474/tie checks, capacity bounds and joint native/precision residuals are
+in [the evidence report](docs/lighton4b-bf16-mixed-first-score-results.md).
+No runtime/default/release/app-pin change or model upload.
+
+### 2026-11-05: complete configured rotary arithmetic, vision raw parity and Q8 score improvement
+
+PR155 evidence/runtime handoff is `269ed8dbf993ed5e60dfef2bddc79e6066abcbed`.
+The complete rotary asset is configuration-defined arithmetic, not captured
+image/activation outputs: source width 1024 / heads 16 gives 16 frequencies, original
+default theta 10000, native axes bounded 1024 gives coordinates 0..1023. All
+coordinates/frequencies/functions occupy 128 KiB. Public reproducible generator,
+source config/default-function pins, exact raw/text hashes and MIT/generated
+arithmetic plus Apache2 config provenance are retained in PR155. No MKL code,
+binary or product dependency is introduced. Separate ROTARY_TABLE gate is off
+by default and preserves old/rejected alternatives and unsupported fallbacks.
+
+Domain proof 42096520795 at `79fbff4e74ba084c35804ba96178a15d2e3e2da0` checks
+independent regeneration, all 32768 direct original MKL values and compiled
+bytes. Production integration 42098420346 at
+`7648267c79453b277b6ae3f8c43aa54769903264` repeats 681,459,712 F32 values over
+3,873 layouts, all 3,280 admitted single-frame h/w pair and 1,024 total-token
+counts plus temporal/multigrid edges. Mathematical coordinate-domain coverage
+is complete; finite packing cases are not a claim of enumerating all combined
+grids. All 22 reader/production fallback/precedence controls, source tables,
+attention and full first-block bytes, native/context builds, context 9, decoder 20
+and environment docs pass. Raw bank SHA is
+`30ea508c92d92a8400604e276fac161a1a85f7e89cd79877f227684a6d330e0c`.
+Reference generator/code remains outside product artifacts; only the configured
+constant bank and reader enter the gated runtime.
+
+Q4 ordinary 42099925931 at `a1bb8c924607e2631435a973512aeee94ea5f0be` and
+independent retained-only hash audit 42102908743 establish all 29 emitted
+processor/vision stages SHA-identical to original for one image. All 66 shared
+float files and 30 fixed baseline hashes were independently checked. Five
+original-only intermediates (merger norm/up/activation and rotary cos/sin) are
+not emitted by ordinary runner; they have separate operator controls. Position
+raw layouts differ (original chronology+THW, native THW), so raw inequality there
+is not alone a position-math failure. First downstream shared mismatch is text
+embedding: 391,330/394,240 values, max 0.000380992889, RMS 6.30394e-5; later error
+is not attributed solely to embedding. Q4 first-logit RMS worsens 0.5601347910 to
+0.5879641585 (max 2.38528 to 2.44462), and both decodes remain wrong `<table>` /
+[20353,29] versus source [27,17251] `<figure` prefix. Native elapsed baseline/
+candidate 130.86/153.89 s, peaks 4,524,945,408/4,510,699,520 bytes: diagnostic
+one-case measurements, not throughput claims.
+
+One corrected Q8 smoke 42104609427 at
+`f120d61a97a82acc7d3e4a2f2e02a5a1354e5ee4` passes immutable 5,815,503,232-byte
+model SHA, 10 GiB available-RAM / 12 GiB scratch guards, all 5 original canonical
+prepared-input hashes and 29 raw vision hashes. Decoder candidate and rejected
+SLEEF rotary remain 0, caches off. Original first-row RMS/max is now
+0.0742289135 / 0.460906029. Compare both same-model/same-image historical sources:
+fd150 original F32-vision smoke approximately 0.130495042 / 0.568259001 (independent
+float64 review RMS 0.1304950347489), and 891d early BF16 candidate
+0.2005369525 / 1.092198968. Source commits and hosted workers differ; no same-source
+A/B, table-only causal or speed claim. All three Q8 prefixes were already correct
+[27,17251], `<figure`, so no new-prefix win is claimed. Current Q8 native elapsed
+139.13 s, user/system 134.01/57.80 s, peak 6,317,207,552 bytes; fd150 127.69 s /
+6,316,945,408 bytes, 891d 105.43 s / 6,317,084,672 bytes, diagnostic across hosts.
+
+Full 177-token/EOS and whole-document quality remain untested in this lane. All
+248,320 Q8 logits still differ from BF16; Q4 prefix remains incorrect. Future
+observer now separates exact_original_prefix_ids from full exact_original_ids;
+the latter cannot test a two-token prefix against 177-token source completion.
+Independent prefix audit protects current evidence. Raw/profile/integration/Q4/
+Q8 receipts contain exact sources, both historical baselines, complete artifact
+hashes / 90-day retention, performance and limitations. All defaults, release and
+app pin stay unchanged. This PR157 follow-up changes only receipts and plan/
+history; runtime and generated asset remain in PR155.
+
+Corrected mixed full native42109519607/189fc91bb reachesEOS156 tokens versus
+original177, with first ID divergence25. Read-only actual Ref42118693149/957eb9513
+compares all177 finite rows:0 pass, first max1.48261547/RMS0.284899443 and worst
+row5 max10.1740723/RMS1.51052773. All5 inputs/29 vision stages are source-byte-exact;
+that does not establish decoded parity. Raw BF16-output agreement CER30.03049%/
+WER44.44444%, with both full texts and definitions preserved.
+[Full authenticated evidence and90-day artifact identities](docs/lighton4b-corrected-mixed-full-results.md).
+No heldout/native-quality, default, release, app-pin or model-publication promotion.
+
+Genuine original BF16 mixed full generation89eda20c6 completes178-tokenEOS, versus
+corrected native156/EOS; firstdifference33. Nativeagreement against genuine BF16
+mixed isCER19.85185%/WER31.57895%, with675codepoints/95words as reference. All178
+score rows are finite/hash-recorded,249mixed/723original parameter hashes and474
+protected/tiedhead controls pass; original audit records179rootcalls.
+[Complete source/control/text evidence and limits](docs/lighton4b-bf16-mixed-freegen-results.md).
+The fixedmixed original also differs from official177-token output. Numerical
+native-row and step33activation attribution remain separate; no defaultpromotion.
+
+### Consolidated source-specific record from 84e19504e
+
+These are archived component-lane records. Current pending execution is in PLAN.
+
+## Bounded LightOn4B vision ownership — 4 November 2026
+
+Active branch `feat/lighton4b-vision-owner-20261104`, based on current main `17c96639a`. Adds an explicit default-off component mapping all 297 vision tensors and returning the 24-layer, width1024/head16/output2560 configuration. PR143 and the separate streamed projection work stay intact. The component validates names, shapes and F32/F16 types without reading payloads; malformed and missing tensors clear ownership. Hosted model-free and platform checks are required. Format5 production admission remains closed. Full 723-tensor ownership, original/native stage/logit/decoded parity, tokenizer and publication remain open; no release or support claim.
+
+Initial hosted Build [41926266003](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41926266003) exposes an audit-copy duplicate symbol and iOS standalone-target placement error. Both are corrected separately; retain the initial failure. Full Build dispatch has no mode input and selects the complete matrix, including the explicit model-free ownership binary.
+
+Corrected `fea7fc72f` actual full Build dispatch [41927088394](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41927088394) passes the Linux build and explicitly executes `test-lighton4b-vision-owner` with all297 per-tensor malformed controls. The complete dispatch passes all3 desktop builds, iOS, all3 Android legs, sibling, Flutter bundle and aggregate Build result. This is model-free ownership evidence only.
+
+The separate contract [41928007006](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41928007006) correctly rejects drift of historically frozen `src/qwen35_vision.cpp` despite passing platform builds. Preserve this initial failure. The new ownership function is moved into `src/lighton4b_vision_owner.cpp`, restoring the historical vision implementation bytes exactly; no receipt hash, source amendment or gate is changed. Fresh hosted component build and contract evidence are required for this placement correction.
+
+Final isolated ownership source `2b248c9cb` passes full hosted Build [41928227750](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41928227750), including actual Linux297-tensor controls, all3 desktops, iOS, Android3, sibling and bundle. Docs-only successor `daf5e5a28` passes the formerly failing [Ovis contracts41928385929](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41928385929), [decoded controls41928385638](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41928385638) and lint41928384905 without altering historical pins. Remaining model acceptance gates are unchanged.
+
+### Consolidated source-specific record from b4b941273
+
+These are archived component-lane records. Current pending execution is in PLAN.
+
+## LightOn4B structural GGUF inspection — 5 November 2026
+
+Active isolated branch `feat/lighton4b-gguf-inspection-20261105` stacks PR146 `8157a3137`. Production context admission remains unsafe before frontend/decoder composition and payload-backed proof. Add a distinct default-off RAII GGUF inspection context owning real no-allocation tensor headers; validate format5/profile/source declarations, typed geometry/EOS and the atomic723 owner. Hosted synthetic header-only GGUF controls will prove independent context lifetime and metadata rejection. This is deliberately not payload-backed model admission or recognition. No historical runtime source/receipt changes.
+
+Synthetic structural inspection [41975595631](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41975595631) passes at `3061e16a4`; no payload/model admission. A separate hosted opt-in range protocol now targets the actual uploaded experimental baseline at Hub revision `a7ec2e54103165a96b8bb6dc3478a2887edd7459`, requiring exact HTTP206/Content-Range and stopping if ranges are unsupported. Acquisition is bounded64MiB, retains only parsed GGUF metadata and invokes the real C++ inspection context. Declared full-file SHA is provenance only, never verified by a prefix or synthetic sparse file.
+
+Actual published-header [41975926521](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41975926521) at `f4cc98568` passes86 synthetic controls plus actual native header inspection. Independent review verifies14 source digests,34 metadata fields, all723 tensor headers/offset spans,474F32/249F16 and retained10,010,976B header SHA. Three exact HTTP206 ranges fetched12,582,912B including2,571,936B discarded weight prefix;0 weight bytes retained/dereferenced. Full/tensor payload hashes remain unverified by this prefix. [Scope and exact exposure](docs/lighton4b-gguf-inspection.md), [review receipt](tests/results/qwen35-ocr/lightonocr3-4b-gguf-inspection.json). Reporting-only `2c3628732` makes overshoot explicit; native/parser unchanged. No payload-backed model admission/inference, historical-source amendment or release.
+
+### 5 November2026 — LightOn4B native preprocessing matches retained original
+
+Actual hosted41999219551 at5f0ca990f authenticates original BF16 capture
+07543dcc80eb and all five prepared-input members, then processes the unchanged
+frozen simple-form image through native C++. All860,160[560,1536] values are
+bit-exact (max/mean/RMS error0, cosine1, L2 magnitudes831.4008051587742), with
+exact[1,20,28] grid and45 positive model-free controls. The observed original
+processor uses the torchvision backend. No checkpoint transfer/model forward or
+original rerun occurred; decoded Q8/Q4 parity remains open. The
+[reviewed receipt](tests/results/qwen35-ocr/lightonocr3-4b-preprocess-replay.json)
+retains exact source/input hashes. Initial41998232116/41998761159 provider import
+failures remain archived; the second identifies the undeclared`six` dependency.
+
+### 2026-11-05 — PR155 assembled default-off vision norm controls pass
+
+Targeted42033147414 at43b2d2c35 verifies actual complete source-fed norm/raw-SHA,
+mean/rstd and unset/empty/0 controls, BF16 finite/tie round controls,9 native-context
+and45 image-compose controls, compiled ordinary native runner and environment
+documentation. Initial missing workflow read-token42031440977 and renamed test
+helper fallthrough42032227007 remain retained. Runtime defaults and published
+release/app pins stay unchanged; ordinary Q4 decoded quality remains negative.
+
+### 2026-11-05 — Assembled gated vision NN/Conv source math and preservation pass
+
+Actual42038802495 atedbd2b782 closes full norm, nn.Linear and Conv3D source-fed
+operator/raw-byte/gate controls on the combined PR155/decoder source. All native
+builds/controls and decoder20 controls pass. Exact original238,129,493-byte ZIP
+13414500337 is copied without regeneration into artifact13420770687, expiring
+3 February2027. Earlier combined wrong-Conv/score/decoded negatives remain; this
+is operator/build evidence, with actual composed quality still unqualified.
+
+### 2026-11-05 — Real Q4 vision corrections close frontend bytes, decoded negative retained
+
+Final42041219151 at3a0c7ffc6 passes original/source-fed controls and every30-stage
+old baseline hash with decoder candidate explicitly0. Patch/position/embedded are
+raw-byte exact; layer0 and merged RMS improve, but first-logit RMS worsens and
+both independent decodes remain wrong`<table>`. The complete numerical/decoded
+receipt and prior unused-receipt failure42040210848 remain retained. Attention
+pooling is the next actual source-fed mismatch. No quality or default promotion.
+
+### 2026-11-05 — Gated vision QK/PV source ordering integrated, softmax incomplete
+
+Focused42048810358 atc3abc6057 passes exact source QK/PV primitives, actual/
+observer/old-gate bytes, native/context build and decoder20 controls. Pooled
+differences fall65→20, but whole attention remains inexact; original reciprocal
+plus source/std exp still leaves12 probability differences. Exact-vector-header
+softmax attribution is the next bounded lane. Prior Q4 decoded-negative evidence
+remains; no model run, quality, default, release or app-pin promotion follows.
+
+### 2026-11-05 — Source-fed vision attention exactness behind an isolated gate
+
+Pinned AVX2 vector-header attribution and self-contained SLEEF-compatible exp /
+reduction now reproduce all source-fed F32 probabilities and pooled attention
+bytes. Separate default-off softmax gate preserves old paths and requires
+x86_64 AVX2/FMA with nearest rounding. Focused assembled verification and ordinary
+Q4 A/B remain pending; runtime rotary generation and decoded quality are separate
+boundaries. Previous negative quality evidence remains, with no release change.
+
+Focused softmax integration 42055105090 passes the final guarded production form, native/context builds, context 9 and decoder 20 controls. Source-fed attention is byte-exact; ordinary composed Q4 quality remains pending.
+
+Ordinary Q4 42056882067 preserves all 30 baseline stage hashes. Combined exact-attention vision candidate reduces layer 0 to 40 differences, but merged/first-logit errors worsen and both decodes remain wrong `<table>`. Full negative receipt retained; default-off and unqualified. Next lane isolates activation and generated rotary on identical retained inputs.
+
+Retained first-block 42060487656 explains all 40 actual candidate differences: native rotary alone 32 and GELU alone 8. Original reconstruction and combined reproduction are byte-exact. Source vector GELU matches all original bytes; rotary is earliest remaining operator. No runtime correction or quality promotion follows this attribution alone.
+
+GELU-only integration 42064278334 passes actual activation bytes, old gates, native/context and decoder controls. Direct reference MKL HA trig matches Torch on all 2,000 angles, clearing the actual rotary backend; rejected SLEEF rotary stays off. Ordinary Q4 GELU quality pending.
+
+GELU Q4 42065352208 preserves fixed baseline hashes and reduces merged RMS to 0.00775425, but first-logit RMS 0.56432682 still exceeds baseline 0.56013479 and both decodes remain wrong `<table>`. All 32 first-block differences match the known rotary boundary. Full negative and legacy replay-observer limitation retained; production GELU proof remains independent and exact. Defaults and quality unqualified.
+
+Retained merger 42069010152 passes original and actual bytes, isolates native std::erf at 33/26 activation and 84/58 output differences, and verifies source-derived erf exactly. Separate default-off production correction is prepared for focused gate/build validation; no model smoke or quality promotion.
+
+Final merger-erf integration 42069996673 passes full original/actual/production bytes, gate/guard controls, native/context builds and decoder controls. Separate default-off correction is validated; final ordinary Q4 impact remains pending.
+
+Final verified-vision Q4 42070806605 at e7730d91e reproduces all 30 baseline
+hashes and closes all eight source-fed first-block operators. Ordinary runtime
+retains 32 known rotary differences; merged RMS 0.0077542505 improves baseline,
+but first-logit RMS 0.5643236502 still exceeds baseline 0.5601347910, and both
+decodes remain wrong `<table>`. Baseline/candidate native elapsed 105.17/115.84 s
+and complete limits are retained. Defaults, release and quality stay unchanged;
+no further runs in this lane.
+
+Complete configured rotary production 42098420346 passes full-domain/regeneration/22 fallback controls, native dependencies/builds and decoder controls. Source-fed original tables, attention and first block are now byte-exact, with preceding bytes preserved. Ordinary Q4 quality with the table remains pending; gate remains off.
+
+Complete rotary Q4 42099925931 plus independent raw audit 42102908743 establish 29 recorded processor/vision SHA identities for one image. First downstream difference is text embedding; first scores and `<table>` prefix remain worse/incorrect. Full raw and timing limits retained, prefix observer corrected. One guarded corrected Q8 smoke is authorized; prior Q8 already had the correct two-token prefix, so no new-prefix claim from an unchanged result.
+
+Corrected Q8 42104609427 passes immutable model/prepared-input and 29 raw vision
+controls. First-logit RMS 0.0742289135 / max 0.460906029 improves historical
+fd150 0.13049504 / 0.568259001 and891d 0.2005369525 / 1.092198968; sources and
+hosts differ. Prefix `<figure` is preserved and was already correct before.
+Two-token only, no EOS/body qualification or speed/default/release promotion.
+Current native elapsed 139.13 s and peak 6,317,207,552 bytes are retained.
+
+Source-neutral step33 replay8eeb and pairedRef42174566100/5222 verify concrete
+final-head BF16 output correction: same-worker native42168142185/b988 OFF156IDs
+versusON exact178IDs/text/EOS genuine mixedBF16 source. All47 nonhead traces
+unchanged; every248,320 actualON head value equals independentRNE ofOFF. Remaining
+numerical debt is preserved (headON max0.125/RMS0.0302963, all178scoreSHA differ).
+First actualbudget failure input_norm; source/nativeweights differ in effective
+BF16/F32 precision, so this is not an isolatedRMSbug. All26 causal triples show
+large original-BF16 mixed quantization loss already exists (row5 max10.578125).
+[Complete raw/control/decoded/archival evidence](docs/lighton4b-mixed-step33-results.md).
+Default-off correction integration remains separate; no model/release promotion.
+
+### Full mixed runtime head-output dtype A/B
+
+[42168142185](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42168142185)
+completes atb98883abe. Optional HEAD_BF16 output rounding reproduces all178
+original-BF16 **mixed-recipe** IDs, EOS and686-byte text exactly (SHA c9075ce2…).
+Gate-off reproduces prior156-ID EOS output, divergence33, and229 shared
+stage/score hashes. All5 prepared inputs/29 vision stages remain exact;
+66 prefill artifacts and47 selectedstep33 hidden/operator arrays are unchanged
+across arms. RNE/NaN/Inf/lowest-ID/source-tie and explicit-off controls pass
+before model acquisition. Full raw report and hashes are retained in
+[the receipt](tests/results/qwen35-ocr/lightonocr3-4b-head-bf16/native-ab.json).
+
+This establishes decoded runtime fidelity for the observed mixed form, not
+unquantized-original or heldout quality. All178 score hashes still differ
+from the BF16 mixed source; actual row33 max0.125/RMS0.0302963/cosine0.999949698
+fails the unchanged strict budget. Against the unquantized BF16 original,
+firstID difference25 persists, raw CER improves197/656→180/656 (30.03→27.44%),
+and WER remains40/90 (44.44%). No full178 numerical acceptance claim.
+
+OFF156tokens takes1388.25s/RSS5,185,196,032B; ON178tokens1561.55s/5,185,175,552B.
+Different completion lengths prevent a speed interpretation. Gate stays
+default-off, no release/default/model alias change. Existing historical
+source-pin amendments and15git-verified frozen receipt pins remain intact.
+
+### Corrected plain Q4 remains capped and unqualified
+
+[Native42183620520](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42183620520)
+completes execution at444386169 using the immutable plainQ4f873eb3d… payload,
+all verified vision gates and BF16 head output (mixed gate0). Five prepared
+inputs and29 vision arrays match the frozen original exactly; head RNE/gate
+controls pass. The independent generation still hits256 tokens without EOS,
+ending in incomplete HTML `<td`. All256 IDs and581-byte text (SHA9b2b5352…)
+are identical to historical native42001333207/fd150b98, before vision/head fixes.
+This is a preserved quality failure, not a fixed plainQ4 result.
+
+The authenticated **same-weight BF16 first row** (048fd683f/03119ea4…/e59d6054…)
+already selects20353 `<table`, matching native and differing from unquantized
+original27 `<figure`. Original figure/table margin+2.125 becomes−1.0 under Q4
+in the genuine original code: the first layout regression is weight-induced.
+Corrected native versus same-Q4 BF16 firstrow max0.15625/RMS0.0267200/
+cosine0.999943264 still fails strict tolerance. Versus unquantized original,
+max2.453125/RMS0.587978416/cosine0.976136772 fail; decoded rawCER543/656
+(82.774%) andWER89/90(98.889%) remain unchanged.
+
+Native time2618.62s, peakRSS4,526,112,768B. One teacher row and all256 independent
+greedy rows are retained remotely, with complete hashes in
+[the native receipt](tests/results/qwen35-ocr/lightonocr3-4b-corrected-plain-q4/native-report.json).
+New full same-weight BF16 source attempts rejected an originala4→02ca baseline
+drift before quantization despite exact723 original tensors/five inputs;
+dual-vendor CPU-profile diagnostics are separate and never replace the frozen
+a4/e59 anchors. No full same-weight reference admission, EOS/document, heldout,
+strict score, default or release qualification follows.
+
+### BF16 dequantized text-weight isolation
+
+Checkpoint-free [42196101066](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42196101066)
+passes16 projection/embedding/head/gate/storage checks and353 decoder controls,
+including valid cached-mode toggle rejection. The separate synthetic original
+numerical rejection remains preserved atprefill.cache.21.recurrent; no waiver.
+Actual source-fed [42198497821](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42198497821)
+atbe9eb625b verifies all249 raw quantized and BF16 weight hashes against the
+authenticated original oracle, in≤65536-element chunks, including tied embedding/
+head. Source-fed ON embedding/up/down arrays are byte-exact; gate differs1/9216
+(max0.0004883), head24/248320 (max0.03125/RMS0.00007093, still strict failure).
+OFF-repeat raw bytes are identical. Time38.49s/peakRSS2,928,726,016B. These fixed
+source inputs isolate weight dtype; no generation, speed or quality claim.
+[Full receipts and hash proof](tests/results/qwen35-ocr/lightonocr3-4b-bf16-weight-precision/source-operators.json).
+
+Next one real same-Q4 image OFF/ON smoke uses BF16 head and verified vision,
+1 teacher score plus independent16-token cap per arm. OFF must reproduce all
+shared frozen correctedQ4 stage/score bytes and16IDs; prepared/vision/positions
+stay exact across arms, ON embedding must equal independent BF16 RNE of OFF.
+The new native-only weight option stays off on WASM; a standalone simulated
+preprocessor guard runs before model staging, explicitly not a WASM runtime test.
+Existing source pin chain and cache controls remain intact. No full Q4 quality
+claim follows from this bounded smoke; integration waits for its checks.
+
+### Real plainQ4 weight-dtype smoke: partial negative
+
+[42200784414](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42200784414)
+completes at4bd327394 with BF16_QUANT_WEIGHTS OFF/ON. OFF reproduces87 frozen
+correctedQ4 shared stage/score hashes;34 prepared/vision/position artifacts
+remain identical across arms, and ON embedding equals independent BF16 RNE.
+Both produce the same16 IDs, matching the genuine same-Q4 source prefix,
+ending in partial `<table>…<th` without EOS. No full-document test. The
+standalone simulatedWASM preprocessor guard passes and disables this native
+oracle option there; no actualWASM runtime qualification.
+
+Same-weight BF16 firstscore RMS changes0.0267200→0.0257732, but max error
+worsens0.15625→0.1796875; both fail unchanged strict tolerance. Against the
+unquantized original, ON RMS0.5882684/max2.46875 also fail. This option is not
+a plainQ4 quality fix. OFF takes195.46s, ON417.00s (observed cost, not a speed
+benchmark; serial-first/cachewarmth uncontrolled), peakRSS4.525/4.522GB.
+The gate stays default-off, with immutable quant storage, bounded transient
+weight/row/tile conversion and cached-mode toggle rejection. All historical
+source pins/negative evidence remain unchanged.
+[Full measured receipt](tests/results/qwen35-ocr/lightonocr3-4b-bf16-weight-precision/native-smoke.json).
+
+### 6 November2026 — guarded LightOn4B selective Q6 support
+
+[Hosted42207472045](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42207472045)
+at20199554a passes713 model-free controls for the exact custom32Q6/216Q4/1Q8
+recipe, metadata/gates, independent scalar dequantization, streamed projection,
+grouped-GDN prefill/cached decode, BF16 weight conversion and unchanged storage.
+Old native/mixed/BF16 controls and real native/preflight builds pass. Initial
+42206305308 remains retained: it compiled but exposed the narrower stream Q6
+rejection, with the grouped validator also requiring guarded extension. No model
+payload, inference, default, quality qualification or release changed; see the
+[recipe and receipts](docs/lighton4b-selective-q6.md).
+
+Captured-input attention probe initial source `8f747ee2e` passed nine hosted
+setup tests and compiled, but failed before any numerical comparison because
+its borrowed diagnostic weights lacked backend buffers. The [initial failure
+review](docs/lighton4b-attention-primitives.md) preserves exact receipts and
+limits; proposed tools-only buffer fix `5f82c4d0a` remains unmeasured.
+
+Corrected captured-input attention source `5f82c4d0a` passes actual native
+layer3/scalar context byte closure and eight observer pairs. The [operator
+review](docs/lighton4b-attention-primitives.md) identifies native fork F16-by-F32
+versus upstream F16-by-F16 dot dispatch; all26 selected N16 metrics were
+independently recomputed. Global vendor protection remains intact; no decoded
+quality or shipping claim follows. Initial NULL-buffer failure is retained.
+
+Explicit paired-F16 diagnostic source `0b76ce136` links and passes symbol/overflow
+controls on both pinned backends; all10 paired helper stage hashes match. It
+retains a source-graph numerical residual and one F16 probability rounding
+boundary; [evidence and limitations](docs/lighton4b-attention-primitives.md)
+preserve the negative without vendor changes or decoded-quality claims.
+
+Captured-input attention follow-up `b46bd2b99` replays all10 actual ON-profile
+source stages exactly, isolates source-P PV to RMS2.343e-8 and confirms original
+paired-F16 QK equals upstream LLAMAFILE-OFF dispatch. The actual ON-profile
+residual and diagnostic-only OFF distinction are preserved in the
+[review](docs/lighton4b-attention-primitives.md); no decoded or production claim.
+
+Explicit F16 SGEMM operator source `b4a1a8dcf` closes all40 conditional source
+stages bytewise and12 observer pairs on pinned hosted CPU backends. The
+[review](docs/lighton4b-attention-primitives.md) preserves linkage/threadpool
+proof and five independent vector readbacks; N1/cache/decoded/platform gates
+remain unproven, with no vendor mutation or production promotion.
+
+Physical F16 integration initial source `5a8e954a3` passes255,297 supported
+controls plus unsupported/WASM and old physical guards, but its harness omits
+a required old-policy schema argument and stops before source-fed replay.
+The [initial receipt and limit](docs/lighton4b-attention-primitives.md) remain
+frozen; tools-only argument fix `6ed974440` does not change runtime blobs.
+
+Integration-control retry `6ed974440` retains a second harness CLI exit2 at
+release-fence output-path admission after supported255,297 and physical-policy
+557,865 controls pass. [Both initial negatives](docs/lighton4b-attention-primitives.md)
+remain explicit; no source-fed result or model-quality claim is made.
+
+Control source `4f243a180` retains a shallow-history setup failure after
+255,297 supported controls; exact archived receipt commits were not fetched
+before Git verification. The [negative](docs/lighton4b-attention-primitives.md)
+claims zero source-fed comparisons. Runtime bytes remain unchanged.
+
+Integration controls `bfb09595a` produce valid N4/N16/16-step runtime exports;
+N4/N16 hashes match frozen source, but a mistaken reference OpenMP guard stops
+fresh comparison. The [partial receipt](docs/lighton4b-attention-primitives.md)
+retains the actual native-OFF/reference-ON distinction and pending N1 oracle.
+
+Physical-only F16 attention integration `02a2e507a` passes all18 real source-fed
+prefill/N1 comparisons and18 observer pairs,255,297 runtime controls and all
+legacy/fallback/fence/HF/Q6 gates. The
+[independent review](docs/lighton4b-attention-primitives.md) preserves seven vector readbacks and
+all four setup negatives. Existing PR155 contains the exact tested default-off
+tree; full-score/decoded gates remain pending.
+
+- 8 November2026: independently closed corrected physical-Q6 provisional regressions remain mixed: receipt still fails its source floor25/19 versus24/18, while two-column improves to297/87 versus source526/146. Source52e1cfcec preserves exact old baselines/input seals and paired pixel/source-feature identity; independent remote audits close1739 and2351 raw rows. Copyright-sensitive book outputs stay private. No qualification, default/release or alias change; fixed inventory is now complete248EOS with zero content edits/all15cells exact. The complete audited panel remains unqualified because the receipt floor fails. See `docs/lighton4b-q6-heldout-provisional-results.md`.
+
+- 8 November2026: scheduler-only corrected-Q4 frozen receipt remainsnegative:468EOS unchangedtext/IDs and25/19edits versus upstream24/18, despiteimprovedfirstscore. Sourcea616/abb685 and independent1de4rawaudit472files/1739rows preserveactualcontrols/inputseals/pairednativeerrors. Provisionalfixedregression, no tuning/qualification/release; remainingcasesstayfrozen. See docs/lighton4b-planner-heldout-provisional-results.md.
+
+- 8 November2026: scheduler-only fixedbook diagnostic retains an audited timeout, not completedquality:1054rows/noEOSat1200s; prior660baseline andallinput/observedcontrols matched. Private relay+4906forensics preserve1457files/2.735GB/all2049rows withoutmodelreruns; protectedtext/IDs remainprivate. Firstreceiptnegative/no-ship stillbinds, resource-onlycontinuation requiresstrictprefixandtestedbundle. See docs/lighton4b-planner-heldout-provisional-results.md.
+
+- Preserved successful frozen planner inventory child and separate post-retention NameError; independent remote audit closes472 files/1,761,212,921 bytes/1079 rows without inference rerun. Receipt failure and incomplete book timeout remain binding; no qualification.
+
+- Preserved fixed-budget planner book replay:1536 cap/no EOS, all1054 prior rows+82 stages exact, independent98-file/1,745,200,955-byte/1536-row audit. Native1664.23s wall/6.234GB sampledRSS; capped diagnostic edits3716/955 versus complete upstream526/146. Frozen planner provisional panel1/3, unqualified/no ship; no further inference retry.
+
+### 5 November2026 — retained earliest upstream drift diagnostic
+
+[41981848201](https://github.com/CrispStrobe/CrispEmbed/actions/runs/41981848201)
+replays only layer1 on preserved layer0 outputs.26 synthetic weight hashes and
+six frozen anchors match exactly;22+4+8 block/boundary comparisons pass. Source-fed
+FFN operators isolate persistent dense-projection discrepancies and much smaller
+activation-only error, without a particular CPU/reduction-cause claim. The frozen
+32-layer progression first grows most in relative terms at layer0→1 (+29.84%);
+its full numerical gate remains negative. No full forward rerun or threshold/
+runtime/default change. [Scope and measurements](docs/lighton4b-upstream-drift.md).
+
+### 11 November2026 — `general.file_type` audit of304871c9 (finding only)
+
+The GGUF spec pinned in [docs/gguf-standard-file-type-v1.md](docs/gguf-standard-file-type-v1.md)
+(ggml `6af560d5` docs/gguf.md; llama.h `63412d87`) defines Q8_0=7, Q4_K_S=14,
+Q4_K_M=15; ggml's internal `GGML_FTYPE_MOSTLY_Q4_K` is12 (`ggml/include/ggml.h`),
+which in the file-type enum would read as Q3_K_M. `tools/quantize.cpp` writes a
+single uniform Q4_K, so its standard label is14 (`core_gguf_file_type::standard`),
+not15. 304871c9 did not move15→12: it made the standard14 an opt-in
+(`--standard-file-type` / `CRISPEMBED_QUANTIZE_STANDARD_FTYPE=1`) and restored the
+legacy12 default for byte-identical hash-pinned outputs; Q8_0 stays7 either way.
+That is the documented owner decision, so no code change. Consumers are consistent:
+MoEdern-Q4/Josev/UltraBERT accept14 or12 via `known_q4_k`; MoEdern-Q8/UltraBERT-Q8
+require7; MI-GAN/latent-inpaint only test0 (F32); the LightOn4B Q4_K_M/Q6 recipe
+gates require15, but those files come from the upstream llama.cpp mixed-M recipe,
+not this writer. Python bindings and CrispSorter do not read the key.
+
+### 12 November 2026 — closed second-image SwiGLU/Q8 attribution
+
+The [bounded operator replay](docs/lighton4b-book-second-swiglu-quant.md) reproduces
+actual native scalar/source fused activations and both corresponding Q6 down
+outputs exactly. One integer rounding change at image23 accompanies98 Q8 scale
+changes;12 forced-output closures pass and57 selected artifacts are rehashed.
+Initial pre-build orchestration failure is preserved. No runtime or decoded
+quality change; all prior negatives remain binding.
+
+### 12 November 2026 — fixed SwiGLU producer preserved and partially audited
+
+The [artifact-only partial audit](docs/lighton4b-swiglu-fixed-partial.md) rehashed all590 declared artifacts (5,443,427,617 bytes) and all4,340 raw vocabulary rows from the immutable failed producer. Both observed controls and receipt/book pairs close their historical and unchanged scoring contracts. Receipt ON465/EOS meets its provisional source floor; book OFF/ON1536/noEOS remains negative. Inventory has no model arm: the original resource/seal preflight failure is retained. No forward, build, qualification, default or release change; original candidate source.log bytes remain unavailable as explicitly recorded.
+
+- 12 November2026: [audited SwiGLU inventory continuation](docs/lighton4b-swiglu-fixed-inventory.md) executes only the two unrun arms after preserved original resource/seal failure. Both248EOS/identical text+IDs/zero content edits/all15cells exact; all historical OFF anchors close. Independent audit80c59b63 verifies496newrows and links4340priorrows,4836total. Receipt/source-floor improvement and book1536/noEOS negative yield2/3 provisional floors; no qualification. Initial reader KeyError and overwritten candidate git-rev log-byte limit remain explicit; no model repeat, default/release/alias/app change.
+### 12 November 2026 — independent physical RoPE observed small audit
+
+The [independent observed audit](docs/lighton4b-physical-rope-observed-audit.md) recomputes all decoded/source metrics, rehashes six native plus three source firstscores and closes eight selected source form arrays. ON matches all three quantized source outputs exactly, while table BF16 character/word edits worsen20→348/6→97 and form175→189/45→46; Arabic remains exact. All six arms reach EOS. The full raw inventories remain remote and are not independently rehashed by this small audit. No quality, speed, held-out, default or release promotion.
+### 12 November 2026 — physical RoPE fixed panel fully raw-audited
+
+The [book-first six-arm raw audit](docs/lighton4b-physical-rope-fixed-audit.md) verifies578 current artifacts/4,812,973,943 bytes,3,619 current raw rows,849 reused observed rows,2,249 prior baseline rows and96 paired native layers on the hosted CPU. Book ON654/EOS and inventory248/EOS pass provisional source floors; receipt ON468/EOS regresses and fails its floor. All ON arms complete; only2/3 floors pass. The initial audit journal collision/failure and corrected artifact-only retry are preserved, with original source-log, metadata-binary and intermediate-bootstrap limitations explicit. No model/source rerun during auditing, quality/default/release or app promotion.
+
+
+## Native German spaCy numerical foundation — 17 November 2026
+
+Implemented the optional standalone `tools/spacy` target, authenticated exact
+39-tensor model conversion/admission, a versioned prepared-feature C ABI, and
+scalar CPU/F32 hash embeddings, shared CNN, classifier heads and parser scorer.
+[Retained local evidence](docs/validation/native-spacy-20261117/README.md) passes
+16 cases/113 tokens/1,201 stages/1,406,553 values with exact 339 classifier
+choices and 244 choices on reference parser states. The numerical gate is not
+full text analysis. W2/W4 and all app/grammar/mobile qualification remain open.
+Both native control executables, converter 33 controls, reference 17 controls,
+independent bundle/reference exports, and the recorded numeric sanitizer check
+pass. Initial temporary-directory/install setup outcomes remain documented.
+`CRISPEMBED_SPACY` stays default off; no runtime/app release or model publication.
+All checkpoints are saved remotely without querying/waiting for Actions.
+
+
+## Native German spaCy raw-text development analysis — 17 November 2026
+
+The optional CPU/F32 lane now composes tokenizer/lexical features, the shared
+CNN and classifier heads, native parser transitions/deprojection, edit-tree
+lemmas, morphology/POS and whitespace rules through an owned counted-text C ABI.
+[Installed evidence](docs/validation/native-spacy-20261117/text-summary.json)
+matches 16 development cases, 113 tokens, 22 sentences, 244 native transitions and 339
+classifier choices, plus all 1,201 numerical stages and 1,406,553 F32 elements. Separate
+expanded lexical, sanitizer and 21 real-model API-control evidence is retained in
+[the continuation receipt](docs/validation/native-spacy-20261117/README.md).
+Cancellation-loop findings and initial setup failures are preserved. PCRE2 is a
+new native dependency with installed notices. The untouched eight-case acceptance
+split has a separate source/binary-frozen gate. Linux evidence does not qualify
+mobile, app integration or grammar benefit. The gate stays off; no release,
+model alias or application pin changed. Local tests only; no CI queries/waits.
+
+## Native German spaCy first held-out acceptance — 17 November 2026
+
+The frozen raw-text CPU/F32 candidate passes all eight held-out cases on its
+first native execution. [The retained result](docs/validation/native-spacy-20261117/acceptance-summary.json)
+at `2176c89` covers 98 tokens, 13 sentences, 201 parser transitions, 294
+classifier choices and 851 numerical stages / 1,068,891 elements. All discrete
+annotations/spans and parser records match; maximum absolute error is
+`5.340576171875e-5` under the unchanged budget. The protocol, exact installed
+binary and complete original reference were saved remotely before execution.
+No tuning or reference/budget change followed acceptance.
+
+[Recovery and source reconciliation](docs/validation/native-spacy-20261117/resume-w5-source-snapshot.json)
+verify the original report/archive/source hashes and saved exact outputs without
+rerunning the consumed acceptance split. W5 Dart/editor analysis is next;
+grammar benefit, mobile/platform packaging and release qualification remain
+open. The native gate stays off. No runtime/model publication, app-pin change
+or GitHub Actions query/wait follows from this milestone.
+
+## Native German spaCy W5 Dart and Studio analysis — 17 November 2026
+
+[Quds W5](https://github.com/CrispStrobe/quds_office_suite/tree/e7c67f29b34f1c1909e51aa25997fc774bb8ac80/docs/validation/native-spacy-w5-20261117) qualifies the optional counted-string Dart
+binding, bounded persistent worker and manual Studio analysis on Linux
+x86-64/AVX2 with the unchanged accepted native binary. Direct and actual-worker
+replays each match the same 16 development cases / 113 tokens / 22 sentences /
+2,571 exposed fields, plus ten controls; their document counts are not added.
+Twenty-nine package tests, 20 compiled malformed-FFI controls (30 frees, zero
+live objects), 22 UI controls, one actual-native widget gate and 75 existing
+proofing regressions pass. Web imports report explicit unavailability.
+
+The manual view preserves source offsets and snapshot/locale ownership; logical
+cancellation retains native-call ownership through safe shutdown. No grammar
+provider or default is activated, and held-out acceptance is not rerun. The
+newer Quds main `4b2b4e78` changes no spaCy fixture or W5 source; all package,
+UI, real-native widget, proofing and static-analysis checks pass on saved merge
+`8d89e4f7`, with unchanged source/runtime bytes. W6 incremental grammar benefit,
+other-platform packaging and release remain open. No CI query or wait.
+
+## Native German spaCy W6 guarded agreement — 17 November 2026
+
+The [first sealed W6 result](https://github.com/CrispStrobe/quds_office_suite/blob/3a8bca4f8f8744bbb0fbd6809a700b5768d5ceba/docs/validation/native-spacy-w6-20261117/qualification-first.json)
+passes against Quds main `6245a695`: baseline 5/30 exact errors, native and
+combined 22/30 (+17), with zero findings on 42 valid and ten guard inputs and
+four explicit unsupported locales. All 22 corrected rechecks have no further
+finding; 18 preserve a compatible lexical reading and four abstain. Eight
+misses remain. This authored finite panel supports bounded agreement benefit.
+
+The baseline protocol amendment precedes source `da18e29c`, seal `84b4120c`
+and first execution; original panel/thresholds remain unchanged. The
+[W6 handoff](docs/validation/native-spacy-w6-20261117/README.md) retains 73 package,
+869 German, 75 editor-proofing, 36 editor-integration, one run-edit, ten actual
+native editor and nine icon-rendering checks, plus three earlier browser
+controls. The accepted native/model bytes are unchanged and the consumed
+eight-case native acceptance was not rerun. The manual provider API remains
+default off with no automatic Studio registration. W7 packaging, devices and
+distribution are next; no release, app pin or GitHub Actions query/wait/rerun.
+
+
+## 18 November 2026 — PCS compiled attribution, artifact blocker remains
+
+The preserved PCS capture branch was compiled/linked on hosted CI. Actual
+[44272906599](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44272906599)
+proves original/diagnostic OFF and OFF/ON byte neutrality and an Intel native
+67/67 all-head,6/6 decoded positive control. Actual AVX2
+[44273793050](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44273793050)
+reproduces66/67 casing and5/6 decoded with aligned native IDs/chunks and correct
+conditioning; row37 `o` is −0.0981582329. The original source is +1.083245516.
+
+[F32 materialization44274761438](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44274761438)
+is retained and rejected, still66/67 and5/6. The
+[all214-tensor original-graph replay44276378964](tests/results/pcs/original-graph-stored-weight-blocker-20261118.json)
+also produces `I'm oK`, `o` −0.2383120805, through the pinned original collector.
+That collector reconstructs frozen reference predictions6/6 exactly. Dense
+same-weight native stages match within7.63e−6 and all16 row37 logits within
+3.64e−6. Initial singleton-axis preflight failure44276100741 is retained;
+report-only quality reanalysis returns1 without repeating inference.
+
+The stored-weight quality blocker is supported; the exact offending tensor and
+conversion commit are not established. Production/reference/gate bytes remain
+unchanged. No fix commit, release, repaired PR/merge, fullstop/main-green claim
+or artifact regeneration follows. PLAN records the separately authorized
+artifact-owner dependency. All heavyweight work was hosted.

@@ -1,8 +1,53 @@
-## 0.17.16 (unreleased)
+## 0.17.21
 
+- Restore PP-OCRv6 recognition on Vulkan for individual lines and batches.
+
+## 0.17.20
+
+- Native library update: the `pcs` alias resolves to a mixed-precision 4-bit
+  file (`pcs-q4k-imatrix` keeps the old one) and the PCS licence is Apache-2.0.
+  The Unlimited-OCR-2 fused decode step is on by default
+  (`CRISPEMBED_UNLIMITED_OCR2_FUSED_STEP=0` opts out).
+
+## 0.17.19
+
+- Native library update: the OvisOCR2 / Qwen3.5-OCR graph decoder (`native`
+  matmul) and threaded vision attention are now on by default. Set
+  `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER=0` or
+  `CRISPEMBED_QWEN35_VISION_THREADED_ATTN=0` to restore the previous paths.
+- Opt-in GPU path for Qwen3.5-OCR (`CRISPEMBED_QWEN35_OCR_GPU=1`), default off.
+
+## 0.17.18
+
+- Native library update: experimental LightOn4B OCR code, default-off and
+  env-gated, not qualified, no new model alias. Unqualified LightOn4B GGUF
+  profiles are rejected at OCR model load.
+- Android: no x86 CPU-feature probe in mobile builds.
+
+## 0.17.17
+
+- Add phone-photo preparation APIs (projective crops, measured rotation,
+  validated corners) and exact registry model metadata.
+- Add bounded reviewed-PDF writers and PDF/A-2b archival output. Right-to-left
+  text in PDF text layers is still refused safely (capabilities omit BIDI).
+- Add per-call licence acceptance: `resolveModelAccepting` and
+  `modelLicenseInfo`.
+- Add resumable, source-linked document extraction with checkpoints.
+- iOS pod: keep the `-force_load` path quoted so plugin paths with spaces link.
+
+## 0.17.16
+
+- Add versioned OCR review snapshots (geometry and confidence provenance) and
+  checked OCR document rendering (searchable PDF with lossless raster, Unicode
+  text and per-page physical size; hOCR/ALTO checks; safe failure on
+  unsupported bidi). Existing entry points are unchanged.
 - Add default-off PP-OCRv6 detector options to accept valid empty graph results
   and rebuild the persistent graph when video frames change size. Preserve the
   scalar reference fallback and comparison mode.
+- MinerU2.5-Pro's full-document route is on by default for F16/F32 checkpoints
+  and stays opt-in for quantized GGUFs.
+- Register experimental, SHA-pinned GOT-OCR2 Q8_0 / Q8+Q4_K and
+  Unlimited-OCR-2 Q8_0 aliases; defaults are unchanged.
 
 ## 0.17.15
 

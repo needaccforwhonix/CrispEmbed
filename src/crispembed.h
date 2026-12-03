@@ -23,6 +23,10 @@
 #else
 #define CRISPEMBED_API
 #endif
+#elif defined(__APPLE__)
+// Dart FFI finds these symbols dynamically. On Mach-O, `used` also prevents
+// Release dead stripping after a static archive member has been loaded.
+#define CRISPEMBED_API __attribute__((visibility("default"), used))
 #else
 #if defined(CRISPEMBED_BUILD)
 #define CRISPEMBED_API __attribute__((visibility("default")))
@@ -66,8 +70,9 @@ CRISPEMBED_API const char * crispembed_mineru_extract(crispembed_mineru_context 
                                                       int width, int height, int channels, int image_analysis,
                                                       int max_new_tokens);
 // Complete native two-step document route (all mineru-vl-utils c9797cde
-// postprocessing translated to C++; no Python). Default on;
-// CRISPEMBED_MINERU25_PRO_FULL_DOC=0 disables it. Requires
+// postprocessing translated to C++; no Python). Default on for F16/F32
+// models; opt-in only (CRISPEMBED_MINERU25_PRO_FULL_DOC=1) when the loaded GGUF
+// has quantized weight tensors; CRISPEMBED_MINERU25_PRO_FULL_DOC=0 disables it. Requires
 // CRISPEMBED_MINERU25_PRO=1. options_json (NULL/"" = defaults) accepts
 // image_analysis, simple_post_process, handle_equation_block, abandon_list,
 // abandon_paratext, enable_table_formula_eq_wrap, not_extract_list,
@@ -82,6 +87,11 @@ CRISPEMBED_API const char * crispembed_mineru_extract_document(crispembed_mineru
 CRISPEMBED_API const char * crispembed_mineru_last_document(crispembed_mineru_context * ctx, const char * format);
 CRISPEMBED_API const char * crispembed_mineru_last_markdown(const crispembed_mineru_context * ctx);
 CRISPEMBED_API const char * crispembed_mineru_last_error(const crispembed_mineru_context * ctx);
+// 1 when the full document route is enabled for this context (the resolved
+// CRISPEMBED_MINERU25_PRO_FULL_DOC gate, quantization-aware), else 0.
+CRISPEMBED_API int crispembed_mineru_full_doc_enabled(const crispembed_mineru_context * ctx);
+// 1 when the loaded GGUF contains any quantized tensor type (e.g. Q8_0, Q4_K).
+CRISPEMBED_API int crispembed_mineru_is_quantized(const crispembed_mineru_context * ctx);
 
 // Experimental OXR-1.0 recognition and reading order. Requires CRISPEMBED_OXR=1
 // and a pinned oxr GGUF. Layout detection is a separate model: the native
@@ -227,6 +237,29 @@ CRISPEMBED_API const crispembed_hparams * crispembed_get_hparams(const crispembe
 // Model registry / auto-download helpers shared by the CLI and wrappers.
 CRISPEMBED_API const char * crispembed_cache_dir(void);
 CRISPEMBED_API const char * crispembed_resolve_model(const char * arg, int auto_download);
+// Per-call licence acceptance for apps that ask their user for consent per
+// model. Behaves like crispembed_resolve_model, but accepts exactly one
+// restricted licence, `accepted_spdx`, for this call only — nothing is stored
+// and no environment variable is touched. `accepted_spdx` must be an exact
+// SPDX-style tag as reported by crispembed_model_license_info (for example
+// "cc-by-nc-4.0"); NULL, "", "all" and "*" are refused and return "". A model
+// whose licence differs from `accepted_spdx` is refused. Never prompts on a
+// TTY. CRISPEMBED_ACCEPT_LICENSE, if the operator set it, still applies.
+// Returns the resolved path, or "" on failure. Valid until the next call.
+CRISPEMBED_API const char * crispembed_resolve_model_accepting(const char * arg, int auto_download,
+                                                               const char * accepted_spdx);
+// Licence facts for the registry entry `name` resolves to (the same entry
+// crispembed_resolve_model would fetch). Each out pointer may be NULL; on
+// return it points at a static string that lives for the process, or is NULL
+// when the model is unknown or the field is unset:
+//   out_name          canonical registry name
+//   out_spdx          SPDX-style licence tag, e.g. "cc-by-nc-4.0"
+//   out_card_url      upstream model card URL (the licence terms live there)
+//   out_display_name  human-readable registry description
+// Returns -1 for an unknown model, 0 for a permissive licence, 1 when a
+// download needs explicit acceptance (crispembed_resolve_model_accepting).
+CRISPEMBED_API int crispembed_model_license_info(const char * name, const char ** out_name, const char ** out_spdx,
+                                                 const char ** out_card_url, const char ** out_display_name);
 // Offline mode: when on, crispembed_resolve_model never touches the network —
 // it returns cached/local files only and fails with a message otherwise. Also
 // enabled by CRISPEMBED_OFFLINE=1 or a truthy HF_HUB_OFFLINE, even when
@@ -250,6 +283,35 @@ CRISPEMBED_API const char * crispembed_model_filename(int index);
 CRISPEMBED_API const char * crispembed_model_size(int index);
 CRISPEMBED_API const char * crispembed_model_license(int index);
 CRISPEMBED_API const char * crispembed_model_card_url(int index);
+
+// Read-only, exact-name download metadata. This fixed v1 layout is additive;
+// future layouts use a new type/function rather than extending this struct.
+// All non-NULL strings point to immutable registry storage for process lifetime.
+// sha256 is NULL when the registry has no pin; never infer a digest from a URL.
+typedef struct crispembed_model_download_file_v1 {
+    const char * filename;
+    const char * url;
+    const char * sha256;
+} crispembed_model_download_file_v1;
+
+typedef struct crispembed_model_download_info_v1 {
+    const char * name;
+    const char * license;
+    const char * model_card_url;
+    int requires_license_acceptance;
+    crispembed_model_download_file_v1 primary;
+    crispembed_model_download_file_v1 companion;
+    int has_companion;
+} crispembed_model_download_info_v1;
+
+// 1 = exact name found, 0 = unknown name, -1 = NULL argument.
+// A non-NULL out is cleared before lookup, including failure/unknown results.
+// No fuzzy/filename/path matching, cache access, license acceptance, environment
+// mutation or networking occurs. A declared but incomplete companion is exposed
+// with its missing strings NULL so callers can reject it. This is metadata,
+// not permission to download or evidence that an unpinned payload is trusted.
+CRISPEMBED_API int crispembed_get_model_download_info_v1(const char * exact_name,
+                                                         crispembed_model_download_info_v1 * out);
 
 // Encode a single text string. Returns a pointer to a float array of
 // length *out_n_dim (the model's output embedding dimension). The
@@ -772,6 +834,9 @@ CRISPEMBED_API const float * crispembed_ocr_model_confidences(const void * ctx, 
 
 /// Mean confidence across all tokens from the last recognition.
 CRISPEMBED_API float crispembed_ocr_model_mean_confidence(const void * ctx);
+/// Last Qwen3.5/Ovis recognition error; empty when unavailable or no error.
+/// Owned by ctx, valid until the next recognition/free.
+CRISPEMBED_API const char * crispembed_ocr_model_last_error(const void * ctx);
 
 /// Override the maximum number of tokens the VLM engine will generate.
 /// No-op for formula OCR engines (pix2tex, HMER, BTTR, etc.) that use fixed
@@ -904,16 +969,32 @@ CRISPEMBED_API void * crispembed_ocr_pipeline_init(const crispembed_ocr_pipeline
 /// Run the full pipeline on an image. Returns the per-region results array
 /// (owned by ctx, valid until the next run/free) and, via out-params, the
 /// joined reading-order `full_text` (owned by ctx) and mean confidence.
+/// A NULL regions array with non-NULL empty full_text is a successful blank page.
+/// On a reported native failure, full_text remains NULL; see pipeline_last_error.
 CRISPEMBED_API const crispembed_ocr_result * crispembed_ocr_pipeline_run(void * ctx, const char * image_path,
                                                                          int * out_n_results,
                                                                          const char ** out_full_text,
                                                                          float * out_mean_confidence);
+
+/// Most recent reported native failure, or empty on success/before a run.
+/// Owned by ctx, valid until the next run/free. Does not change image-size gates.
+CRISPEMBED_API const char * crispembed_ocr_pipeline_last_error(void * ctx);
 
 /// Reading-order region indices from the most recent pipeline run.
 CRISPEMBED_API const int * crispembed_ocr_pipeline_reading_order(void * ctx, int * out_n);
 
 /// Lightweight Markdown export from the most recent pipeline run.
 CRISPEMBED_API const char * crispembed_ocr_pipeline_markdown(void * ctx, int * out_len);
+
+/// Versioned JSON snapshot for document review. Contains geometry provenance,
+/// regions, confidence availability/units, reading order, layout, tables,
+/// formulas, language and stage metrics. See docs/ocr-review-snapshot.md.
+/// No inference is performed and no confidence is claimed to be calibrated.
+/// Returns NULL before the first run, on allocation failure or for NULL ctx.
+/// UTF-8 bytes are owned by ctx and valid until the next run/review_json/free;
+/// *out_len is the byte length excluding the terminating NUL (0 on failure).
+/// This additive accessor does not change existing public C struct layouts.
+CRISPEMBED_API const char * crispembed_ocr_pipeline_review_json(void * ctx, int * out_len);
 
 typedef struct crispembed_ocr_stage_metric {
     int index;
@@ -949,9 +1030,12 @@ CRISPEMBED_API int crispembed_ocr_pipeline_capabilities(void * ctx, crispembed_o
 /// Per-region recognition confidence (mean per-char softmax) from the last run.
 CRISPEMBED_API float crispembed_ocr_pipeline_region_rec_confidence(void * ctx, int region_idx);
 
-/// Per-character confidence for a region from the last run. Returns a pointer to
+/// Legacy sequence confidence for a region from the last run. Depending on the
+/// engine these are character or token scores, without certified text offsets.
+/// Use the review snapshot for units before character-level highlighting.
+/// Returns a pointer to
 /// `*out_len` floats (owned by ctx, valid until the next run/free), or NULL when
-/// the recognizer doesn't expose per-character confidence (e.g. VLM engines).
+/// the recognizer doesn't expose sequence confidence.
 CRISPEMBED_API const float * crispembed_ocr_pipeline_region_char_conf(void * ctx, int region_idx, int * out_len);
 
 CRISPEMBED_API void crispembed_ocr_pipeline_free(void * ctx);
@@ -1153,7 +1237,9 @@ typedef struct {
     float despeckle_thresh;   // speck vs local-median darkness gap 0..1, default 0.25
     int blackfilter;          // 1 = clear large SOLID dark regions (default: 1)
     float blackfilter_thresh; // dark-pixel threshold 0..1, default 0.20
-    int deskew_consensus;     // 1 = cross-check Hough vs differential-square-sum
+    int deskew_consensus;     // 2 = rectify ruled photos, then fall back to consensus;
+                              // older libraries treat 2 as ordinary consensus.
+                              // 1 = cross-check Hough vs differential-square-sum
                               //     detectors; rotate only on agreement (default: 1)
 } crispembed_scan_cleanup_params;
 
@@ -1171,6 +1257,37 @@ CRISPEMBED_API int crispembed_scan_cleanup_process(void * ctx, const uint8_t * p
                                                    uint8_t ** out_pixels, int * out_width, int * out_height);
 
 CRISPEMBED_API void crispembed_scan_cleanup_free_image(uint8_t * pixels);
+
+/// Explicit photo-editor operations. Calling these APIs opts in; they never
+/// read or modify the legacy crop/deskew environment gates. Requires the paired
+/// library/bindings: these additive symbols are not present in older releases.
+/// Inputs are tightly packed uint8 gray/RGB/RGBA (channels 1/3/4); pixels_len
+/// must equal width*height*channels. Each axis is 3..32768, at most 64Mi pixels.
+/// All functions return 0 on success or -1 on invalid input/allocation failure,
+/// clear supplied outputs on failure and never let C++ exceptions cross C ABI.
+/// Operations do not mutate the source. Outputs retain the input channel count.
+///
+/// Returns the correction to apply, in clockwise degrees; a clockwise-tilted
+/// page receives a negative correction. max_angle_deg must be finite in (0,20].
+/// Analysis uses at most 1200 pixels on its longest side. Zero means already
+/// aligned OR no reliable estimate, not a measured confidence of 100 percent.
+CRISPEMBED_API int crispembed_scan_photo_angle(const uint8_t * pixels, size_t pixels_len, int width, int height,
+                                               int channels, float max_angle_deg, float * out_correction_degrees);
+/// Manually rotate by finite clockwise degrees in [-20,20]. Expands the canvas
+/// to preserve the page; white/opaque fill and bilinear sampling. Zero copies
+/// the exact bytes. Rejects output above 64Mi pixels or 32768 pixels per axis.
+CRISPEMBED_API int crispembed_scan_photo_rotate(const uint8_t * pixels, size_t pixels_len, int width, int height,
+                                                int channels, float clockwise_degrees, uint8_t ** out_pixels,
+                                                int * out_width, int * out_height);
+/// Four ordered TL,TR,BR,BL pixel-centre pairs, each in [0,width-1]/[0,height-1].
+/// Rejects repeated, concave, crossing, nonfinite or out-of-bounds corners.
+/// The true inverse homography preserves the supplied orientation. A full-frame
+/// quad is byte-exact; output uses the same limits as rotation. No auto-detection.
+CRISPEMBED_API int crispembed_scan_photo_perspective(const uint8_t * pixels, size_t pixels_len, int width, int height,
+                                                     int channels, const float corners_xy[8], uint8_t ** out_pixels,
+                                                     int * out_width, int * out_height);
+/// Release a buffer returned by the photo rotate/perspective calls; NULL is safe.
+CRISPEMBED_API void crispembed_scan_photo_free_image(uint8_t * pixels);
 
 /// Detect a two-up (double-page) book spread. Returns the gutter column to split
 /// at (0..width), or -1 for a single page. Input: RGB/grayscale uint8 (channels 1/3).
@@ -1494,10 +1611,13 @@ CRISPEMBED_API const char * crispembed_punct_process(void * ctx, const char * te
 
 /// Render OCR results (from crispembed_ocr_pipeline_run) to a format string.
 /// format: "text" | "hocr" | "alto" | "pdf"
-/// Returns newly allocated string (caller frees with free()).
-/// For multi-page: call repeatedly and concatenate, or use ocr_render.h directly.
+/// Returns a newly allocated string (caller frees with crispembed_ocr_render_free()), or null on failure.
+/// PDF here is text-only and ASCII-encoded. For image-bearing or multi-page
+/// output use the binary-safe ocr_render.h lifecycle; do not concatenate PDFs/XML.
 CRISPEMBED_API char * crispembed_ocr_render(const crispembed_ocr_result * results, int n_results, int page_width,
                                             int page_height, const char * format);
+/// Free a one-shot rendered string in its allocating library. NULL is accepted.
+CRISPEMBED_API void crispembed_ocr_render_free(char * output);
 
 // ---------------------------------------------------------------------------
 // Classical Preprocessing — dewarp, CC detect, deskew, adaptive binarize
@@ -1540,8 +1660,11 @@ CRISPEMBED_API int crispembed_tps_auto_dewarp(const uint8_t * gray, int w, int h
                                               uint8_t * out);
 
 /// Detect text line regions using connected components (model-free).
-/// Returns array of {x,y,w,h} regions, caller frees with free().
+/// Returns array of {x,y,w,h} regions, caller frees with crispembed_cc_detect_free().
+/// Returns NULL and sets *out_n to zero for no regions or allocation failure.
 CRISPEMBED_API crispembed_ocr_result * crispembed_cc_detect(const uint8_t * gray, int w, int h, int * out_n);
+/// Free a CC region array in the library that allocated it. NULL is accepted.
+CRISPEMBED_API void crispembed_cc_detect_free(crispembed_ocr_result * results);
 
 /// Find skew angle (degrees) of a document image.
 /// Returns 0 on success; *angle is the rotation needed to deskew.
@@ -1580,7 +1703,8 @@ CRISPEMBED_API void * crispembed_table_parse_init(const char * ocr_model_path, i
 CRISPEMBED_API void crispembed_table_parse_free(void * ctx);
 
 /// Parse a grayscale table image into an HTML string.
-/// gray: uint8 grayscale pixels, row-major [height × width].
+/// gray: readable uint8 grayscale pixels, row-major [height × width].
+/// NULL pixels or invalid native dimensions return NULL before image processing.
 /// Returns a newly allocated HTML string — caller must free with
 /// crispembed_table_parse_free_string(). Returns NULL on failure.
 CRISPEMBED_API char * crispembed_table_parse_to_html(void * ctx, const uint8_t * gray, int width, int height);
@@ -1590,7 +1714,8 @@ CRISPEMBED_API void crispembed_table_parse_free_string(char * str);
 
 /// Detect the grid structure of a table image without running OCR.
 /// Sets *out_n_rows and *out_n_cols to the number of rows and columns found.
-/// Returns the total number of cells (rows * cols), or 0 on failure.
+/// Returns 0 on success, or -1 for invalid image metadata or no detected grid.
+/// Clears each supplied count on failure. The caller supplies width*height bytes.
 CRISPEMBED_API int crispembed_table_parse_detect_grid(const uint8_t * gray, int width, int height, int * out_n_rows,
                                                       int * out_n_cols);
 
@@ -1648,14 +1773,45 @@ CRISPEMBED_API int crispembed_marker_convert(crispembed_marker_context * ctx, co
 /// Convert tightly packed gray/RGB/RGBA pixels as a single page (modes 0/2).
 CRISPEMBED_API int crispembed_marker_convert_raw(crispembed_marker_context * ctx, const uint8_t * pixels, int width,
                                                  int height, int channels);
+/// Versioned extraction artifacts, gated by CRISPEMBED_MARKER_ARTIFACTS=1.
+/// Open does not run OCR or load a model; initialize a text-mode context to use
+/// it without model weights. Save preserves the current complete/partial view.
+/// Both return 1 on success, 0 on failure. A failed open preserves the old view.
+CRISPEMBED_API int crispembed_marker_save_extraction(crispembed_marker_context * ctx, const char * path);
+CRISPEMBED_API int crispembed_marker_open_extraction(crispembed_marker_context * ctx, const char * path);
+
+typedef enum crispembed_marker_job_status {
+    CRISPEMBED_MARKER_JOB_ERROR = 0,
+    CRISPEMBED_MARKER_JOB_RUNNING = 1,
+    CRISPEMBED_MARKER_JOB_COMPLETE = 2,
+    CRISPEMBED_MARKER_JOB_CANCELLED = 3
+} crispembed_marker_job_status;
+/// Incremental extraction also requires CRISPEMBED_MARKER_INCREMENTAL=1.
+/// Start validates input/model/processing identities; resume=1 reads an existing
+/// raw checkpoint and rejects any identity/selection mismatch. checkpoint_path
+/// must name a file distinct from the input, model and PDFium library. Each
+/// completed page is atomically persisted. PDF input requires explicit PDFium.
+/// Start returns 1/0; step processes at most page_budget pages (1..64) and returns
+/// a job status. Page work is synchronous; cancellation takes effect at a page
+/// boundary. Completed pages remain inspectable after later failure/cancellation.
+CRISPEMBED_API int crispembed_marker_start(crispembed_marker_context * ctx, const char * file_path,
+                                           const char * checkpoint_path, int resume);
+CRISPEMBED_API crispembed_marker_job_status crispembed_marker_step(crispembed_marker_context * ctx, int page_budget);
+/// Thread-safe cancellation request; caller must keep ctx alive until it returns.
+CRISPEMBED_API void crispembed_marker_cancel(crispembed_marker_context * ctx);
+/// Owned progress JSON (schema crispembed.marker-progress/1), valid until next
+/// progress call/start/convert/free. Query between bounded step calls.
+CRISPEMBED_API const char * crispembed_marker_progress(crispembed_marker_context * ctx);
 /// Format is markdown, html, json or chunks. Owned result valid until next render,
-/// convert or free. JSON/chunks include provenance, warnings and block geometry.
+/// convert, start, step, open_extraction or free. JSON/chunks include provenance,
+/// warnings and block geometry.
 CRISPEMBED_API const char * crispembed_marker_render(crispembed_marker_context * ctx, const char * format);
 CRISPEMBED_API const char * crispembed_marker_metadata(crispembed_marker_context * ctx);
 /// NULL ctx returns this thread's last initialization/invalid-handle error.
 CRISPEMBED_API const char * crispembed_marker_error(const crispembed_marker_context * ctx);
 /// Image assets use safe generated basenames. Borrowed pointers remain valid
-/// until the next conversion or free. Client must synchronize borrowed reads.
+/// until the next convert/start/step/open_extraction or free. Client must
+/// synchronize borrowed reads.
 CRISPEMBED_API int crispembed_marker_asset_count(const crispembed_marker_context * ctx);
 CRISPEMBED_API const char * crispembed_marker_asset_name(const crispembed_marker_context * ctx, int index);
 CRISPEMBED_API const uint8_t * crispembed_marker_asset_data(const crispembed_marker_context * ctx, int index,

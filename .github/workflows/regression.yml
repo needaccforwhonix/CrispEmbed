@@ -22,6 +22,32 @@ on:
   schedule:
     - cron: '0 4 * * *'   # 04:00 UTC nightly — Tier 2
   workflow_dispatch:
+    inputs:
+      pcs_capture:
+        description: 'Run only frozen PCS original/diagnostic neutrality and capture'
+        type: boolean
+        default: false
+      pcs_step_diff:
+        description: 'Only the matched PCS tools dumper/shared-diff operator diagnostic'
+        type: boolean
+        default: false
+      pcs_profile:
+        description: 'PCS diagnostic CPU profile (production gate is unchanged)'
+        type: choice
+        options: [native, avx2]
+        default: native
+      pcs_weight_replay:
+        description: 'Replay the immutable stored PCS weights in the original graph; no native rebuild'
+        type: boolean
+        default: false
+      pcs_matmul:
+        description: 'Test same stored weights with F32 matrix materialization (no production change)'
+        type: boolean
+        default: false
+      pcs_reference:
+        description: 'Also compare the pinned original ONNX classifier inputs'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -46,6 +72,7 @@ on:
       - 'tests/test_registry_pin_contract.py'
       - 'tools/fetch_model_hashes.py'
       - 'tests/test_offline_surfaces.py'
+      - 'tests/test_license_consent_surfaces.py'
       - 'tests/test_easyocr_interop_contract.py'
       - 'tests/test_biometric_gate.py'
       - 'tests/test_image_root.py'
@@ -79,6 +106,7 @@ on:
       - 'tests/test_registry_pin_contract.py'
       - 'tools/fetch_model_hashes.py'
       - 'tests/test_offline_surfaces.py'
+      - 'tests/test_license_consent_surfaces.py'
       - 'tests/test_easyocr_interop_contract.py'
       - 'tests/test_biometric_gate.py'
       - 'tests/test_image_root.py'
@@ -108,8 +136,7 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+  cancel-in-progress: ${{ github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 jobs:
   # llama.cpp <-> CrispEmbed VL-model interop merges. Pure Python, no binary,
   # no network: synthesizes tiny fixtures and drives the real merge/export
@@ -117,6 +144,7 @@ jobs:
   # naming, special-token injection, temporal-patch concat, merge<->export
   # inverse; SmolVLM: q/k un-permute, fc1/fc2 inversion, patch flatten).
   mmproj-interop:
+    if: inputs.pcs_capture != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -136,6 +164,7 @@ jobs:
 
   # Tier 0: schema + parser + guard unit tests. No binary, no network.
   smoke:
+    if: inputs.pcs_capture != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -170,6 +199,8 @@ jobs:
         run: python tests/test_registry_pin_contract.py -v
       - name: Offline mode reaches every surface
         run: python tests/test_offline_surfaces.py
+      - name: Per-call licence acceptance reaches every surface
+        run: python tests/test_license_consent_surfaces.py
       - name: EasyOCR/LayoutLM interoperability contract
         run: python tests/test_easyocr_interop_contract.py
       - name: PP-OCRv6 graph gold lane (artifact-equipped runners only)
@@ -199,6 +230,7 @@ jobs:
 
   # Tier 1: HEAD-check every pinned HF artifact the manifest references.
   preflight:
+    if: inputs.pcs_capture != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: smoke
@@ -217,7 +249,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: preflight
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: inputs.pcs_capture != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
@@ -238,6 +270,8 @@ jobs:
           GOT_OCR_FORCE_CPU: '1'
           LD_LIBRARY_PATH: build
         run: python tests/regression/run_one.py --name got-ocr2
+      - name: Verify PP-OCRv6 tiny long-line output (CPU)
+        run: python tests/regression/run_one.py --name ppocrv6-tiny-long-line
       # The smoke-tier copy of this can only skip: it has no build and no
       # models. Here both exist, and the two face models are small (37 MB +
       # 0.2 MB), so this is where POLICY.md §4 actually gets enforced.
@@ -283,8 +317,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     if: >-
-      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'push'
+      inputs.pcs_capture != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push')
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
@@ -298,27 +332,58 @@ jobs:
       - name: Build the punctuation drivers
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target punct-ab firered-punct-ab -j"$(nproc)"
+          cmake --build build --target punct-ab firered-punct-ab crispembed-shared -j"$(nproc)"
       - name: Fetch models
         run: |
           unset HF_TOKEN HUGGING_FACE_HUB_TOKEN
+          lscpu
+          c++ --version
           mkdir -p .punct-models
           python - <<'PY'
-          import shutil
+          import hashlib, json, shutil
+          from pathlib import Path
           from huggingface_hub import hf_hub_download
           # f16 for fireredpunc: the gate there is structural (cos >= 0.99), and
           # f16 is the arm that separates a graph bug from quantisation — a
           # k-quant alone cannot make that call.
-          # q4_k-imatrix for pcs: that IS the registry default, so CI checks what
-          # users actually download.
+          # pcs: q8_0 is the strict ground-truth arm (matches the original graph).
+          # q4_k-imatrix is the PREVIOUS default (alias pcs-q4k-imatrix), gated
+          # exactly except for its one recorded, artifact-bound quantization loss
+          # (I'm OK -> I'm oK, see docs/pcs-quality-root-cause.md). The current
+          # default (alias pcs, q4_k-mixed) is fetched below through the
+          # library's own registry resolver and gated strictly.
           # q4_k for fullstop-punc: q8_0 is 600 MB and the structural break this
           # guards against is visible at either precision (with a looser floor).
-          for repo, name in (
-              ("cstr/fireredpunc-GGUF", "fireredpunc.gguf"),
-              ("cstr/pcs-xlmr-base-GGUF", "pcs-xlmr-base-q4_k-imatrix.gguf"),
-              ("cstr/fullstop-punc-multilang-GGUF", "fullstop-punc-q4_k.gguf"),
+          # Freeze the already accepted bytes, not a new quality baseline.
+          # Evidence: docs/validation/qualification-20261203/pcs-gate-model-identities.json
+          for repo, name, revision, expected_sha256 in (
+              ("cstr/fireredpunc-GGUF", "fireredpunc.gguf", None, None),
+              ("cstr/pcs-xlmr-base-GGUF", "pcs-xlmr-base-q4_k-imatrix.gguf",
+               "a685c2ead4c14a590ba657c1ea5eaa1b7da7f955",
+               "faee4bf8469a502362b5967a2cfeb7a1732539fbd999c63b489d00efff3531da"),
+              ("cstr/pcs-xlmr-base-GGUF", "pcs-xlmr-base-q8_0.gguf",
+               "27f17edbd7e33949f42a9a4fe4322b5af8172e6b",
+               "5656dca3883fe391ddf53926cd4af89a1b5b474a5a50eb5884389fed737ca2db"),
+              ("cstr/fullstop-punc-multilang-GGUF", "fullstop-punc-q4_k.gguf",
+               "30b71db1999f7a93e4d0ab9c842d1aacdd615040",
+               "0fb4711ec0b9b7a59aa4b64f493d81cca85c171e8ebdfc42b88851c05b44af69"),
           ):
-              shutil.copy(hf_hub_download(repo_id=repo, filename=name), f".punct-models/{name}")
+              source = (hf_hub_download(repo_id=repo, filename=name, revision=revision)
+                        if revision else hf_hub_download(repo_id=repo, filename=name))
+              target = Path(".punct-models") / name
+              shutil.copy(source, target)
+              if expected_sha256 is not None:
+                  digest = hashlib.sha256()
+                  with target.open("rb") as stream:
+                      while chunk := stream.read(1024 * 1024):
+                          digest.update(chunk)
+                  actual_sha256 = digest.hexdigest()
+                  if actual_sha256 != expected_sha256:
+                      raise RuntimeError(f"Accepted model hash differs: {repo}@{revision}/{name}: {actual_sha256}")
+                  print("PUNCT_MODEL_IDENTITY " + json.dumps({
+                      "repository": repo, "revision": revision, "filename": name,
+                      "sha256": actual_sha256, "bytes": target.stat().st_size,
+                  }, sort_keys=True), flush=True)
               print("got", name, flush=True)
           PY
       - name: fireredpunc (BERT) vs blueprint
@@ -327,12 +392,41 @@ jobs:
           python tests/firered_punc_parity.py build \
             .punct-models/fireredpunc.gguf \
             tests/regression/fireredpunc/blueprint_ref.txt
-      - name: PCS — all four heads vs blueprint
+      - name: PCS q8_0 — all four heads vs blueprint (strict ground truth)
+        env: { LD_LIBRARY_PATH: build }
+        run: |
+          python tests/pcs_parity.py build \
+            .punct-models/pcs-xlmr-base-q8_0.gguf \
+            tests/regression/pcs/blueprint_ref.txt
+      - name: Resolve the PCS default through the registry (crispembed_resolve_model)
+        env: { LD_LIBRARY_PATH: build, CRISPEMBED_CACHE_DIR: .punct-models/registry }
+        run: |
+          unset HF_TOKEN HUGGING_FACE_HUB_TOKEN
+          python - <<'PY'
+          import ctypes, glob, os
+          lib = ctypes.CDLL(sorted(glob.glob("build/libcrispembed.so*"))[0])
+          lib.crispembed_resolve_model.restype = ctypes.c_char_p
+          lib.crispembed_resolve_model.argtypes = [ctypes.c_char_p, ctypes.c_int]
+          path = (lib.crispembed_resolve_model(b"pcs", 1) or b"").decode()
+          # download_file() refuses a payload whose SHA-256 differs from the
+          # model_hashes.h pin, so a non-empty path is a verified readback.
+          assert path.endswith("pcs-xlmr-base-q4_k-mixed.gguf") and os.path.isfile(path), path
+          os.symlink(os.path.abspath(path), ".punct-models/pcs-default.gguf")
+          print("resolved", path, os.path.getsize(path), flush=True)
+          PY
+      - name: PCS default (q4_k-mixed) — all four heads vs blueprint (strict)
+        env: { LD_LIBRARY_PATH: build }
+        run: |
+          python tests/pcs_parity.py build \
+            .punct-models/pcs-default.gguf \
+            tests/regression/pcs/blueprint_ref.txt
+      - name: PCS q4_k-imatrix — all four heads vs blueprint (recorded quant loss only)
         env: { LD_LIBRARY_PATH: build }
         run: |
           python tests/pcs_parity.py build \
             .punct-models/pcs-xlmr-base-q4_k-imatrix.gguf \
-            tests/regression/pcs/blueprint_ref.txt
+            tests/regression/pcs/blueprint_ref.txt \
+            --recorded-quant-loss tests/regression/pcs/q4_k-imatrix-recorded-loss.json
       - name: fullstop-punc (XLM-R) vs blueprint
         env: { LD_LIBRARY_PATH: build }
         # 0.90 floor: this is the q4_k arm, and q4_k on a 24-layer model reaches
@@ -377,3 +471,77 @@ jobs:
             --image tests/regression/images/scan_page_pd.png \
             --bin build/crispembed \
             --no-unpaper --fail-on-harm
+
+  pcs-step-diff:
+    if: github.event_name == 'workflow_dispatch' && inputs.pcs_capture == true && inputs.pcs_step_diff == true
+    uses: ./.github/workflows/pcs-step-diff.yml
+
+  pcs-capture:
+    if: github.event_name == 'workflow_dispatch' && inputs.pcs_capture == true && inputs.pcs_step_diff != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Freeze model and build identity
+        run: |
+          mkdir -p .pcs-models pcs-evidence
+          python -m pip install huggingface_hub
+          env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN python tools/pcs_gate_capture.py fetch-model \
+            --repo cstr/pcs-xlmr-base-GGUF --filename pcs-xlmr-base-q4_k-imatrix.gguf \
+            --revision 27f17edbd7e33949f42a9a4fe4322b5af8172e6b \
+            --expected-sha256 faee4bf8469a502362b5967a2cfeb7a1732539fbd999c63b489d00efff3531da \
+            --output .pcs-models/pcs-xlmr-base-q4_k-imatrix.gguf
+          cat /proc/cpuinfo > pcs-evidence/cpuinfo.txt
+          c++ --version > pcs-evidence/compiler.txt
+          git rev-parse HEAD > pcs-evidence/source.txt
+          git submodule status > pcs-evidence/submodules.txt
+      - name: Native Release compile and link both drivers
+        if: inputs.pcs_weight_replay != true
+        run: |
+          profile=()
+          if [ '${{ inputs.pcs_profile }}' = avx2 ]; then
+            profile=(-DGGML_NATIVE=OFF -DCRISPEMBED_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_AVX512=OFF -DGGML_AVX_VNNI=OFF -DGGML_AVX512_VNNI=OFF)
+          fi
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "${profile[@]}" \
+            -DCRISPEMBED_BUILD_PCS_CAPTURE=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            > pcs-evidence/configure.stdout 2> pcs-evidence/configure.stderr
+          targets=(punct-ab punct-ab-capture)
+          if [ '${{ inputs.pcs_matmul }}' = true ]; then targets+=(punct-ab-matmul-control); fi
+          cmake --build build --target "${targets[@]}" -j2 \
+            > pcs-evidence/build.stdout 2> pcs-evidence/build.stderr
+      - name: Original gate and required neutrality before capture analysis
+        if: inputs.pcs_weight_replay != true
+        run: python tools/pcs_capture_run.py
+      - name: Same-weight matrix attribution and layer captures
+        if: always() && inputs.pcs_matmul == true
+        run: python tools/pcs_matmul_run.py
+      - name: Immutable original PCS graph and same-input head attribution
+        if: always() && inputs.pcs_reference == true
+        run: |
+          python -m pip install numpy onnx onnxruntime sentencepiece gguf
+          env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN python tools/pcs_reference_capture.py
+      - name: Original-graph same-weight replay
+        if: always() && inputs.pcs_weight_replay == true
+        run: |
+          python -m pip install numpy onnx onnxruntime sentencepiece gguf pyyaml
+          env -u HF_TOKEN -u HUGGING_FACE_HUB_TOKEN python tools/pcs_weight_replay.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pcs-frozen-capture
+          path: |
+            pcs-evidence/
+            build/compile_commands.json
+            build/CMakeCache.txt
+            build/pcs_gate_observed.cpp
+            .pcs-models/*.json
+            pcs-reference-evidence/*.json
+            pcs-reference-evidence/*.npz
+            pcs-reference-evidence/*.txt
+            pcs-weight-replay/*.json
+            pcs-weight-replay/*.npz
+            pcs-weight-replay/*.py
+          retention-days: 90

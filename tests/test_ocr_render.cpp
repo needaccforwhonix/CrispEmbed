@@ -1,6 +1,7 @@
 // tests/test_ocr_render.cpp — unit tests for OCR result renderers.
 #include "ocr_render.h"
 #include "core/clean_exit.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -166,14 +167,79 @@ static void test_pdf_renderer() {
 
     const char * out = ocr_render_output(r);
     int size = ocr_render_output_size(r);
+    const std::string pdf(out, size_t(size));
 
     check("PDF header", size > 0 && strncmp(out, "%PDF-1.4", 8) == 0);
-    check("has %%EOF", contains(out, "%%EOF"));
-    check("has xref", contains(out, "xref"));
-    check("has Catalog", contains(out, "/Catalog"));
-    check("has Helvetica font", contains(out, "/Helvetica"));
+    check("has %%EOF", pdf.find("%%EOF") != std::string::npos);
+    check("has xref", pdf.find("xref") != std::string::npos);
+    check("has Catalog", pdf.find("/Catalog") != std::string::npos);
+    check("has Unicode map", pdf.find("/ToUnicode") != std::string::npos);
+    check("has embedded font", pdf.find("/FontFile2") != std::string::npos);
+    check("no renderer error", ocr_render_error(r) == nullptr);
+    check("PDF capabilities exclude unqualified bidi", crispembed_ocr_render_capabilities() == 47);
 
     ocr_render_free(r);
+}
+
+static void test_render_failures_and_long_text() {
+    printf("\n=== Errors and long corrections ===\n");
+    std::string text(10000, 'x');
+    text += "\n\t\r日本語 😀 & <tag> \"end\"";
+    ocr_render_word word = { text.c_str(), 0, 0, 200, 30, 0.8f };
+    ocr_render_line line = { &word, 1, 0, 0, 200, 30 };
+    ocr_render_page page = { &line, 1, 200, 100, nullptr };
+    auto * renderer = ocr_render_create(OCR_RENDER_ALTO);
+    ocr_render_begin(renderer);
+    ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    const std::string xml(ocr_render_output(renderer));
+    check("long ALTO content is complete", xml.find(std::string(10000, 'x')) != std::string::npos);
+    check("ALTO retains Unicode suffix", xml.find("日本語 😀 &amp; &lt;tag&gt; &quot;end&quot;") != std::string::npos);
+    check("ALTO attribute whitespace survives XML parsing", xml.find("&#xA;&#x9;&#xD;") != std::string::npos);
+    ocr_render_free(renderer);
+
+    for (ocr_render_format format : { OCR_RENDER_HOCR, OCR_RENDER_ALTO }) {
+        renderer = ocr_render_create(format);
+        word.confidence = -1;
+        ocr_render_begin(renderer);
+        ocr_render_add_page(renderer, &page);
+        ocr_render_end(renderer);
+        const std::string unknown(ocr_render_output(renderer));
+        check("unknown confidence is omitted",
+              unknown.find("x_wconf") == std::string::npos && unknown.find(" WC=") == std::string::npos);
+        word.confidence = 0;
+        ocr_render_begin(renderer);
+        ocr_render_add_page(renderer, &page);
+        ocr_render_end(renderer);
+        const std::string zero(ocr_render_output(renderer));
+        check("genuine zero confidence is preserved",
+              zero.find("x_wconf 0") != std::string::npos || zero.find("WC=\"0.00\"") != std::string::npos);
+        ocr_render_free(renderer);
+    }
+
+    renderer = ocr_render_create(OCR_RENDER_PDF);
+    ocr_render_set_pdfa(renderer, 1);
+    ocr_render_begin(renderer);
+    ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("archival mode produces a complete document",
+          ocr_render_error(renderer) == nullptr && ocr_render_output_size(renderer) > 0);
+    const std::string archival(ocr_render_output(renderer), size_t(ocr_render_output_size(renderer)));
+    check("archival profile is explicit", archival.find("pdfaid:conformance=\"B\"") != std::string::npos &&
+                                              archival.find("pdfaid:part=\"2\"") != std::string::npos);
+    ocr_render_set_pdfa(renderer, 0);
+    ocr_render_begin(renderer);
+    page.image_path = "missing-ocr-render-test-image.png";
+    ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("missing PDF image fails explicitly", ocr_render_error(renderer) != nullptr);
+    check("missing image does not silently disappear", ocr_render_output_size(renderer) == 0);
+    ocr_render_begin(renderer);
+    page.image_path = nullptr;
+    word.w = 201;
+    ocr_render_add_page(renderer, &page);
+    check("out-of-page text is rejected", ocr_render_error(renderer) != nullptr);
+    ocr_render_free(renderer);
 }
 
 static void test_xml_escaping() {
@@ -197,6 +263,129 @@ static void test_xml_escaping() {
     ocr_render_free(r);
 }
 
+static void test_pdf_document_limits() {
+    printf("\n=== Whole-document PDF limits ===\n");
+    ocr_render_word word = { "Reviewed page", 0, 0, 200, 20, 0.9f };
+    ocr_render_line line = { &word, 1, 0, 0, 200, 20 };
+    ocr_render_page page = { &line, 1, 200, 100, nullptr };
+    auto * renderer = ocr_render_create(OCR_RENDER_PDF);
+    ocr_render_begin(renderer);
+    ocr_render_set_pdf_limits(renderer, 2, 128 * 1024 * 1024);
+    ocr_render_add_page(renderer, &page);
+    ocr_render_add_page(renderer, &page);
+    check("configured page limit accepts its boundary", ocr_render_error(renderer) == nullptr);
+    ocr_render_add_page(renderer, &page);
+    check("page beyond configured limit fails before rendering",
+          ocr_render_error(renderer) && contains(ocr_render_error(renderer), "page limit"));
+    check("over-limit page count never returns partial PDF", ocr_render_output_size(renderer) == 0);
+
+    ocr_render_begin(renderer);
+    ocr_render_set_pdf_limits(renderer, 32, 4096);
+    for (int i = 0; i < 32; i++) ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("whole-document byte budget rejects accumulated pages",
+          ocr_render_error(renderer) && contains(ocr_render_error(renderer), "byte limit") &&
+              ocr_render_output_size(renderer) == 0);
+
+    ocr_render_begin(renderer);
+    std::string text(1024 * 1024, 'x');
+    word.text = text.c_str();
+    for (int i = 0; i < 17; i++) ocr_render_add_page(renderer, &page);
+    check("whole-document input budget rejects accumulated text",
+          ocr_render_error(renderer) && contains(ocr_render_error(renderer), "text/geometry limit") &&
+              ocr_render_output_size(renderer) == 0);
+
+    ocr_render_begin(renderer);
+    text += 'x';
+    word.text = text.c_str();
+    ocr_render_add_page(renderer, &page);
+    check("oversized single text region is rejected before layout",
+          ocr_render_error(renderer) && contains(ocr_render_error(renderer), "region exceeds 1 MiB"));
+
+    ocr_render_begin(renderer);
+    word.text = "Recovered after limit";
+    ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("begin resets budgets and recovers after failed job",
+          ocr_render_error(renderer) == nullptr && ocr_render_output_size(renderer) > 0);
+
+    ocr_render_begin(renderer);
+    ocr_render_set_pdf_limits(renderer, 5001, 4096);
+    check("callers cannot raise hard memory/page ceilings", ocr_render_error(renderer) != nullptr);
+    ocr_render_free(renderer);
+}
+
+struct pdf_sink_probe {
+    std::string bytes;
+    size_t calls = 0, largest_slice = 0, accept_bytes = size_t(-1);
+};
+
+static int write_pdf_probe(void * context, const unsigned char * data, size_t size) {
+    auto & sink = *static_cast<pdf_sink_probe *>(context);
+    sink.calls++;
+    sink.largest_slice = std::max(sink.largest_slice, size);
+    if (size > sink.accept_bytes - sink.bytes.size()) return 1;
+    sink.bytes.append(reinterpret_cast<const char *>(data), size);
+    return 0;
+}
+
+static void test_pdf_stream_writer() {
+    printf("\n=== Synchronous PDF writer ===\n");
+    ocr_render_word word = { "Reviewed streamed page", 0, 0, 200, 20, 0.9f };
+    ocr_render_line line = { &word, 1, 0, 0, 200, 20 };
+    ocr_render_page page = { &line, 1, 200, 100, nullptr };
+    auto * renderer = ocr_render_create(OCR_RENDER_PDF);
+    pdf_sink_probe sink;
+    check("stream capability is explicit", (crispembed_ocr_render_capabilities() & OCR_RENDER_CAP_STREAM) != 0);
+    ocr_render_begin(renderer);
+    ocr_render_set_pdf_writer(renderer, write_pdf_probe, &sink, 256ull * 1024 * 1024);
+    ocr_render_add_page(renderer, &page);
+    ocr_render_add_page(renderer, &page);
+    check("writer callbacks wait until synchronous end", sink.calls == 0);
+    ocr_render_end(renderer);
+    check("stream finalizes a complete two-page document", !ocr_render_error(renderer) &&
+                                                               contains(sink.bytes.c_str(), "/Count 2") &&
+                                                               contains(sink.bytes.c_str(), "%%EOF"));
+    check("stream emits incrementally in bounded slices", sink.calls > 10 && sink.largest_slice <= 64 * 1024);
+    check("stream retains no byte-returning PDF buffer", ocr_render_output_size(renderer) == 0);
+
+    ocr_render_begin(renderer);
+    sink = {};
+    sink.accept_bytes = 36;
+    ocr_render_set_pdf_writer(renderer, write_pdf_probe, &sink, 256ull * 1024 * 1024);
+    ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("writer rejection fails without advertising output",
+          ocr_render_error(renderer) && contains(ocr_render_error(renderer), "writer failed") &&
+              ocr_render_output_size(renderer) == 0);
+    const size_t failed_calls = sink.calls;
+    ocr_render_end(renderer);
+    check("no callback after writer failure", sink.calls == failed_calls);
+
+    ocr_render_begin(renderer); // must clear the old callback/context
+    ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("begin resets sink and recovers the original byte API",
+          !ocr_render_error(renderer) && ocr_render_output_size(renderer) > 0 && sink.calls == failed_calls);
+
+    ocr_render_begin(renderer);
+    sink = {};
+    ocr_render_set_pdf_writer(renderer, write_pdf_probe, &sink, 4096);
+    for (int i = 0; i < 32; i++) ocr_render_add_page(renderer, &page);
+    ocr_render_end(renderer);
+    check("stream cap rejects before writing beyond its limit",
+          ocr_render_error(renderer) && contains(ocr_render_error(renderer), "byte limit") && !sink.bytes.empty() &&
+              sink.bytes.size() <= 4096 && !contains(sink.bytes.c_str(), "%%EOF"));
+
+    ocr_render_begin(renderer);
+    ocr_render_set_pdf_writer(renderer, write_pdf_probe, &sink, 2147483649ull);
+    check("stream cap cannot exceed 2 GiB", ocr_render_error(renderer) != nullptr);
+    ocr_render_begin(renderer);
+    ocr_render_set_pdf_writer(renderer, nullptr, &sink, 4096);
+    check("stream requires an actual callback", ocr_render_error(renderer) != nullptr);
+    ocr_render_free(renderer);
+}
+
 static int crispembed_test_main() {
     printf("OCR renderer — unit tests\n");
 
@@ -205,6 +394,9 @@ static int crispembed_test_main() {
     test_alto_renderer();
     test_pdf_renderer();
     test_xml_escaping();
+    test_render_failures_and_long_text();
+    test_pdf_document_limits();
+    test_pdf_stream_writer();
 
     printf("\n=== Results: %d passed, %d failed ===\n", n_pass, n_fail);
     return n_fail > 0 ? 1 : 0;

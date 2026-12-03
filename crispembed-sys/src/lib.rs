@@ -4,6 +4,37 @@
 use std::ffi::{c_char, c_float, c_int};
 use std::os::raw::c_void;
 
+/// Immutable borrowed registry file metadata; NULL sha256 means unpinned.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct CrispembedModelDownloadFileV1 {
+    pub filename: *const c_char,
+    pub url: *const c_char,
+    pub sha256: *const c_char,
+}
+
+/// Fixed v1 layout. Do not extend; use a new version for any future layout.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct CrispembedModelDownloadInfoV1 {
+    pub name: *const c_char,
+    pub license: *const c_char,
+    pub model_card_url: *const c_char,
+    pub requires_license_acceptance: c_int,
+    pub primary: CrispembedModelDownloadFileV1,
+    pub companion: CrispembedModelDownloadFileV1,
+    pub has_companion: c_int,
+}
+
+extern "C" {
+    /// Exact-name, metadata-only lookup: 1 found, 0 unknown, -1 NULL argument.
+    /// Clears non-NULL output. Returned strings are immutable for process lifetime.
+    pub fn crispembed_get_model_download_info_v1(
+        exact_name: *const c_char,
+        out: *mut CrispembedModelDownloadInfoV1,
+    ) -> c_int;
+}
+
 #[repr(C)]
 pub struct CrispembedMarkerContext(c_void);
 
@@ -37,6 +68,13 @@ extern "C" {
     pub fn crispembed_marker_convert(ctx: *mut CrispembedMarkerContext, file: *const c_char) -> c_int;
     pub fn crispembed_marker_convert_raw(ctx: *mut CrispembedMarkerContext, pixels: *const u8,
         width: c_int, height: c_int, channels: c_int) -> c_int;
+    pub fn crispembed_marker_save_extraction(ctx: *mut CrispembedMarkerContext, path: *const c_char) -> c_int;
+    pub fn crispembed_marker_open_extraction(ctx: *mut CrispembedMarkerContext, path: *const c_char) -> c_int;
+    pub fn crispembed_marker_start(ctx: *mut CrispembedMarkerContext, input: *const c_char,
+        checkpoint: *const c_char, resume: c_int) -> c_int;
+    pub fn crispembed_marker_step(ctx: *mut CrispembedMarkerContext, page_budget: c_int) -> c_int;
+    pub fn crispembed_marker_cancel(ctx: *mut CrispembedMarkerContext);
+    pub fn crispembed_marker_progress(ctx: *mut CrispembedMarkerContext) -> *const c_char;
     pub fn crispembed_marker_render(ctx: *mut CrispembedMarkerContext, format: *const c_char) -> *const c_char;
     pub fn crispembed_marker_metadata(ctx: *mut CrispembedMarkerContext) -> *const c_char;
     pub fn crispembed_marker_error(ctx: *const CrispembedMarkerContext) -> *const c_char;
@@ -116,6 +154,8 @@ extern "C" {
     pub fn crispembed_mineru_last_document(ctx: *mut MineruContext, format: *const c_char) -> *const c_char;
     pub fn crispembed_mineru_last_markdown(ctx: *const MineruContext) -> *const c_char;
     pub fn crispembed_mineru_last_error(ctx: *const MineruContext) -> *const c_char;
+    pub fn crispembed_mineru_full_doc_enabled(ctx: *const MineruContext) -> c_int;
+    pub fn crispembed_mineru_is_quantized(ctx: *const MineruContext) -> c_int;
 }
 
 /// Opaque joint-schema SystemOne context; separate from embedding/Gemma handles.
@@ -381,6 +421,26 @@ extern "C" {
 
     /// Resolve a model argument to a local GGUF path.
     pub fn crispembed_resolve_model(arg: *const c_char, auto_download: c_int) -> *const c_char;
+
+    /// Resolve like `crispembed_resolve_model`, accepting exactly the one
+    /// licence tag `accepted_spdx` for this call only. NULL, "", "all" and
+    /// "*" are refused (returns ""). Never prompts.
+    pub fn crispembed_resolve_model_accepting(
+        arg: *const c_char,
+        auto_download: c_int,
+        accepted_spdx: *const c_char,
+    ) -> *const c_char;
+
+    /// Licence facts of the registry entry `name` resolves to. Out pointers
+    /// may be NULL and receive static strings (or NULL). Returns -1 unknown
+    /// model, 0 permissive, 1 download needs explicit acceptance.
+    pub fn crispembed_model_license_info(
+        name: *const c_char,
+        out_name: *mut *const c_char,
+        out_spdx: *mut *const c_char,
+        out_card_url: *mut *const c_char,
+        out_display_name: *mut *const c_char,
+    ) -> c_int;
 
     /// Offline mode: model resolution never downloads (also CRISPEMBED_OFFLINE
     /// or a truthy HF_HUB_OFFLINE). `crispembed_is_offline` reports the
@@ -789,6 +849,9 @@ extern "C" {
     /// call. Returns 0.0 if no recognition has been performed yet.
     pub fn crispembed_ocr_model_mean_confidence(ctx: *const OcrModelContext) -> c_float;
 
+    /// Optional additive Qwen3.5/Ovis native diagnostic accessor.
+    pub fn crispembed_ocr_model_last_error(ctx: *const OcrModelContext) -> *const c_char;
+
     /// Override the generation budget of a VLM OCR engine (no-op otherwise).
     pub fn crispembed_ocr_model_set_max_tokens(ctx: *mut OcrModelContext, max_tokens: c_int);
 
@@ -907,6 +970,9 @@ extern "C" {
         out_mean_confidence: *mut c_float,
     ) -> *const CrispembedOcrResult;
 
+    /// Optional additive diagnostic accessor in newer native runtimes.
+    pub fn crispembed_ocr_pipeline_last_error(ctx: *mut c_void) -> *const c_char;
+
     pub fn crispembed_ocr_pipeline_reading_order(
         ctx: *mut c_void,
         out_n: *mut c_int,
@@ -914,6 +980,12 @@ extern "C" {
 
     pub fn crispembed_ocr_pipeline_markdown(ctx: *mut c_void, out_len: *mut c_int)
         -> *const c_char;
+
+    /// Additive JSON review snapshot. Owned by ctx; copy before another call.
+    pub fn crispembed_ocr_pipeline_review_json(
+        ctx: *mut c_void,
+        out_len: *mut c_int,
+    ) -> *const c_char;
 
     pub fn crispembed_ocr_pipeline_free(ctx: *mut c_void);
 
@@ -1157,6 +1229,42 @@ extern "C" {
     ) -> c_int;
 
     pub fn crispembed_scan_cleanup_free_image(pixels: *mut u8);
+
+    pub fn crispembed_scan_photo_angle(
+        pixels: *const u8,
+        pixels_len: usize,
+        width: c_int,
+        height: c_int,
+        channels: c_int,
+        max_angle_deg: c_float,
+        out_correction_degrees: *mut c_float,
+    ) -> c_int;
+
+    pub fn crispembed_scan_photo_rotate(
+        pixels: *const u8,
+        pixels_len: usize,
+        width: c_int,
+        height: c_int,
+        channels: c_int,
+        clockwise_degrees: c_float,
+        out_pixels: *mut *mut u8,
+        out_width: *mut c_int,
+        out_height: *mut c_int,
+    ) -> c_int;
+
+    pub fn crispembed_scan_photo_perspective(
+        pixels: *const u8,
+        pixels_len: usize,
+        width: c_int,
+        height: c_int,
+        channels: c_int,
+        corners_xy: *const c_float,
+        out_pixels: *mut *mut u8,
+        out_width: *mut c_int,
+        out_height: *mut c_int,
+    ) -> c_int;
+
+    pub fn crispembed_scan_photo_free_image(pixels: *mut u8);
 
     pub fn crispembed_scan_cleanup_detect_page_split(
         pixels: *const u8,
@@ -1409,6 +1517,7 @@ extern "C" {
         page_height: c_int,
         format: *const c_char,
     ) -> *mut c_char;
+    pub fn crispembed_ocr_render_free(output: *mut c_char);
 
     // ── Classical preprocessing ──
     /// PDF DPI profiling — analyse embedded images in a PDF page.
@@ -1454,6 +1563,8 @@ extern "C" {
         h: c_int,
         out_n: *mut c_int,
     ) -> *mut CrispembedOcrResult;
+
+    pub fn crispembed_cc_detect_free(results: *mut CrispembedOcrResult);
 
     pub fn crispembed_find_skew(
         gray: *const u8,
@@ -1726,14 +1837,25 @@ pub struct OcrRenderPage {
 
 extern "C" {
     /// format: 0=text, 1=hocr, 2=alto, 3=pdf (matches `ocr_render_format`).
+    pub fn crispembed_ocr_render_capabilities() -> u32;
     pub fn ocr_render_create(format: c_int) -> *mut c_void;
     pub fn ocr_render_set_separator(r: *mut c_void, sep: *const c_char);
-    /// Enable PDF/A-2b compliance (XMP metadata + sRGB OutputIntent). Must be
-    /// called before `ocr_render_begin`; only affects the PDF format.
+    /// Request PDF/A-2b archival mode before begin.
     pub fn ocr_render_set_pdfa(r: *mut c_void, enabled: c_int);
+    pub fn ocr_render_set_pdf_bidi(r: *mut c_void, enabled: c_int);
+    pub fn ocr_render_set_pdf_limits(r: *mut c_void, max_pages: c_int, max_bytes: c_int);
+    /// Synchronous bounded-slice sink; zero means success, nonzero stops output.
+    pub fn ocr_render_set_pdf_writer(
+        r: *mut c_void,
+        callback: Option<unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int>,
+        context: *mut c_void,
+        max_output_bytes: u64,
+    );
     pub fn ocr_render_begin(r: *mut c_void);
+    pub fn ocr_render_set_page_size_points(r: *mut c_void, width: f64, height: f64);
     pub fn ocr_render_add_page(r: *mut c_void, page: *const OcrRenderPage);
     pub fn ocr_render_end(r: *mut c_void);
+    pub fn ocr_render_error(r: *const c_void) -> *const c_char;
     /// Rendered output. For PDF this is binary — use `ocr_render_output_size`.
     pub fn ocr_render_output(r: *const c_void) -> *const c_char;
     pub fn ocr_render_output_size(r: *const c_void) -> c_int;

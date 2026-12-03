@@ -1,3 +1,407 @@
+## PP-OCR CTC probability measurements — 3 December 2026
+
+Frozen tiny CPU scalar/accepted-graph line and scalar/fused3-region authored and
+42-region receipt cases preserve all original/OFF/ON text, logits and decisions.
+Against unchanged original CTC on the same native logits, maximum mean-score
+error is2.9760049435889613e-7 and selected-emission error3.5776681517329934e-7
+(fixed1e-6 maxima). Authored CER/WER remain0/0; receipt remains
+0.022113022113022112/0.17142857142857143. The fused42-region receipt uses only
+the existing diagnostic cap64 alternate, not the production default8 boundary.
+These are numerical observations, not calibration or latency improvements.
+[Capture47040850801](https://github.com/CrispStrobe/CrispEmbed/actions/runs/47040850801)
+remains failed at a later harness image-load control. The authenticated singleton
+retained-native continuation47045893823 subsequently passed its mandatory gate
+and the three remaining controls. This does not relabel the first run. Preserve
+that distinction and the
+[source-bound limits](docs/validation/ppocrv6-confidence-20261203/README.md).
+
+## MoGe-3 supported-profile Apple execution — 3 December 2026
+
+Pinned ViT-L FP32/1,200 tokens/256×192 on actual MPS completes0/1/3 refinement
+steps. Observed sequential forward-plus-camera times are6.478/28.120/29.216s; shared warmup
+and kernel caches prevent interpreting them as a speed comparison. MPS driver
+allocations after each are2,323,693,568/3,372,105,728/3,437,461,504B; process
+peak RSS3,264,217,088B. All49,152 pixels have supported positive finite depth.
+Camera least-squares is CPU. The
+[source-bound report](tests/results/moge3/apple-supported-profile-20261203.json)
+retains weights/source/input/camera identities and limits. These are bounded
+third-party complete-model measurements, not native ggml/Metal performance,
+original-source parity, broader quality or improved reconstruction. The earlier
+64-token profile is smoke-only, below the checkpoint range.
+
+## PP-OCRv6 Vulkan recognition (24 November 2026)
+
+Five generated German and English line crops were checked against their
+transcriptions with the packaged head-only Q8 tiny, small and medium weights. The
+Windows probe compiled the recognizer from source and linked the same GGML
+libraries as the v0.17.20 runtime. Single-crop tests used native line widths.
+Batch tests used production width bucketing and ran each crop twice through
+the same call, in fused groups of two and four.
+
+| Backend | Tiny single | Small single | Medium single | Tiny batch | Small batch | Medium batch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| CPU scalar | 5/5 | 5/5 | 5/5 | — | — | — |
+| CPU GGML | 5/5 | 5/5 | 5/5 | — | — | — |
+| Vulkan, RTX A1000 Laptop | 5/5 | 5/5 | 5/5 | 10/10 | 10/10 | 10/10 |
+| Vulkan, Iris Xe | 5/5 | 5/5 | 5/5 | 10/10 | 10/10 | 10/10 |
+
+The RTX A1000 also passed 25/25 outputs each for tiny and small with five
+repetitions and a fused group of eight at the default batch limit.
+
+Median single-crop GPU graph execution was 18.0 ms tiny and 52.3 ms small on
+the RTX A1000 and 33.8 ms tiny and 82.3 ms small on the Iris Xe. These
+measurements cover graph execution and exclude graph construction, readback,
+CPU decoding and page detection.
+
+The first four values of the first line's stage 3 tensor were within 0.002
+of GGML CPU on the original scheduled Vulkan path. Stage 4 values diverged
+by 12 to 21. Disabling Vulkan graph reordering restored all five tiny
+transcriptions. Disabling FP16, cooperative matrices or kernel fusion
+individually did not restore them. The recognizer uses ordered allocation
+on Vulkan without changing process-wide GPU settings. Batched depthwise
+convolution uses the direct Vulkan kernel because Vulkan rejects the
+fourth-dimension broadcast in the generic depthwise matrix product.
+[Pinned GGML Vulkan backend](https://github.com/CrispStrobe/ggml/blob/3a27b6c665b191cb230be367db5c52d81dd3e2ac/src/ggml-vulkan/ggml-vulkan.cpp).
+
+## Native spaCy transformer pipeline (fr_dep_news_trf, 18 November 2026)
+
+Hosted runners, exact against original spaCy in all 48 configurations; best
+native vs best PyTorch tokens/s (native includes model load): Linux x86-64
+sentences 430 vs 235, documents 420 vs 476; Linux arm64 sentences 314 vs 267,
+documents 284 vs 568; macOS arm64 sentences 204 vs 206, documents 257 vs 376.
+Fused graph is the default; avoid BLAS with several ggml threads.
+[Details](docs/validation/native-spacy-trf-20261118/README.md).
+
+## Native spaCy ggml engine and precisions (18 November 2026, macOS arm64 dev build)
+
+Long document of 835 tokens (60 development texts joined), warm, through the
+Python ctypes harness; decoded agreement against original spaCy 3.8.18.
+Details and receipts: [audit](docs/validation/native-spacy-ggml-20261118/README.md).
+
+| Configuration | GGUF | Decoded vs oracle | tok/s |
+| --- | ---: | --- | ---: |
+| scalar F32 (default, unchanged) | 7.38 MB | 60/60 exact | 1,375 |
+| ggml F32, 1 thread | 7.38 MB | 60/60 exact | 3,968 |
+| ggml F32 + SGEMM build, 1 thread | 7.38 MB | 60/60 exact | 8,900 |
+| ggml F16, 1 thread | 3.72 MB | 60/60 exact | 4,116 |
+| ggml Q8_0 | 2.01 MB | 53/60 (rejected) | 8,381 |
+
+Scalar time was ~95% in the strict-order scalar affine. With SGEMM, extra
+threads slow this small model on macOS (t4 6,293 tok/s).
+
+Larger corpus (1,776 UD German GSD sentences, 28,139 tokens; long document
+≤1,800 tokens), exact decoded agreement with original spaCy:
+
+| Configuration | macOS arm64 tok/s | Linux AVX2 tok/s | Exact |
+| --- | ---: | ---: | --- |
+| scalar F32 (`CRISPEMBED_SPACY_GGML=0`) | 2,270 | 1,530 | 1,776/1,776 |
+| ggml F32 + SGEMM (default since 18 Nov) | 14,343 | 10,689 | 1,776/1,776 |
+| ggml F32 + SGEMM, 4 threads | — | 12,560 | 1,776/1,776 |
+| ggml F16 + `CRISPEMBED_SPACY_GGML_UPCAST` | 14,294 | 10,746 | 1,773/1,776 |
+| ggml F16 dot products | 8,819 | 7,384 | 1,773/1,776 |
+
+Opt-in NER adds 31% to analysis time with the default engine (macOS). Linux
+host: AMD EPYC 9V74, GCC 15.2, hosted runner; single-run diagnostics.
+
+## Native spaCy W7 ARM64 component sample (18 November 2026)
+
+[Real Mac44262399612](https://github.com/CrispStrobe/CrispEmbed/actions/runs/44262399612),
+source`1d4f433a`, records an Apple M1 ARM64 guest, Apple clang17/Xcode16.4 and
+the exact accepted F32 model. After three warmups,25 context/open/analyze/copy/
+free pairs on one authored operational input have a151.122 ms median. Maximum
+sampled post-warmup RSS growth is11,304,960 bytes under the unchanged32MiB bound;
+descriptor counts start/end at11. This short component sample is neither a
+general leak proof nor a cross-host Linux/app speed comparison.
+
+The [quantization assessment](docs/validation/native-spacy-w7-20261118/owner-execution/results.json)
+records F16=3,699,456 bytes, Q8_0=1,980,480 and mixed protected Q4_0=1,676,608,
+against accepted F32=7,383,104. All three candidates fail unchanged numerical
+gates; Q8/Q4 also change discrete outputs. Their private alternate loader expands
+compressed storage into F32 and retains compressed buffers. It is not an
+accelerated quantized compute path, and these sizes establish no accepted speed,
+resident-memory or grammar improvement. Accepted F32 remains unchanged.
+
+## Native spaCy W7 retained resource observations (18 November 2026)
+
+The source-bound [Python audit](docs/validation/native-spacy-w7-20261118/completion-20261118/python-package-audit.json)
+verifies three enabled processes, each with eight panel calls, one warmup and
+25 measured ownership cycles. All 102 context/document pairs are freed. Each
+process records maximum sampled post-warmup RSS growth of 102,400 bytes against
+the unchanged 33,554,432-byte budget; final open descriptors stay at three.
+These finite post-free samples do not prove general absence of leaks.
+
+The [paired Dart result](https://github.com/CrispStrobe/quds_office_suite/blob/ef22a83b6aef4aa4383f14415c42c7aba67f4873/docs/validation/native-spacy-w7-20261118/completion-20261118/dart-audit.json)
+retains 380.894 ms startup and 5.279 ms shutdown in its corrected-source run.
+Its external process duration is 2.4864 seconds. These historical observations
+are diagnostic, not a speed comparison, UI measurement or physical-cancellation
+latency claim. The current closure audits retained bytes and performs no new
+benchmark. Scope is the preserved Linux x86-64/AVX2, de-DE, CPU/F32 binary and
+six pinned external dependencies; other hosts and devices are unqualified.
+
+## Worksheet cleanup and binary PDF (15 November 2026)
+
+The subsequent ruled-photo mode 2 corrects position-dependent line tilt with a
+single projective warp. Independent camera/shear-grid controls measure output
+horizontal/vertical 90th-percentile angles of 0/0, 0/0 and 0.147/0 degrees;
+three negative/no-op controls retain their original frame. The synthetic detector
+is OpenCV; production uses only native C++ and analysis bounded to 1200 pixels.
+This is a ruled-photo geometry screen, not OCR or arbitrary curved-page
+qualification. Ordinary consensus mode 1 and the previous parameter ABI remain.
+
+Focused candidate components at `6ffeaa41d`, linked to unchanged released 0.17.19
+components, replay six private photographic worksheets. Legacy opt-outs reproduce
+every released prepared pixel. Matched Otsu cleanup reduces the PDF from 688,307
+released bytes to 175,650 bytes with intact thin answer rules; the worksheet
+Sauvola recipe produces 186,108 bytes. Every PDF raster independently decodes to
+the prepared pixels, with six 1-bit candidate images versus six 8-bit RGB legacy
+images. Input content remains private and is not a public accuracy corpus.
+
+Under changing heavy host load, the worksheet recipe's decode/cleanup/PNG/PDF
+stages sum to 1.361 seconds for six pages; cleanup sums to 0.585 seconds using
+per-page medians of three repeats. Sequential legacy/fixed Otsu stage sums are
+12.397/5.331 seconds, but cold-start and load differences prevent a controlled
+speedup claim. This component replay does not qualify a full app/release or OCR
+CER/WER. Hosted full builds and independent platform qualification remain open.
+
+## Reviewed PDF export qualification (9 November 2026)
+
+The final immutable [writer source `9c44a69`](tests/results/ocr-render/writer-9c44a69.json)
+passes its bounded-writer, scalar-copy/BMP-search and archival component job.
+The same 11-page, 2048 by 2048 random-RGB fixture produces 138,448,604 bytes
+under the 256 MiB ceiling in 10.48 seconds (10.08 user, 0.35 system), using
+59,128 KiB maximum RSS and no swaps. All pages retain physical sizes and text;
+first/last pixels and four-reader text are independently checked. Thirteen
+PDF/A-2b positives pass veraPDF; both damaged controls fail. Ten production
+Rust writer contracts and the separate large case pass. The complete
+65,542-scalar two-page font-subset case also passes. This is hosted component
+evidence, without a mobile peak-memory, 5,000-page or full-application claim.
+
+The separate strict reader-limit diagnostic keeps the original supplementary
+search and dense single-page assertions. General bidi remains disabled.
+At [reflection source `9cc9e10`](tests/results/ocr-render/strategies-9cc9e10.json),
+all 84 variants preserve pixels/text bounds and pass PDF/A-2b, but no strategy
+passes all twelve logical extraction/search fixtures. Document reading
+direction improves selected PDFium runs while reflected advances worsen
+other readers. These differences are not production performance gains.
+
+Source-specific [f06ea90](tests/results/ocr-render/readers-f06ea90.json) and
+[ef8ab9a](tests/results/ocr-render/readers-ef8ab9a.json) each pass 59 native
+checks, 16 independent PDF/A-2b positives and two negative controls. Both keep
+eleven exact logical ActualText sequences. Their reader matches remain
+unequal: MuPDF 9/11 then 10/11, pypdf 11/11, Poppler CLI 2/11, PDFium 1/11.
+Poppler raw word coordinates are retained separately and do not replace the
+failed CLI output. Neither source qualifies general bidi export.
+
+The writer source `2111db64` bounds output slices at 64 KiB and allows an
+explicit 4 KiB..2 GiB file limit while retaining page/input/image ceilings.
+Object bodies leave memory as they are emitted; the whole PDF is not retained.
+The [hosted writer receipt](tests/results/ocr-render/writer-2111db6.json) records
+an 11-page, 138,448,604-byte PDF under a 256 MiB ceiling, using 2048 by 2048
+seeded random RGB source pages. Export takes 7.84 seconds (6.81 user, 0.25
+system), with 59,312 KiB maximum resident memory and no swaps. All page sizes
+and text survive independent parsing; first/last decoded and rendered pixels
+match exactly. All thirteen positive PDFs pass veraPDF PDF/A-2b and both
+damaged controls fail. This is one hosted fixture, not a mobile timing,
+5,000-page throughput or universal peak-memory guarantee. Overall qualification
+still fails the separately retained reader-limit assertions.
+
+At the same source, bidi exact logical extraction improves to MuPDF 11/11 and
+pypdf 11/11; Poppler CLI 2/11 and PDFium 1/11 remain inadequate for enabling
+the option. Ordinary supplementary text copies correctly in four readers,
+but PDFium's complete emoji search fails in five streamed fixtures. The dense
+single-page CID test places all 65,542 scalars in the PDF; Poppler returns the
+exact first 50,000 before its font transition. The original failure and
+source-based tiny-character guard diagnosis remain preserved. A separate
+two-page CID test keeps the entire ground truth and crosses the font boundary
+within page 2; it isolates subset correctness without changing PDF text.
+
+At the [initial baseline](tests/results/ocr-render/baseline-87357610.json), five
+two-page archival cases (RGB, grayscale, alpha, JPEG, text-only) retain zero pixel
+difference against standard export, and all 51 native checks pass. The first two
+RTL cases fail all three independent extractors; the third crashes an in-process
+reader. No conformance result exists for that source because its missing-case
+precondition stopped before veraPDF. Corrected logical mapping, isolated-reader
+and independent conformance gates remain pending.
+
+Whole-document ceilings of 5,000 pages, 128 MiB output and 16 MiB input
+text/geometry bound accumulation. They are not measured native throughput or
+peak-memory results; a source image's separate decode/compression buffers still
+contribute to peak memory. Workspace history scaling does not qualify PDF
+export scaling. Selection geometry remains estimated within OCR regions rather
+than recovered typography. See [the protocol](docs/ocr-reviewed-pdf.md).
+
+## OCR engines on GPU: DeepSeek-OCR2 and Unlimited-OCR-2 (20 November 2026, Kaggle T4 + CPU)
+
+Kaggle `ocr-gpu-readiness` at 7f2d17de, three reviewed realistic documents (inventory-table,
+two-column-page, historical-receipt; same PNGs as the OvisOCR2 receipts), cap 1024, 4 threads
+([deepseek-uocr2-20261120.json](tests/results/ocr-gpu-readiness/deepseek-uocr2-20261120.json)).
+Unlimited-OCR-2 (`uocr2`, F16, FAST decoder, tiles) also ran the four trial pages whose original model
+IDs and text are frozen in `tests/results/unlimited-ocr2/trial.json`. A P100 was requested and Kaggle
+served a Tesla T4 (sm_75) again. The `cpu` arm on the GPU host is the same CUDA binary with the CPU
+backend. LightOn2/3-1B and MiniCPM-OCR are from the 12 November run
+([readiness.json](tests/results/ocr-gpu-readiness/readiness.json)).
+
+| engine | device | s/page (3 docs) | vision s | prefill s | decode s | decode tok/s | IDs/text vs Kaggle CPU | max confidence drift |
+|---|---|---|---|---|---|---|---|---|
+| DeepSeek-OCR2 Q4_K | T4 CUDA | **5.5** | 1.93 | 0.11 | 2.70 | 146 | 1/3 exact (diverges at IDs 551, 25) | 0.18 (common prefix) |
+| DeepSeek-OCR2 Q4_K | T4 host CPU | 53.3 | 23.5 | 3.85 | 25.0 | 17.2 | 1/3 exact (229, 78) | 0.15 |
+| DeepSeek-OCR2 Q4_K | Kaggle CPU | 55.2 | 26.1 | 4.18 | 23.8 | 18.2 | reference | |
+| Unlimited-OCR-2 F16 | T4 CUDA | **12.1** | 1.57 | 0.23 | 9.80 | 53 | 3/3 exact | 3.0e-3 |
+| Unlimited-OCR-2 F16, `FUSED_STEP=1` | T4 CUDA | **10.1** | 1.60 | 0.24 | 7.81 | 68 | 3/3 exact | 3.0e-3 (bit-identical to unfused) |
+| Unlimited-OCR-2 F16 | T4 host CPU | 83.1 | 17.6 | 8.17 | 54.0 | 10.2 | 3/3 exact | 1.4e-3 |
+| Unlimited-OCR-2 F16 | Kaggle CPU | 91.9 | 21.2 | 9.27 | 57.4 | 9.7 | reference | |
+
+Unlimited-OCR-2 trial pages (tiled, 754 tokens over four pages): 12.6 s/page on T4 (12.2 fused) versus
+154-187 s/page on CPU. All 24 trial runs (CPU, T4 host CPU and T4 CUDA; fused and unfused) match the
+original IDs, text and EOS. The largest CUDA confidence drift is 9.5e-3 on the receipt page. For tiled
+pages the stage columns miss the tile vision, so use s/page.
+
+Ops left on the CPU on CUDA (`GGML_SCHED_DEBUG=2`, inventory-table, 8 tokens):
+
+| engine | CPU nodes / CUDA nodes | CPU splits | CPU ops |
+|---|---|---|---|
+| DeepSeek-OCR2 | 55 / 4,533 | 30 | RMS_NORM 24, CONT 9, NORM 6, IM2COL 5, MUL_MAT 5, ADD 4, MUL 2 (`patch_out`) |
+| Unlimited-OCR-2 | 40 / 7,891 | 123 (35 fused) | CONT 9, RMS_NORM 8, NORM 7, IM2COL 5, MUL_MAT 5, ADD 4, MUL 2 |
+| LightOn2/3-1B (12 Nov) | 1 / 6,306 | 1 | RMS_NORM 1 |
+| MiniCPM-OCR (12 Nov) | no ggml graphs | | the whole engine runs on the CPU; CUDA is not faster |
+
+DeepSeek-OCR2 Q4_K is not device-exact: the two longer pages diverge between CUDA and the host CPU at
+the same token positions as on 12 November, and also between two Kaggle CPU hosts. Its confidence
+differs by up to 0.18 at identical IDs. Unlimited-OCR-2 F16 is exact on every device. Builds:
+CUDA 111 s (288/333 ccache hits), CPU 95 s (146/191).
+
+## OvisOCR2 on GPU — `CRISPEMBED_QWEN35_OCR_GPU` (11 November 2026, Kaggle T4)
+
+Kaggle `ovisocr2-gpu-bench` at f30a567f, Tesla T4 (sm_75), F16 GGUF, the three reviewed realistic
+documents (1,753 frozen tokens), cap 1024
+([ovisocr2-gpu-bench.json](tests/results/qwen35-ocr/ovisocr2-gpu-bench.json)). Ground truth is the
+frozen CPU first-F16 receipt. With `CRISPEMBED_QWEN35_OCR_GPU_LOG=1` the scheduler places every node
+on CUDA0, with one split per graph: vision 732/732, prefill 1,324/1,324, decode 1,324/1,324. There
+are zero CPU fallbacks; 238 matrices are device-resident.
+
+| arm | inventory s (174 tok) | two-column s (697) | receipt s (882) | end-to-end tok/s | IDs/text/stop vs CPU | max confidence drift |
+|---|---|---|---|---|---|---|
+| GPU (T4) | **2.68** | **10.0** | **12.6** | 65-70 | exact 3/3 | 1.49e-3 |
+| GPU, second process (warm) | 2.78 | 10.2 | 12.9 | 62-68 | exact 3/3 | 1.49e-3 |
+| ggml-op graphs on CPU (same host, 4 threads) | 29.4 | 80.3 | 97.3 | 5.9-9.1 | exact 3/3 | 6.8e-5 |
+| CPU default (graph decoder, `native`) | 32.3 | | | 5.4 | exact | 6.6e-7 |
+| CPU before 11 November (`decoder_cpu`, first bench run) | 675 | | | 0.26 | exact | 5.7e-6 |
+
+The recognition call excludes the 2.3 s model init. Stage profile on T4 (`test-qwen35-profile`, cap 512):
+
+- vision 0.18-0.25 s and prefill 0.20-0.21 s per page;
+- decode **11.2 ms/token (89 tok/s)**;
+- host selection 2.5 ms/token, the softmax/argmax over 248,320 logits after their download.
+
+Hosted eleven-case check of the same graphs on the CPU backend (ubuntu-24.04, 2 threads, run
+43119710108): 11/11 cases and 1,841 tokens have exact IDs/text/EOS, with maximum drift 9.09e-5. The
+historical receipt takes 77.6 s, versus 125.7 s for the graph-decoder default
+([ovisocr2-ggml-ops-quality.json](tests/results/qwen35-ocr/ovisocr2-ggml-ops-quality.json)).
+
+Per page the GPU is 12x the new CPU default on the same host and about 250x the old one. The GPU
+confidence drift (1.49e-3) is larger than on any CPU path, while IDs and text stay exact; see PLAN.
+The CUDA build had a cold ccache (0/193 hits, 1,473-1,563 s).
+
+## OvisOCR2 / Qwen3.5-OCR CPU defaults after the 11 November flip
+
+The default is now the graph decoder with `native` matmul plus threaded vision attention
+(`=0` on either gate restores the old path). The measured speed is the `native` row of the table
+below: 34 s / 88-92 s / 101-108 s per page on Kaggle 4 vCPU, versus 730 s / >2,600 s / >3,600 s before.
+
+| check (hosted ubuntu-24.04, 2 threads) | cases | tokens | IDs/text/EOS | max confidence drift vs frozen `decoder_cpu` |
+|---|---|---|---|---|
+| graph `native` (default) | 11/11 | 1,841 | exact | 8.434e-6 |
+| graph `f32` | 11/11 | 1,841 | exact | 7.271e-6 |
+
+On hosted runners the eleven-case lane takes 125.7 s for the historical receipt (graph `native`).
+The frozen first-F16 run took 1,376 s.
+
+LightOnOCR-3-0.8B (Qwen3.5-OCR, same engine), Kaggle CPU, 4 threads, cap 512
+([lighton08-graph-ab.json](tests/results/qwen35-ocr/lighton08-graph-ab.json)):
+
+| arm | inventory s (248 tok) | two-column s (512, cap) | receipt s (473) | decode ms/token | vs old default |
+|---|---|---|---|---|---|
+| old default (`=0` both) | 955 | 2,179 | 1,804 | 3,665-4,111 | ground truth |
+| threaded vision only | 936 | | | 3,700 | bit-identical |
+| graph `f32` | 69 | 125 | 116 | 195-197 | IDs/text/stop exact; drift ≤ 7.5e-6 |
+| graph `native` (default) | **47** | **88** | **84** | **112-116** | IDs/text/stop exact; drift ≤ 5.6e-6 |
+
+## OvisOCR2 CPU speed gates — 11 November 2026 (Kaggle CPU, Xeon 2.2 GHz x4, F16 GGUF)
+
+Kaggle `crispembed-ovisocr2-speed-ab` (version 4, receipt
+[ovisocr2-graph-speed-ab.json](tests/results/qwen35-ocr/ovisocr2-graph-speed-ab.json)) on the
+three reviewed realistic documents (1,753 frozen tokens), 4 threads, portable build.
+Ground truth: the frozen first-F16 receipt.
+
+Profile of the default path (inventory-table, 174 tokens): vision 25.5 s, prefill 13.4 s,
+decode 691 s (**3,994 ms/token, 0.25 tok/s**). Decode was 95% weight materialization:
+`decoder_cpu` converts every F16 matrix to F32 on every token (the 25 October profile:
+11.1 of 11.7 s per 8 tokens in `project_materialize`). Vision was dominated by the
+single-threaded scalar attention loop. The same decoder in MiniCPM-OCR already ran on
+`graph_kv_decoder` (149-177 ms/token on this host class).
+
+| arm | inventory s (174 tok) | two-column s (697) | receipt s (882) | vision s | prefill s | decode ms/token (tok/s) | peak RSS | IDs/text vs frozen |
+|---|---|---|---|---|---|---|---|---|
+| default | 730 | (>2,600 est.) | (>3,600, frozen-guard replay) | 25.5 | 13.4 | 3,994 (0.25) | 3.47 GB | exact |
+| `VISION_THREADED_ATTN` | 716 | | | 8.3 | 13.4 | 4,012 | 3.47 GB | exact; confidences **bit-identical** to default (2 and 4 threads) |
+| + `QWEN35_OCR_GRAPH_DECODER`, matmul `f32` | **38** | 122-131 | 146-163 | 8.5 | 4.4 | 143 (7.0) | 5.0 GB | exact 3/3; max confidence diff 2.49e-4 |
+| + graph decoder, matmul `native` | **34** | 88-92 | 101-108 | 8.4 | 10.9 | 84 (11.9) | 3.42 GB | exact 3/3; max confidence diff 2.49e-4 |
+
+- Per page the graph decoder is 19-21x faster on this host; the historical receipt drops
+  from more than 3,600 s to 101-163 s. The hosted reference (frozen receipt, EPYC, 2 threads)
+  was 1,376 s for that page.
+- On Kaggle the default path is not bit-exact to the hosted frozen confidences either
+  (max 1.13e-6 at 2 and 4 threads, IDs exact), so cross-host confidence equality is not a
+  property of the default path. The graph decoder changes summation order (ggml matmul and
+  softmax), so its confidences differ by up to 2.49e-4 while all 1,753 IDs and texts match.
+- Comparison with other engines on the same Kaggle 4 vCPU class (existing receipts):
+  MiniCPM-OCR recommended config 149-177 ms/token, 28-222 s/page
+  ([bench-graph-v2](tests/results/minicpm-ocr/bench-graph-v2.json)); Unlimited-OCR-2 table
+  page 174 s ([vision-speed](tests/results/unlimited-ocr2/vision-speed.json)). OvisOCR2 with
+  the graph decoder (84-143 ms/token, 34-163 s/page) is now in the same range or faster.
+- GPU: see the next section (`CRISPEMBED_QWEN35_OCR_GPU`, standard-ggml-op graphs).
+
+## Explicit phone-photo API (9 November 2026, hosted synthetic CPU panel)
+
+[Run 42590335637](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42590335637)
+tests the `fde19180` tree with independent Tesseract 5.3.4. The full
+[source-hashed report](tests/results/ocr-phone-photo/quality-fde19180.json)
+retains every arm and decoded text. Public API CER changes from 0 to 0 on aligned
+text, 0.026971 to 0 at 4.2 degrees clockwise, 0.020747 to 0 at 6.7 degrees
+counterclockwise with shadow, and 0.124481 to 0 at 10 degrees with shadow.
+The shadow recipe includes existing background whitening: public deskew-only
+CER is 0.663900 and 0.775934 respectively, so rotation alone is not qualified.
+
+On perspective plus shadow, raw CER 0.145228 becomes 0.012448 through the public
+API. The internal projective and legacy arms measure 0.004149 and 0.008299;
+the public API is slightly worse on this fixture and passes the unchanged
+declared tolerance. Its inclusive pixel geometry produces 1315 by 1777 pixels,
+versus 1314 by 1776 internally. Do not substitute the internal result for the
+public API or tune the geometry to this synthetic document. No representative
+camera corpus, physical device or native recognition model is qualified.
+
+## Phone-photo geometry (9 November 2026, bounded synthetic CPU panel)
+
+The source-hashed [five-case receipt](tests/results/ocr-phone-photo/quality-v1.json)
+records real native geometry and independent Tesseract CER/WER. Corrected skew
+cases are exact after shadow normalization; perspective CER is 0.00415 versus
+0.00830 for legacy quad sampling and 0.14523 on raw input. Geometry-ramp MAE is
+0.283081/255 versus 11.1119/255. Native preparation timing in the receipt includes
+test-driver decoding and duplicate angle observation; it is diagnostic and must
+not be described as an isolated detector benchmark. The bounded detector analyzes
+at most 1200 pixels on the long side and retains full-resolution output.
+Initial shadowed deskew-only harm remains in the [negative receipt](tests/results/ocr-phone-photo/initial-deskew-only.json).
+No physical device, representative camera corpus or native recognition model is
+qualified; gates stay disabled by default. [Protocol](docs/ocr-phone-photo.md).
+
+## MinerU full native document route at the shipped default (7 November 2026, hosted x86 CPU, portable, 4 threads)
+
+Run 42370991098, F16 GGUF, gate unset: 8/8 cases identical to `two_step_extract`; per-case
+wall time Python helper vs native route (s): formula 257.8/258.5, table 279.4/278.8,
+receipt 345.3/345.8, german 682.1/684.4, japanese 286.8/283.7, arabic 257.8/257.5,
+layout-page 385.5/386.7, layout-rot90 520.7/518.7 — equal within noise (inference dominates).
+Quantized GGUFs keep the basic route unless `=1` (Q8/Q4: 6/8 vs original).
+
 ## Issue 71 stream: grain no longer blocks propagation (5 November 2026, Apple M1 Metal, `fix/inpaint-stream-grain`)
 
 Author-reported [PR162](https://github.com/CrispStrobe/CrispEmbed/pull/162)
@@ -22,6 +426,27 @@ exceeded propagation's 1.5 limit on every frame. The guard now counts only the e
 
 On par on the moving shot; the static shot is back to the pre-v0.17.14 result. Real film clip (241 frames, no ground
 truth): 171 engine frames, 0% propagated (the subtitle never leaves the shot), unchanged in practice.
+
+## LightOn4B BF16 CPU original capture — 5 November 2026
+
+On one admitted Kaggle CPU worker, the original BF16 model generated 177 tokens
+including EOS in 567.890 seconds for the frozen form request. Parameter bytes were
+9,078,531,072. Measured process high-water RSS was 9,908,559,872 bytes (9.228
+GiB); worker cgroup peak was 19,794,493,440 bytes (18.435 GiB), including page
+cache and other worker memory. This is one observed request, not an upper bound,
+benchmark or native/quantized speed result. [The review](tests/results/qwen35-ocr/lightonocr3-4b-bf16-cpu-capture-review.json)
+records the exact source, scope and remaining checks.
+
+## LightOn4B conversion measurements — 4–5 November 2026
+
+The reviewed Kaggle CPU run produced a 9,757,493,600-byte F32-vision/F16
+baseline, a 5,815,503,232-byte Q8_0 candidate and a 4,030,957,952-byte Q4_K
+candidate. Recorded command durations were 284.095 seconds for conversion,
+60.472 seconds for Q8_0 and 530.588 seconds for Q4_K; these exclude other
+preparation, verification and upload work and are not inference benchmarks.
+See the [conversion review](tests/results/qwen35-ocr/lightonocr3-4b-kaggle-conversion-review.json)
+for exact hashes, source, environment warning and readback scope. No native
+latency, memory, decoded output or OCR-quality measurements were made.
 
 ## LightOn3 complete CPU cache+epsilon panel —4 November2026
 
@@ -7907,3 +8332,377 @@ batching. Original vLLM BF16 quality/throughput and D-FINE service performance
 remain separate, unmeasured scopes. The optional 256-slot decode graph, GPU path,
 mixed-F16 quality/performance and Q8/Q4 recipes remain unqualified. See
 [the guide](docs/oxr.md) and [actual checks](tests/results/oxr/implementation-validation.json).
+
+Actual full native Q842001328483 spends3553.092370462 seconds and peaks at
+6,334,291,968 bytes for177 teacher scores plus160 independently generated
+IDs/EOS. Q442001333207 spends3099.35016714 seconds and peaks at4,538,085,376
+bytes for177 teacher scores plus256 independently generated IDs/cap/noEOS.
+These include different workloads/hosts from original BF16's177-token free
+capture; they are diagnostic resource measurements, not precision speedups.
+Both final texts differ from original; exact receipts/limits are in
+[the qualification umbrella](docs/lighton4b-qualification-consolidation.md).
+
+Complete actual BF16-versus-native teacher score replays42012564139/42012559942
+compare177 finite full-vocabulary rows each, with0 strict passes. Q8maxabs
+2.93674088 atposition119/mincos0.958800077 at123; Q4maxabs11.067977/mincos
+0.666163504 both at5. Q8 worst-error reference/native norms1213.35876/1152.56775;
+Q4 norms1030.22205/1185.22864. Averaging producer scalar rows gives Q8meanabs
+0.084779906/RMS0.125963946 andQ4meanabs0.338252101/RMS0.471901953; raw per-row
+metrics remain authoritative. Final output-fidelity CER/WER versus frozen BF16
+is0.2134146/0.3888889 forQ8 and0.8277439/0.9888889 forQ4, not human OCR accuracy.
+Both numerical and decoded parity are negative; see exact source/limit/report
+links in [the qualification evidence](docs/lighton4b-qualification-consolidation.md).
+
+Completed mixed calibration42013855293 uses one hosted worker, with sequential
+case processes and the same4.683GB candidate: table222 teacher positions plus218
+free IDs/EOS takes4809.06s (user2504.59s/system3055.81s), peakRSS5,185,613,824B;
+Arabic6 teacher/free IDs/EOS takes186.42s (user114.72s/system112.47s), peak
+RSS5,141,336,064B. Neither case times out. These are workload/resource observations,
+not precision speedups or a same-case plain-Q4 comparison. Table text differs;
+Arabic's exact text coexists with failed numerical gates. See the
+[mixed review](tests/results/qwen35-ocr/lightonocr3-4b-mixed-calibration/review.json)
+for exact source/weight/artifact hashes and qualification limits.
+
+### LightOn4B BF16 vision norm — measured component improvement, decoded negative
+
+All rows below use the same immutable Q4 GGUF/image and original AVX2 BF16
+reference. Ordinary native runs use portable compilation; only the normalization
+alternative changes. Values are maximum absolute error / RMS error.
+
+| Vision normalization | Layer0 | Merged vision | First full logit vector | Independent two-token text |
+| --- | --- | --- | --- | --- |
+| BF16 candidate, norm gates off |0.03125 /0.000781620 |2.46484 /0.0223861 |2.61007 /0.545670 |`<table>` |
+| Separate-affine norm (rejected42024288946) |0.03125 /0.000744555 |2.58984 /0.0199821 |2.67622 /0.591688 |`<table>` |
+| Contracted norm (42028668863) |0.03125 /0.000691054 |1.21094 /0.00973525 |2.38528 /0.560135 |`<table>` |
+
+Original merged/first-logit absolute maxima are5.4375/22.875. Both source-fed
+contracted norms match573,440 original values each and all mean/rstd records
+exactly, including producer raw SHA controls. Merged RMS improves beyond the
+earlier shared-F32 RMS0.0112389; final first-logit RMS still regresses relative
+to the BF16 baseline, and source begins`<figure`. These bounded two-token runs
+do not test full completion/EOS/confidence/document quality. No speed, model
+quality, cross-platform, release or default promotion follows. Initial AVX512
+original-control failure remains retained; source dispatch is explicitly AVX2.
+
+### LightOn4B bounded decoder BF16 diagnostics — 5 November2026
+
+These are one-layer numerical limits, not speed or OCR qualification. Exact
+source-order RMS closes394,240 input norm values and630,784 GDN pre-weight norm
+values. Composed42032626361 then first fails QKV at0.015625 official/
+0.03125 Q8-Q4. Final hidden errors vs the corresponding activation oracle improve
+from0.03125→0.00390625 official,0.03125→0.0078125 Q8 and0.015625→0.00390625 Q4;
+all remain above0.002. All112 legacy same-weight stages and same-process/cache
+controls pass. Defaults remain unchanged; full decoder/decoded/platform gates are
+open. [Complete raw reports and comparison limits](docs/lighton4b-layer0-attribution-results.md)
+separate same-weight implementation error, precision and quantization loss.
+
+Real Q8 dot attribution42036721968/f62b28879 measures pre-round maximum
+2.67029e-5/RMS7.38513e-7 versus source magnitude24.29785, then BF16 maximum0.03125/
+RMS7.53585e-5 with841 differences. All1,261,568 native values match eight-lane FMA;
+64-lane fused/unfused and F64 alternatives still differ at564/568/502 BF16 values,
+all maximum0.03125. These are bounded arithmetic measurements, not speed/decoded
+quality claims; [all route/operand controls and limits](docs/lighton4b-layer0-attribution-results.md)
+remain independently recorded and defaults unchanged.
+
+The genuine BF16 quant-weight oracle at `048fd683f` completed three fresh
+one-position prefills in106.66–107.70s each; this is a diagnostic, not a
+throughput benchmark. ProcessHWM16,292,564,992 bytes and cgroup peak31,310,606,336
+of32,212,254,720 bytes include streaming/cache overhead. Q8/Q4 score error
+maxima0.47265625/2.546875 and RMS0.07158037/0.59156984 reject unchanged budgets;
+Q4's first-token flip exists in original BF16 inference.
+[Full precision, memory and decoded limits](docs/lighton4b-bf16-quant-first-score-results.md)
+preclude speed, model-quality or release promotion.
+
+The fixed mixed BF16 original mechanism worker `50307be7f` completes exactly
+one original and one mixed prefill in90.55/93.85s. ProcessHWM13,867,794,432 bytes,
+cgroup peak29,645,406,208 of32,212,254,720 bytes; reduced chunks and clean-cache
+advice pass predeclared capacity guards. This differs from the three-arm workload
+and is not a memory/throughput benchmark. FirstID27 is retained, but full score
+max1.578125/RMS0.28579991/cosine0.99251625 rejects. No native decoding or held-out
+quality qualification. [Full precision, resource and scope limits](docs/lighton4b-bf16-mixed-first-score-results.md).
+
+Corrected mixed full form source189fc91bb/run42109519607 measures2896.15s wall,
+1697.34s user/1760.77s systemCPU, peakRSS5,198,012,416 bytes for177 teacher rows
+and independent156-token EOS generation. This single diagnostic is not throughput
+qualification. Read-only Ref42118693149/957eb9513 rejects all177 rows (first
+max1.48261547/RMS0.284899443; worst max10.1740723/RMS1.51052773). Full decoded
+agreement rejects:156 versus177 tokens, divergence25, raw CER30.03049%/WER44.44444%
+against BF16 output. [Exact metrics, texts, controls and limits](docs/lighton4b-corrected-mixed-full-results.md).
+No speed or decoded-quality promotion; artifacts remain remotely preserved90days.
+
+Genuine BF16 mixed source89eda20c6 generates178tokens/EOS in596.86s, processHWM
+13,883,699,200bytes and cgrouppeak27,614,916,608of32,212,254,720bytes. One baseline
+plus178mixed rootcalls, noOOM/retry. This is not a throughput benchmark. Native
+156-token output differs at33 and hasCER19.85185%/WER31.57895% against this
+genuineBF16mixed reference. [Exact sources, metrics and precision caveats](docs/lighton4b-bf16-mixed-freegen-results.md).
+No speed/quality/default/release promotion.
+
+### LightOn4B verified vision norm/NN/Conv — final Q4 smoke remains negative
+
+[42041219151](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42041219151)
+uses decoder legacy explicitly, same immutable Q4/image and all30 fixed baseline
+hashes. Patch/position/embedded match original raw SHA values exactly.
+
+| Metric against original BF16 | Fixed norm-only baseline | Norm+NN+Conv candidate |
+| --- | --- | --- |
+| Layer0 RMS / differing values |0.000691054 /35,896 |0.000141771 /1,466 |
+| Merged RMS / max absolute |0.00973525 /1.21094 |0.00866825 /1.67969 |
+| First-logit RMS / max absolute |0.560135 /2.38528 |0.568348 /2.45592 |
+| Independent two-token output |`<table>` |`<table>` |
+
+Original prefix is`<figure`. Intermediate improvement does not qualify decoded
+quality; first-score RMS regresses. All gates remain default-off, with no speed,
+EOS/full-document, release or model-publication claim. Source-fed attention
+pooling65 differences and tiny GELU tails remain the next operator boundaries.
+
+Balanced [42165624595](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42165624595)
+passes atbf10b06d2: serial/parallel/parallel/serial wall111.21/82.38/84.06/116.36s,
+with all76 emitted stage/score/ID/text files byte-identical across all4 arms.
+Warm reverse pair116.36/84.06 yields1.38425 ratio; mean ratio1.36728. RSS remains
+about5.18GB, while parallel user/systemCPU increase. This supports the opt-in
+conversion scheduling on this worker; no full-document/general speed or quality
+qualification. Only1 teacher row and2 IDs per arm; original numerical failure
+is unchanged. The source-pin amendment preserves all historical receipt bytes,
+and the nonpthreadWASM path explicitly excludes thread launch. Default stays off.
+[Full balanced receipt](tests/results/qwen35-ocr/lightonocr3-4b-parallel-dequant/balanced-ab.json).
+
+Mixed decoder head-BF16 correction42168142185/b988 restores exact178 genuine
+quantized-BF16 IDs/text/EOS from156-tokenOFF baseline, CER/WER19.85185%/31.57895%
+→0/0 against that reference on this observed form. It is not official-unquantized
+model qualification. ActualpairedRef42174566100 completes96stage checks and26
+causal triples; inputnorm max0.0165167, headON max0.125/RMS0.0302963 remain strict
+numeric rejects. Same-input-context official→mixed row5 max10.578125/RMS1.54315937,
+mixed→native max0.656324/RMS0.0785952 distinguish quant-model and runtime/precision
+residual magnitudes without subtracting scalar errors.
+[Complete metrics and source/retention limits](docs/lighton4b-mixed-step33-results.md).
+All178 source score rows and pairedarrays retained90days; no speed/default claim.
+
+### Full mixed runtime head-output dtype A/B
+
+[42168142185](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42168142185)
+completes atb98883abe. Optional HEAD_BF16 output rounding reproduces all178
+original-BF16 **mixed-recipe** IDs, EOS and686-byte text exactly (SHA c9075ce2…).
+Gate-off reproduces prior156-ID EOS output, divergence33, and229 shared
+stage/score hashes. All5 prepared inputs/29 vision stages remain exact;
+66 prefill artifacts and47 selectedstep33 hidden/operator arrays are unchanged
+across arms. RNE/NaN/Inf/lowest-ID/source-tie and explicit-off controls pass
+before model acquisition. Full raw report and hashes are retained in
+[the receipt](tests/results/qwen35-ocr/lightonocr3-4b-head-bf16/native-ab.json).
+
+This establishes decoded runtime fidelity for the observed mixed form, not
+unquantized-original or heldout quality. All178 score hashes still differ
+from the BF16 mixed source; actual row33 max0.125/RMS0.0302963/cosine0.999949698
+fails the unchanged strict budget. Against the unquantized BF16 original,
+firstID difference25 persists, raw CER improves197/656→180/656 (30.03→27.44%),
+and WER remains40/90 (44.44%). No full178 numerical acceptance claim.
+
+OFF156tokens takes1388.25s/RSS5,185,196,032B; ON178tokens1561.55s/5,185,175,552B.
+Different completion lengths prevent a speed interpretation. Gate stays
+default-off, no release/default/model alias change. Existing historical
+source-pin amendments and15git-verified frozen receipt pins remain intact.
+
+### Corrected plain Q4 remains capped and unqualified
+
+[Native42183620520](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42183620520)
+completes execution at444386169 using the immutable plainQ4f873eb3d… payload,
+all verified vision gates and BF16 head output (mixed gate0). Five prepared
+inputs and29 vision arrays match the frozen original exactly; head RNE/gate
+controls pass. The independent generation still hits256 tokens without EOS,
+ending in incomplete HTML `<td`. All256 IDs and581-byte text (SHA9b2b5352…)
+are identical to historical native42001333207/fd150b98, before vision/head fixes.
+This is a preserved quality failure, not a fixed plainQ4 result.
+
+The authenticated **same-weight BF16 first row** (048fd683f/03119ea4…/e59d6054…)
+already selects20353 `<table`, matching native and differing from unquantized
+original27 `<figure`. Original figure/table margin+2.125 becomes−1.0 under Q4
+in the genuine original code: the first layout regression is weight-induced.
+Corrected native versus same-Q4 BF16 firstrow max0.15625/RMS0.0267200/
+cosine0.999943264 still fails strict tolerance. Versus unquantized original,
+max2.453125/RMS0.587978416/cosine0.976136772 fail; decoded rawCER543/656
+(82.774%) andWER89/90(98.889%) remain unchanged.
+
+Native time2618.62s, peakRSS4,526,112,768B. One teacher row and all256 independent
+greedy rows are retained remotely, with complete hashes in
+[the native receipt](tests/results/qwen35-ocr/lightonocr3-4b-corrected-plain-q4/native-report.json).
+New full same-weight BF16 source attempts rejected an originala4→02ca baseline
+drift before quantization despite exact723 original tensors/five inputs;
+dual-vendor CPU-profile diagnostics are separate and never replace the frozen
+a4/e59 anchors. No full same-weight reference admission, EOS/document, heldout,
+strict score, default or release qualification follows.
+
+### BF16 dequantized text-weight isolation
+
+Checkpoint-free [42196101066](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42196101066)
+passes16 projection/embedding/head/gate/storage checks and353 decoder controls,
+including valid cached-mode toggle rejection. The separate synthetic original
+numerical rejection remains preserved atprefill.cache.21.recurrent; no waiver.
+Actual source-fed [42198497821](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42198497821)
+atbe9eb625b verifies all249 raw quantized and BF16 weight hashes against the
+authenticated original oracle, in≤65536-element chunks, including tied embedding/
+head. Source-fed ON embedding/up/down arrays are byte-exact; gate differs1/9216
+(max0.0004883), head24/248320 (max0.03125/RMS0.00007093, still strict failure).
+OFF-repeat raw bytes are identical. Time38.49s/peakRSS2,928,726,016B. These fixed
+source inputs isolate weight dtype; no generation, speed or quality claim.
+[Full receipts and hash proof](tests/results/qwen35-ocr/lightonocr3-4b-bf16-weight-precision/source-operators.json).
+
+Next one real same-Q4 image OFF/ON smoke uses BF16 head and verified vision,
+1 teacher score plus independent16-token cap per arm. OFF must reproduce all
+shared frozen correctedQ4 stage/score bytes and16IDs; prepared/vision/positions
+stay exact across arms, ON embedding must equal independent BF16 RNE of OFF.
+The new native-only weight option stays off on WASM; a standalone simulated
+preprocessor guard runs before model staging, explicitly not a WASM runtime test.
+Existing source pin chain and cache controls remain intact. No full Q4 quality
+claim follows from this bounded smoke; integration waits for its checks.
+
+### Real plainQ4 weight-dtype smoke: partial negative
+
+[42200784414](https://github.com/CrispStrobe/CrispEmbed/actions/runs/42200784414)
+completes at4bd327394 with BF16_QUANT_WEIGHTS OFF/ON. OFF reproduces87 frozen
+correctedQ4 shared stage/score hashes;34 prepared/vision/position artifacts
+remain identical across arms, and ON embedding equals independent BF16 RNE.
+Both produce the same16 IDs, matching the genuine same-Q4 source prefix,
+ending in partial `<table>…<th` without EOS. No full-document test. The
+standalone simulatedWASM preprocessor guard passes and disables this native
+oracle option there; no actualWASM runtime qualification.
+
+Same-weight BF16 firstscore RMS changes0.0267200→0.0257732, but max error
+worsens0.15625→0.1796875; both fail unchanged strict tolerance. Against the
+unquantized original, ON RMS0.5882684/max2.46875 also fail. This option is not
+a plainQ4 quality fix. OFF takes195.46s, ON417.00s (observed cost, not a speed
+benchmark; serial-first/cachewarmth uncontrolled), peakRSS4.525/4.522GB.
+The gate stays default-off, with immutable quant storage, bounded transient
+weight/row/tile conversion and cached-mode toggle rejection. All historical
+source pins/negative evidence remain unchanged.
+[Full measured receipt](tests/results/qwen35-ocr/lightonocr3-4b-bf16-weight-precision/native-smoke.json).
+
+ActualRef first-position Q8_0/Q4_K comparisons42001979476/42001983230 fail
+unchanged0.002/0.99999: max absolute0.568259001/2.49422884, mean
+0.108710214/0.466762543, RMS0.130495042/0.571912766, cosine
+0.998469710/0.976987541. Reference norm1103.18604; native1078.98657/1238.58728.
+All248,320 scores are finite. Q8 matches original two-ID prefix `<figure`;
+plain Q4_K starts `<table>`. Two-token cap/noEOS is not final decoded parity.
+Full177-row independent-generation panels and original internal attribution
+remain separate; see [exact protocol and receipts](docs/lighton4b-bf16-quant.md).
+
+Gated direct-quant firstscore42004610956/42004615158 is worse versus original
+BF16: Q8/Q4 max0.647666931/2.65851498, RMS0.170557052/0.606224835,
+cosine0.997532368/0.974644244. BF16-vision42006393935/42006480602 yields
+max1.09219897/2.61007118, RMS0.200536951/0.545669734 and
+cosine0.996400595/0.978054762. All fail unchanged strict gates and retain
+Q8 `<figure`/Q4 `<table>` two-token prefixes. These source-pinned smoke paths
+are not full decoded parity or model qualification; both gates remain off.
+
+### 12 November 2026 — second-image FFN operator attribution
+
+The [closed replay](docs/lighton4b-book-second-swiglu-quant.md) measures scalar/fused
+activation RMS2.67390736e-9/max1.19209290e-7, amplified through public Q8_K rounding
+to actual Q6 down RMS4.21739905e-6/max8.72015953e-5 (source RMS0.05260878).
+Image23 down RMS is1.68695903e-5, source RMS0.05555850. Hosted157.733 seconds
+include two builds and bounded transport; no inference-speed or decoded-quality
+claim follows. All actual activation/down and12 forced-output closures pass.
+
+## Fixed SwiGLU partial diagnostic (12 November 2026)
+
+The [preserved partial audit](docs/lighton4b-swiglu-fixed-partial.md) checks4,340 rows without model execution in119.609 seconds; this is artifact-audit time, not inference performance. Receipt content CER/WER changes .0325520833/.1319444444→.03125/.125 with468→465 EOS tokens and source-floor false→true. Book CER/WER changes1.2465615565/1.7176258993→1.2089902717/1.75; both arms remain1536/noEOS and fail their source floor. Inventory is unmeasured. No panel completion, speed or broad decoded-quality claim is supported.
+
+- 12 November2026 [fixed SwiGLU inventory continuation](docs/lighton4b-swiglu-fixed-inventory.md): same tested CPU bundle/threads4, OFF258.47s versus ON254.25s with identical248EOS IDs/text/all15cells. One sequential pair is diagnostic, not a speed qualification. First-score RMS0.175423626→0.114570998 improves while max0.801771879→0.930949211 worsens; first paired native layer0 RMS8.32628e-7/max3.86611e-5 at magnitude~0.152612. Fresh unchanged admission telemetry passes; original failed guard cause remains unclassified. Book remains capped/floor-negative, aggregate2/3 provisional floors does not qualify shipping.
+## Physical RoPE observed output limits (12 November 2026)
+
+The [independent small audit](docs/lighton4b-physical-rope-observed-audit.md) verifies ON source token/text equality for table282, form170 and Arabic6 tokens. Against original BF16 outputs, table edits worsen20→348 characters/6→97 words and form175→189/45→46; Arabic0/0 remains exact. ON first-score RMS falls to6.068e-7/6.549e-7/5.779e-7, but this is source-fidelity evidence, not decoded-quality or speed qualification. All six arms reach EOS; full raw-inventory rehash remains outside this small audit.
+## Physical RoPE fixed decoded limits (12 November 2026)
+
+The [raw-audited fixed panel](docs/lighton4b-physical-rope-fixed-audit.md) changes book1536/noEOS→654/EOS, content CER/WER1.2089902717/1.75→.1764508554/.2625899281. Receipt465→468/EOS worsens .03125/.125→.0325520833/.1319444444 and loses its source floor; inventory248/EOS remains content0/0. All ON arms complete with2/3 provisional floors. Receipt first-score RMS worsens .1221114823→.2213878489 while book/inventory ON RMS falls to6.633e-7/3.431e-7. All paired native first differences are layer3. The296.518-second audit time is artifact analysis, not inference speed; no broad decoded-quality qualification.
+
+
+## Native spaCy F32 numerical baseline — 17 November 2026
+
+[The prepared-feature development comparison](docs/validation/native-spacy-20261117/native-summary.json)
+compares 1,406,553 values over 1,201 stages / 16 cases / 113 tokens. Maximum absolute
+error is 3.814697265625e-5; weighted mean absolute error is 1.2902550612e-6.
+All 339 classifier choices and 244 legal choices on reference-supplied parser
+states match exactly. The unchanged elementwise budget is 2e-4 plus 2e-5 times
+the reference magnitude. Fifteen nonempty embedding concatenations are bit-exact;
+affine reduction order introduces small scalar-versus-BLIS differences.
+
+This is scalar C++ F32 arithmetic with ggml loading/ownership, not an optimized
+ggml graph. Linux x86-64 instrumented timings remain diagnostic in the raw
+receipts; they are not full-analysis latency, mobile budgets, or speedup claims.
+Native tokenization, transition decoding, lemma application, complete annotations
+and independent acceptance still need qualification. No quantized/GPU path or
+production default is selected by this baseline.
+
+
+## Native spaCy raw-text development candidate — 17 November 2026
+
+[The composed summary](docs/validation/native-spacy-20261117/text-summary.json)
+records exact annotations for 113 tokens and 22 sentences, 244 native actions and
+339 classifier choices from original UTF-8. All 1,201 numerical stages and
+1,406,553 elements satisfy
+the original 2e-4+2e-5*abs(reference) budget; maximum absolute error remains
+3.814697265625e-5. These are 16 development documents, reused across stage and
+composed gates, not extra unique cases. Timings include trace copying in one
+Linux process on these small inputs and are diagnostic only. The 1 MiB/2,048-token
+limits are engineering admission bounds, not measured device latency/RSS budgets.
+PCRE2 adds a native dependency. Mobile/performance/grammar qualification remains
+open; no default or release promotion follows from development parity.
+
+## Native spaCy frozen held-out parity — 17 November 2026
+
+[The first held-out result](docs/validation/native-spacy-20261117/acceptance-summary.json)
+at `2176c89` covers eight cases, 98 tokens and 13 sentences. All 201 native
+parser transitions and 294 classifier choices match; all 851 numerical stages /
+1,068,891 F32 elements pass the unchanged `2e-4 + 2e-5*abs(reference)` budget,
+with zero violating elements and maximum absolute error `5.340576171875e-5`.
+Original-source spans and all retained linguistic annotations match exactly.
+
+This is one frozen Linux x86-64/AVX2 CPU/F32 execution with PCRE2 10.46. The
+subsequent artifact audit reuses the saved report and is not an additional
+qualification run. Instrumented times include trace copying and do not establish
+worker/editor latency, mobile RSS budgets, a speedup or grammar benefit. Those
+measurements and platform qualification remain separate from model parity.
+
+## Native spaCy W6 bounded grammar benefit — 17 November 2026
+
+The [first sealed grammar result](https://github.com/CrispStrobe/quds_office_suite/blob/3a8bca4f8f8744bbb0fbd6809a700b5768d5ceba/docs/validation/native-spacy-w6-20261117/qualification-first.json)
+uses the unchanged accepted Linux x86-64/AVX2 CPU/F32 native/model bytes and
+Quds main `6245a695` as its updated deterministic baseline. Exact error
+corrections are **5/30 baseline, 22/30 native and 22/30 combined**, adding
+**17**. The native/combined groups are **11/12 prepositional-phrase, 6/12
+inversion and 5/6 overlap**. All 42 valid and ten guard inputs have zero
+findings; four unsupported locales report explicit status. Eight errors
+remain missed and preserved in the original report.
+
+All 22 corrected rechecks produce no further finding. Eighteen retain a
+compatible lexical reading; four conservatively abstain (three finite-analysis,
+one clause/reference). This assistant-authored finite panel is a bounded
+benefit result, not a population estimate or proof that every corrected parse
+was affirmatively accepted. Rechecks and repeated editor controls add no
+independent linguistic cases. No latency, RSS, mobile or speedup qualification
+follows. The [W6 handoff](docs/validation/native-spacy-w6-20261117/README.md)
+retains the unchanged panel/thresholds, pre-execution baseline amendment and
+source seal. The manual API stays default off; W7 packaging, device behavior
+and distribution remain open. No native acceptance rerun or CI query/wait.
+
+
+## PCS numerical boundary — 18 November 2026
+
+[Actual frozen reports](tests/results/pcs/original-graph-stored-weight-blocker-20261118.json)
+retain the same immutable default artifact and unchanged six-case reference.
+
+| Execution | Row37 `o` logit | Casing | Decoded |
+| --- | ---: | ---: | ---: |
+| Original uncompressed ONNX | +1.083245516 |67/67|6/6 reference |
+| Intel native Release control | +0.039054506 |67/67|6/6 |
+| AVX2 Release reproduction | −0.098158233 |66/67|5/6 |
+| Same-weight F32 matrix control | −0.238311455 |66/67|5/6 |
+| Original graph/collector with all214 stored tensors | −0.238312081 |66/67|5/6 |
+
+Post/pre/segmentation remain67/67. Native IDs/chunks and row37 conditioning
+match. Dense same-weight native versus original-graph stage max≤7.63e−6;
+all16 row37 casing logits max≤3.64e−6. The earliest compared difference from
+original uncompressed weights is embedding normalization max0.269159, while
+same-weight embeddings match within2.39e−7. All F32 bits/margins and source/model/
+compiler/ISA identities remain in the linked receipts and remote artifacts.
+These are bounded quality/numerical measurements, with no speed or release
+qualification. Exact offending tensor/conversion commit and artifact repair
+remain outside the demonstrated result; production and acceptance are unchanged.

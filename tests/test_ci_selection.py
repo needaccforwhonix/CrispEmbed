@@ -49,6 +49,49 @@ class RoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.lanes(path), set(ci.LANES))
 
+    def test_lightonocr3_4b_source_preflight_needs_no_native_build(self):
+        fixtures = sorted(
+            str(path.relative_to(ROOT))
+            for path in (ROOT / "tests/fixtures/lightonocr3-4b-source").rglob("*")
+            if path.is_file()
+        )
+        self.assertTrue(fixtures)
+        paths = ["models/lightonocr3_4b_profile.py", "tests/test_lightonocr3_4b_profile.py", *fixtures]
+        for path in paths:
+            for event_name in ("pull_request", "push"):
+                with self.subTest(path=path, event=event_name):
+                    report = ci.selection([path], event_name=event_name)
+                    self.assertFalse(report["full"])
+                    self.assertFalse(any(report["lanes"].values()))
+
+    def test_unreviewed_source_fixture_inputs_still_fail_closed(self):
+        for path in (
+            "tests/fixtures/lightonocr3-4b-source/new.json",
+            "tests/fixtures/lightonocr3-4b-source/nested/config.json",
+            "tests/fixtures/lightonocr3-4b-source/model.safetensors",
+            "tests/fixtures/lightonocr3-4b-source/model.gguf",
+            "tests/fixtures/lightonocr3-4b-source/tokenizer.json",
+            "tests/fixtures/lightonocr3-4b-source/LightOnOCR-3-4B-tokenizer.prefix.extra.txt",
+            "tests/fixtures/lightonocr3-4b-source/LICENSE.txt",
+            "tests/fixtures/lightonocr3-4b-source-next/config.json",
+        ):
+            for event_name in ("pull_request", "push"):
+                with self.subTest(path=path, event=event_name):
+                    report = ci.selection([path], event_name=event_name)
+                    self.assertTrue(report["full"])
+                    self.assertTrue(all(report["lanes"].values()))
+
+    def test_source_preflight_inputs_do_not_mask_runtime_dependencies(self):
+        fixture = "tests/fixtures/lightonocr3-4b-source/config.json"
+        for dependency in ("src/new-engine.cpp", "src/core/new-kernel.h", "tools/ci_selection.py"):
+            for event_name in ("pull_request", "push"):
+                expected = ci.selection([dependency], event_name=event_name)
+                for paths in ([fixture, dependency], [dependency, fixture]):
+                    with self.subTest(paths=paths, event=event_name):
+                        report = ci.selection(paths, event_name=event_name)
+                        self.assertEqual(report["full"], expected["full"])
+                        self.assertEqual(report["lanes"], expected["lanes"])
+
     def test_evidence_workflows_and_python_tooling_build_nothing(self):
         # Their consumers are path-filtered evidence workflows. The closure test
         # below proves that no ordinary-lane entry point reads them.
@@ -96,9 +139,18 @@ class RoutingTests(unittest.TestCase):
                     self.assertEqual({k for k, v in ci.selection([path], event_name=event_name)["lanes"].items() if v}, {"rust"})
 
     def test_linux_python_consumers_need_only_linux_native(self):
-        for path in ("tests/test_ultrabert_api_log.py", "tools/ci-heavy/ultrabert_api.py", "tests/results/ultrabert/source-audit.json", "kaggle_harness.py", "tools/kaggle/ocr-gpu-bench/kaggle_harness.py"):
+        for path in ("tests/test_ultrabert_api_log.py", "tests/run_marker_binding_lifecycle.py", "tools/ci-heavy/ultrabert_api.py", "tests/results/ultrabert/source-audit.json", "kaggle_harness.py", "tools/kaggle/ocr-gpu-bench/kaggle_harness.py"):
             with self.subTest(path=path):
                 self.assertEqual(self.lanes(path), {"native", "native_tests"})
+
+    def test_marker_rust_binding_changes_execute_the_native_consumer(self):
+        for path in ("crispembed/src/marker.rs", "crispembed/src/lib.rs", "crispembed-sys/src/lib.rs", "crispembed-sys/build.rs"):
+            with self.subTest(path=path):
+                self.assertEqual(self.lanes(path), {"rust", "native", "native_tests"})
+
+    def test_cocoapods_consumer_changes_execute_both_apple_lanes(self):
+        self.assertEqual(self.lanes("tests/test_flutter_pod_resources.py"),
+                         {"native", "native_macos", "native_tests", "mobile"})
 
     def test_desktop_legs_follow_lanes_and_imply_linux(self):
         report = ci.selection(["src/glm_ocr.cpp"])
@@ -127,7 +179,7 @@ class RoutingTests(unittest.TestCase):
     def test_shared_dependencies_and_unknown_code_run_full(self):
         for path in (
             "CMakeLists.txt", "cmake/FindThreads.cmake", "ggml", "ggml/src/ggml.c",
-            ".gitmodules", "VERSION", "src/core/image_out.cpp", "src/crispembed.cpp",
+            ".gitmodules", "VERSION", "models/licenses/apache-2.0/LICENSE", "src/core/image_out.cpp", "src/crispembed.cpp",
             "unrecognized-file", "scripts/new.sh",
         ):
             with self.subTest(path=path):
@@ -150,7 +202,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(self.lanes("tests/wasm-browser/e2e.test.js"), {"wasm_ocr"})
         self.assertEqual(self.lanes("wasm/embed_wrapper.c"), {"wasm_embed"})
         self.assertEqual(self.lanes("build-embed-wasm.sh"), {"wasm_embed"})
-        self.assertEqual(self.lanes("crispembed/src/lib.rs", "crispembed-sys/build.rs", "Cargo.lock"), {"rust"})
+        self.assertEqual(self.lanes("crispembed/Cargo.toml", "scripts/vendor_rust_sources.sh", "Cargo.lock"), {"rust"})
 
     def test_unreviewed_wasm_source_does_not_skip_embedding_build(self):
         for path in ("wasm/embed_helpers.h", "wasm/new-wrapper.js", "wasm/crispembed-ocr-wasm/src/lib.rs"):
@@ -342,12 +394,24 @@ CONSUMERS = {
     "tools/prepare_migan_inpaint.py": ("inpaint_python",),
     "tests/test_ultrabert_api_log.py": ("native", "native_tests"),
     "tests/test_vendored_kaggle_harness.py": ("native", "native_tests"),
+    "tests/test_teleocr_loader.py": ("native", "native_tests"),
+    "tests/test_unlimited_ocr_license.py": ("native", "native_tests"),
+    "tests/test_marker_lifecycle.py": ("native", "native_tests"),
+    "tests/test_marker_real_pdf.py": ("native", "native_tests"),
+    "tests/test_marker_glyphless.py": ("native", "native_tests"),
+    "tests/test_marker_installed_wheel.py": ("native", "native_tests"),
+    "tests/test_flutter_pod_resources.py": ("native", "native_macos", "native_tests", "mobile"),
+    "tests/run_marker_binding_lifecycle.py": ("native", "native_tests"),
     "tools/wasm_size_report.py": ("wasm_ocr",),
     "scripts/check-cpu-baseline.py": ("native", "native_windows", "native_macos"),
 }
 ALWAYS_RUN = {
     "tests/test_ci_selection.py", "tools/ci_selection.py", "tests/test_lfm2_performance_process.py",
+    "tests/test_wait_required_checks.py",
+    "tests/test_kpush.py",
     "tests/test_pubdev_release_gate.py", "tests/test_unlimited_ocr2_quant_policy.py",
+    # Model-free ctypes controls run unconditionally in build.yml's guards job.
+    "tests/test_ocr_review_binding.py",
 }
 ORDINARY = ("build.yml", "build-wasm.yml", "build-wasm-embed.yml", "rust-crates.yml", "inpaint-cli.yml")
 LITERAL = re.compile(r"^(?:tools|tests|docs|models|scripts|examples|src|wasm)/[\w./+-]+$")
@@ -453,6 +517,32 @@ def workflow_paths(filename: str) -> dict:
 
 
 class WorkflowFilterTests(unittest.TestCase):
+    def test_controls_covers_lightonocr3_4b_source_dependencies(self):
+        dependencies = set()
+        for entry in ("tests/test_lightonocr3_4b_profile.py", "models/lightonocr3_4b_profile.py"):
+            self.assertTrue((ROOT / entry).is_file(), entry)
+            dependencies.update(python_closure(entry))
+        fixtures = {
+            str(path.relative_to(ROOT))
+            for path in (ROOT / "tests/fixtures/lightonocr3-4b-source").rglob("*")
+            if path.is_file()
+        }
+        self.assertTrue(fixtures)
+        dependencies.update(fixtures)
+        filters = workflow_paths("controls.yml")
+        self.assertEqual(set(filters), {"push", "pull_request"})
+        for event_name, patterns in filters.items():
+            for dependency in sorted(dependencies):
+                with self.subTest(dependency=dependency, event=event_name):
+                    self.assertTrue(workflow_filter_includes(patterns, dependency))
+
+    def test_controls_executes_lightonocr3_4b_source_preflight(self):
+        workflow = (ROOT / ".github/workflows/controls.yml").read_text()
+        self.assertRegex(
+            workflow,
+            r"(?m)^\s+run: python3? tests/test_lightonocr3_4b_profile\.py -v$",
+        )
+
     def test_ordinary_workflows_share_one_filter_for_push_and_pr(self):
         reference = workflow_paths("build.yml")["push"]
         self.assertEqual(reference[0], "**")
@@ -489,7 +579,7 @@ class WorkflowFilterTests(unittest.TestCase):
                      "tests/results/ultrabert/source-audit.json", "tests/results/x/src/y.cpp", ".github/workflows/rust-crates.yml"):
             with self.subTest(path=path):
                 self.assertTrue(workflow_filter_includes(patterns, path))
-        for path in ("README.md", "docs/a/b.md", "PLAN.md", "docs/x.json", "tests/results/x/RUN.txt", ".github/workflows/ocr-quality.yml", "tools/ci-heavy/x.py", "tools/kaggle/k/run.sh", "models/convert-x-to-gguf.py"):
+        for path in ("README.md", "docs/a/b.md", "docs/inpainting-cli.md", "docs/migan-reference.md", "PLAN.md", "docs/x.json", "tests/results/x/RUN.txt", ".github/workflows/ocr-quality.yml", "tools/ci-heavy/x.py", "tools/kaggle/k/run.sh", "models/convert-x-to-gguf.py"):
             with self.subTest(path=path):
                 self.assertFalse(workflow_filter_includes(patterns, path))
 
@@ -506,16 +596,42 @@ class WorkflowInvariantTests(unittest.TestCase):
             with self.subTest(target=target):
                 self.assertIn(target, targeted.split())
 
-    def test_main_docs_push_cannot_cancel_an_earlier_native_build(self):
-        for filename in ("build.yml", "build-wasm.yml", "build-wasm-embed.yml", "rust-crates.yml", "inpaint-cli.yml"):
+    def test_ordinary_workflows_cancel_only_superseded_push_or_pr_runs(self):
+        # Main now shares a workflow/ref group. Tags and manual dispatches
+        # cannot cancel running jobs; docs-only pushes are excluded by paths.
+        expected_cancel = "github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request')"
+        for filename in ORDINARY:
+            workflow = (ROOT / ".github/workflows" / filename).read_text()
+            concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:", 1)[0]
             with self.subTest(workflow=filename):
-                workflow = (ROOT / ".github/workflows" / filename).read_text()
-                group = next(line for line in workflow.splitlines() if line.startswith("  group:"))
-                self.assertIn("github.run_id", group)
-                self.assertIn("refs/heads/main", group)
-                self.assertIn("workflow_dispatch", group)
+                self.assertIn("  group: ${{ github.workflow }}-${{ github.ref }}", concurrency.splitlines())
+                cancel = next(line.removeprefix("  cancel-in-progress: ") for line in concurrency.splitlines()
+                              if line.startswith("  cancel-in-progress: "))
+                self.assertEqual(cancel, "${{ " + expected_cancel + " }}")
+                # Evaluate only the pinned, simple boolean expression above.
+                # Exercise the actual workflow condition over all event/ref pairs.
+                for event in ("push", "pull_request", "workflow_dispatch", "schedule", "release"):
+                    for ref_type in ("branch", "tag"):
+                        expression = cancel[3:-3].replace("github.event_name", repr(event)).replace("github.ref_type", repr(ref_type))
+                        expression = expression.replace("&&", "and").replace("||", "or")
+                        with self.subTest(event=event, ref_type=ref_type):
+                            self.assertEqual(eval(expression, {"__builtins__": {}}),
+                                             ref_type != "tag" and event in ("push", "pull_request"))
                 self.assertNotIn("paths-ignore:", workflow)
                 self.assertIn("    if: always()", workflow)
+
+    def test_docs_only_pushes_are_filtered_before_concurrency(self):
+        # The final Markdown exclusion must beat earlier contract re-inclusions.
+        docs = ("README.md", "PLAN.md", "docs/inpaint-new-contract.md", "docs/migan-new-contract.md",
+                "docs/teleocr-new-contract.md", "tests/results/migan/new.md", "nested/README.md")
+        for filename in ORDINARY:
+            patterns = workflow_paths(filename)["push"]
+            with self.subTest(workflow=filename):
+                self.assertEqual(patterns[-1], "!**.md")
+                self.assertFalse(any(workflow_filter_includes(patterns, path) for path in docs))
+                # A docs+code push must still start the workflow.
+                self.assertTrue(any(workflow_filter_includes(patterns, path) for path in (*docs, "src/glm_ocr.cpp")))
+                self.assertTrue(workflow_filter_includes(patterns, "docs/inpaint-new-contract.json"))
 
     def test_cli_only_targets_are_not_mobile_or_wasm_library_dependencies(self):
         # This protects the small routing exception from future CMake rewiring.
@@ -556,3 +672,4 @@ class WorkflowInvariantTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -2712,6 +2712,20 @@ extern "C" const char * crispembed_resolve_model(const char * arg, int auto_down
     return value.c_str();
 }
 
+extern "C" const char * crispembed_resolve_model_accepting(const char * arg, int auto_download,
+                                                           const char * accepted_spdx) {
+    static std::string value;
+    value.clear();
+    if (!arg) return value.c_str();
+    value = crispembed_mgr::resolve_model_accepting(arg, auto_download != 0, accepted_spdx ? accepted_spdx : "");
+    return value.c_str();
+}
+
+extern "C" int crispembed_model_license_info(const char * name, const char ** out_name, const char ** out_spdx,
+                                             const char ** out_card_url, const char ** out_display_name) {
+    return crispembed_mgr::model_license_info(name ? name : "", out_name, out_spdx, out_card_url, out_display_name);
+}
+
 extern "C" void crispembed_set_offline(int offline) {
     crispembed_mgr::set_offline(offline != 0);
 }
@@ -4630,6 +4644,7 @@ extern "C" int crispembed_colbert_score_batch(const float * query_vecs, int n_qu
 #include "transcoda_ocr.h"
 #include "ppocrv6_ocr.h"
 #include "core/gguf_loader.h"
+#include "core/lighton4b_release_fence.h"
 
 // Engine-local state accessors used to make request-scoped generation caps
 // reversible in the unified dispatcher.
@@ -4688,9 +4703,11 @@ struct ocr_model {
     bool default_captured = false;
 };
 
-static ocr_model_type detect_arch(const char * path) {
+static ocr_model_type detect_arch(const char * path, bool & unqualified_4b) {
+    unqualified_4b = false;
     gguf_context * g = core_gguf::open_metadata(path);
     if (!g) return OCR_MODEL_PIX2TEX;
+    unqualified_4b = core_lighton4b_release_fence::blocked(g);
     std::string arch = core_gguf::kv_str(g, "general.architecture", "pix2tex_mfr");
     core_gguf::free_metadata(g);
     if (arch == "oxr") return OCR_MODEL_OXR;
@@ -4733,7 +4750,12 @@ extern "C" void * crispembed_ocr_model_init(const char * path, int n_threads) {
                 path ? path : "(null)");
         return nullptr;
     }
-    auto type = detect_arch(path);
+    bool unqualified_4b = false;
+    auto type = detect_arch(path, unqualified_4b);
+    if (unqualified_4b) {
+        fprintf(stderr, "crispembed_ocr_model: unqualified qwen35/LightOn4B profile rejected before payload loading\n");
+        return nullptr;
+    }
     void * inner = nullptr;
     switch (type) {
     case OCR_MODEL_PIX2TEX:
@@ -4910,6 +4932,13 @@ extern "C" void crispembed_ocr_model_free(void * ctx) {
         break;
     }
     delete u;
+}
+
+extern "C" const char * crispembed_ocr_model_last_error(const void * ctx) {
+    if (!ctx) return "";
+    const auto * u = (const ocr_model *)ctx;
+    if (u->type == OCR_MODEL_QWEN35_OCR) return qwen35_ocr_last_error((const qwen35_ocr_context *)u->ctx);
+    return "";
 }
 
 extern "C" const char * crispembed_ocr_model_recognize(void * ctx, const uint8_t * px, int w, int h, int ch, int * ol) {
@@ -5146,6 +5175,8 @@ extern "C" const float * crispembed_ocr_model_confidences(const void * ctx, int 
         return got_ocr_confidences((const got_ocr_context *)u->ctx, n_tokens);
     case OCR_MODEL_DEEPSEEK_OCR2:
         return deepseek_ocr2_confidences((const deepseek_ocr2_context *)u->ctx, n_tokens);
+    case OCR_MODEL_UNLIMITED_OCR: // per generated token, same values the orchestrator already reports
+        return unlimited_ocr_confidences((const unlimited_ocr_context *)u->ctx, n_tokens);
     case OCR_MODEL_TESSERACT_LSTM:
         return tesseract_lstm_confidences((const tesseract_lstm_context *)u->ctx, n_tokens);
     case OCR_MODEL_GRANITE_VISION:
@@ -5537,6 +5568,8 @@ extern "C" void crispembed_free(crispembed_context * ctx) {
 #include "ocr_pipeline.h"
 #include "ocr_pipeline_pool.h"
 #include "ocr_orchestrator.h"
+#include "ocr_review.h"
+#include <limits>
 #include "layout_detect.h"
 
 struct ocr_pipeline_wrapper {
@@ -5682,6 +5715,9 @@ struct ocr_pipeline_orch_wrapper {
     std::vector<crispembed_ocr_stage_metric> c_stage_metrics;
     std::string full_text;
     std::string markdown;
+    std::string review_json;
+    bool has_run = false;
+    bool punctuation_configured = false;
     void * punct = nullptr; // optional post-OCR punctuation/spacing restorer
 };
 
@@ -5788,6 +5824,7 @@ extern "C" void * crispembed_ocr_pipeline_init(const crispembed_ocr_pipeline_par
         return nullptr;
     }
     if (params->punct_model && *params->punct_model) {
+        w->punctuation_configured = true;
         w->punct = crispembed_punct_init(params->punct_model, n_threads);
     }
     return w;
@@ -5799,9 +5836,21 @@ extern "C" const crispembed_ocr_result * crispembed_ocr_pipeline_run(void * ctx,
     if (out_n) *out_n = 0;
     if (out_full_text) *out_full_text = nullptr;
     if (out_mean_conf) *out_mean_conf = 0.0f;
-    if (!ctx || !image_path) return nullptr;
+    if (!ctx) return nullptr;
     auto * w = (ocr_pipeline_orch_wrapper *)ctx;
+    w->review_json.clear();
+    w->has_run = false;
+    w->last = {};
+    w->full_text.clear();
+    w->markdown.clear();
+    w->c_results.clear();
+    if (!image_path) {
+        w->last.error = "OCR image path is NULL";
+        return nullptr;
+    }
     w->last = ocr_orchestrator::run_file(w->ctx, image_path);
+    if (!w->last.error.empty()) return nullptr;
+    w->has_run = true;
     w->full_text = w->last.full_text;
     w->markdown = w->last.markdown;
     // Optional post-OCR restore: punctuation / capitalization / spacing.
@@ -5828,6 +5877,11 @@ extern "C" const crispembed_ocr_result * crispembed_ocr_pipeline_run(void * ctx,
     if (out_full_text) *out_full_text = w->full_text.c_str();
     if (out_mean_conf) *out_mean_conf = w->last.mean_confidence;
     return w->c_results.empty() ? nullptr : w->c_results.data();
+}
+
+extern "C" const char * crispembed_ocr_pipeline_last_error(void * ctx) {
+    if (!ctx) return "";
+    return ((ocr_pipeline_orch_wrapper *)ctx)->last.error.c_str();
 }
 
 extern "C" const int * crispembed_ocr_pipeline_reading_order(void * ctx, int * out_n) {
@@ -5858,6 +5912,29 @@ extern "C" const char * crispembed_ocr_pipeline_markdown(void * ctx, int * out_l
     auto * w = (ocr_pipeline_orch_wrapper *)ctx;
     if (out_len) *out_len = (int)w->markdown.size();
     return w->markdown.empty() ? nullptr : w->markdown.c_str();
+}
+
+extern "C" const char * crispembed_ocr_pipeline_review_json(void * ctx, int * out_len) {
+    if (out_len) *out_len = 0;
+    if (!ctx) return nullptr;
+    auto * w = (ocr_pipeline_orch_wrapper *)ctx;
+    if (!w->has_run) return nullptr;
+    try {
+        auto capabilities = ocr_orchestrator::get_capabilities(w->ctx);
+        capabilities.punctuation_configured = w->punctuation_configured;
+        capabilities.punctuation_loaded = w->punct != nullptr;
+        w->review_json = ocr_review::render(w->last, capabilities, w->full_text, w->markdown);
+        if (w->review_json.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+            w->review_json.clear();
+            return nullptr;
+        }
+        if (out_len) *out_len = static_cast<int>(w->review_json.size());
+        return w->review_json.c_str();
+    } catch (...) {
+        // Allocation/serialization exceptions must not cross the C ABI.
+        w->review_json.clear();
+        return nullptr;
+    }
 }
 
 static ocr_orchestrator::engine map_engine(int e) {
@@ -6025,6 +6102,7 @@ extern "C" void * crispembed_ocr_pipeline_init_stages(int router, const char * n
         return nullptr;
     }
     if (punct_model && *punct_model) {
+        w->punctuation_configured = true;
         w->punct = crispembed_punct_init(punct_model, n_threads);
     }
     return w;
@@ -7036,14 +7114,22 @@ extern "C" char * crispembed_ocr_render(const crispembed_ocr_result * results, i
     ocr_render_add_page(r, &page);
     ocr_render_end(r);
 
+    if (ocr_render_error(r)) {
+        ocr_render_free(r);
+        return nullptr;
+    }
     int size = ocr_render_output_size(r);
-    char * out = (char *)malloc(size + 1);
+    char * out = (char *)malloc(size_t(size) + 1);
     if (out) {
         memcpy(out, ocr_render_output(r), size);
         out[size] = '\0';
     }
     ocr_render_free(r);
     return out;
+}
+
+extern "C" void crispembed_ocr_render_free(char * output) {
+    free(output);
 }
 
 // ---------------------------------------------------------------------------
@@ -7109,6 +7195,7 @@ extern "C" int crispembed_tps_auto_dewarp(const uint8_t * gray, int w, int h, co
 }
 
 extern "C" crispembed_ocr_result * crispembed_cc_detect(const uint8_t * gray, int w, int h, int * out_n) {
+    if (out_n) *out_n = 0;
     int n = 0;
     cc_text_region * regions = cc_detect_lines(gray, w, h, &n);
     if (!regions || n <= 0) {
@@ -7117,7 +7204,11 @@ extern "C" crispembed_ocr_result * crispembed_cc_detect(const uint8_t * gray, in
         return nullptr;
     }
     // Convert to crispembed_ocr_result
-    auto * results = (crispembed_ocr_result *)malloc(n * sizeof(crispembed_ocr_result));
+    auto * results = (crispembed_ocr_result *)calloc((size_t)n, sizeof(crispembed_ocr_result));
+    if (!results) {
+        cc_detect_free(regions);
+        return nullptr;
+    }
     for (int i = 0; i < n; i++) {
         results[i].x = (float)regions[i].x;
         results[i].y = (float)regions[i].y;
@@ -7133,6 +7224,10 @@ extern "C" crispembed_ocr_result * crispembed_cc_detect(const uint8_t * gray, in
     cc_detect_free(regions);
     if (out_n) *out_n = n;
     return results;
+}
+
+extern "C" void crispembed_cc_detect_free(crispembed_ocr_result * results) {
+    free(results);
 }
 
 extern "C" int crispembed_find_skew(const uint8_t * gray, int w, int h, float * angle, float * confidence) {

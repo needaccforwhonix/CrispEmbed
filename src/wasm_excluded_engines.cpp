@@ -624,6 +624,11 @@ void qwen35_ocr_free(qwen35_ocr_context * ctx) {
     (void)ctx;
 }
 
+const char * qwen35_ocr_last_error(const qwen35_ocr_context * ctx) {
+    (void)ctx;
+    return "Qwen3.5 OCR is not available in the WASM build";
+}
+
 int qwen35_ocr_get_max_tokens(const qwen35_ocr_context * ctx) {
     (void)ctx;
     return 0;
@@ -823,4 +828,14 @@ const char * crispembed_mineru_last_markdown(const crispembed_mineru_context * c
 const char * crispembed_mineru_last_error(const crispembed_mineru_context * ctx) {
     (void)ctx;
     return k_unavailable;
+}
+
+int crispembed_mineru_full_doc_enabled(const crispembed_mineru_context * ctx) {
+    (void)ctx;
+    return 0;
+}
+
+int crispembed_mineru_is_quantized(const crispembed_mineru_context * ctx) {
+    (void)ctx;
+    return 0;
 }

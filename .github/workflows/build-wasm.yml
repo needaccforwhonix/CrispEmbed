@@ -35,6 +35,7 @@ on:
       - 'models/convert-migan-to-gguf.py'
       - 'models/convert-latent-inpaint-to-gguf.py'
       - 'models/convert-ultrabert-to-gguf.py'
+      - 'models/licenses/apache-2.0/LICENSE'
       - 'tests/results/**.c'
       - 'tests/results/**.cc'
       - 'tests/results/**.cpp'
@@ -50,6 +51,8 @@ on:
       - '.github/workflows/build-wasm-embed.yml'
       - '.github/workflows/rust-crates.yml'
       - '.github/workflows/inpaint-cli.yml'
+      # Re-included contract globs must not re-enable Markdown-only runs.
+      - '!**.md'
   pull_request:
     branches: [main]
     # Pure documentation/evidence changes start no run at all. Everything
@@ -80,6 +83,7 @@ on:
       - 'models/convert-migan-to-gguf.py'
       - 'models/convert-latent-inpaint-to-gguf.py'
       - 'models/convert-ultrabert-to-gguf.py'
+      - 'models/licenses/apache-2.0/LICENSE'
       - 'tests/results/**.c'
       - 'tests/results/**.cc'
       - 'tests/results/**.cpp'
@@ -95,6 +99,8 @@ on:
       - '.github/workflows/build-wasm-embed.yml'
       - '.github/workflows/rust-crates.yml'
       - '.github/workflows/inpaint-cli.yml'
+      # Re-included contract globs must not re-enable Markdown-only runs.
+      - '!**.md'
   workflow_dispatch:
 
 permissions:
@@ -103,9 +109,8 @@ permissions:
 # A docs-only main push selects no build and must not cancel the previous
 # code-bearing push. PR diffs are cumulative, so superseded PR runs can cancel.
 concurrency:
-  group: build-wasm-${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main') && github.run_id || github.ref }}
-  cancel-in-progress: true
-
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 jobs:
   changes:
     name: Select necessary CI

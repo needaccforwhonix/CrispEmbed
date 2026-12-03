@@ -436,7 +436,7 @@ unified `crispembed_ocr_model_*` C API. Available through CLI (`--ocr`), server
 | **Polyphonic-TrOMR** | ResNetV2+ViT + 4-head decoder | ~22M | Printed music photos → symbolic | Apache-2.0 |
 | **Flova/omr_transformer** | DonutSwin + mBART-4L | 143M | Handwritten/whiteboard music → LilyPond | Apache-2.0 |
 | **Transcoda-59M** | ConvNeXt-V2 + 8L RoPE cross-attn | 59M | Zero-shot full-page score → Humdrum `**kern` (real-scan SOTA) | CC-BY-4.0 |
-| **GOT-OCR2** | SAM ViT-B + Qwen1.5-0.5B | 0.7B | Doc OCR (text+LaTeX+tables); `got-ocr2` (Q4_K) / `got-ocr2-f16` (token-exact vs the original pipeline); needs `CRISPEMBED_ACCEPT_TONGYI_QIANWEN_LICENSE=1` | Tongyi Qianwen Research (non-commercial) |
+| **GOT-OCR2** | SAM ViT-B + Qwen1.5-0.5B | 0.7B | Doc OCR (text+LaTeX+tables); `got-ocr2` / `got-ocr2-f16` (F16-r2, token-exact vs the original pipeline) / `got-ocr2-q8_0-experimental` / `got-ocr2-q8-q4k-mix-experimental` (gold-corpus CER on par with F16, not token-exact) / `got-ocr2-q4_k-experimental` (superseded); needs `CRISPEMBED_ACCEPT_TONGYI_QIANWEN_LICENSE=1` | Tongyi Qianwen Research (non-commercial) |
 | **GLM-OCR** | CogViT + GLM-0.5B | 0.9B | Doc OCR (OmniDocBench #1, 8 langs) | MIT |
 | **InternVL2 / 2.5** | InternViT + Qwen2/InternLM2.5 | 0.9–2.1B | Edge/WASM & EN+DE VLM OCR | MIT |
 | **Qwen2.5-VL / Qwen3-VL** | ViT (+DeepStack) + Qwen LLM | 2.4–3.6B | General/multilingual VLM OCR | Apache-2.0 |
@@ -445,7 +445,7 @@ unified `crispembed_ocr_model_*` C API. Available through CLI (`--ocr`), server
 | **[OXR-1.0 (experimental)](docs/oxr.md)** | SigLIP2-NaViT + Qwen3 | — | Document OCR + native D-FINE layout; `CRISPEMBED_OXR=1` + `CRISPEMBED_ACCEPT_OXR_LICENSE=1`, download with `--accept-license oxr`; `oxr-1.0-f16` / `-q8_0` / `-q4_k-head`, `oxr-1.0-dfine-layout` | OXR License (extra terms) |
 | **[OvisOCR2 (experimental)](docs/ovisocr2.md)** | Qwen3.5-OCR format 2 | 853M | CPU, ≤1024 patches, three gates; `ovisocr2-f16` (quantized candidates rejected) | Apache-2.0 |
 | **DeepSeek-OCR-2 / Unlimited-OCR** | dual ViT + DeepSeek-V2 MoE | 3–3.3B | Full-page doc OCR + layout grounding | Apache-2.0 / MIT |
-| **Unlimited-OCR-2 (experimental)** | SAM + CLIP + DeepSeek-V2 MoE, page-2D RoPE + DASH attention | 3B-class | Default-off (`CRISPEMBED_UNLIMITED_OCR2=1`); registry `unlimited-ocr2` (F16) / `unlimited-ocr2-q8`; F32 vision products by default, automatic F16 fallback when RAM is short (`CRISPEMBED_UNLIMITED_OCR2_LOW_MEMORY`); [spec](docs/unlimited-ocr2-inference-spec.md) | MIT |
+| **Unlimited-OCR-2 (experimental)** | SAM + CLIP + DeepSeek-V2 MoE, page-2D RoPE + DASH attention | 3B-class | Default-off (`CRISPEMBED_UNLIMITED_OCR2=1`); registry `unlimited-ocr2` (F16) / `unlimited-ocr2-q8` / `unlimited-ocr2-q8_0-experimental` (Q8_0 + F16 shared experts, ≥ 0.97 on CPU and CUDA); F32 vision products by default, automatic F16 fallback when RAM is short (`CRISPEMBED_UNLIMITED_OCR2_LOW_MEMORY`); [spec](docs/unlimited-ocr2-inference-spec.md) | MIT |
 | **MiniCPM-OCR 1.0 (experimental)** | SigLIP + MiniCPM resampler + Qwen3.5 decoder | 1.3B | Default-off (`CRISPEMBED_MINICPM_OCR=1` + `CRISPEMBED_QWEN35_OCR=1`); registry `minicpm-ocr` (F16) / `minicpm-ocr-q8` (Q8_0); engine 23; graph decoder + F32 vision by default (6.2x the old path, token-identical on 20 real pages), low-memory fallback `CRISPEMBED_MINICPM_OCR_LOW_MEMORY`; [spec](docs/minicpm-ocr-inference-spec.md) | Apache-2.0 |
 | **jina-ocr-v1** | SAM + CLIP-L + DeepSeek-V2 MoE (Unlimited-OCR engine) | 3.4B (570M active) | Doc OCR → Markdown; text exact vs transformers | CC BY-NC 4.0 |
 | **Qari-OCR** | Qwen2-VL-2B + LoRA | 2B | Arabic OCR with diacritics | Apache-2.0 |
@@ -530,8 +530,10 @@ Three permissively-licensed engines, all auto-detected via `--ocr`:
   and published as `migan512-*`, `moebius-*`, `pixelhacker-*`, `sdxl-vae-inpaint-*`
   (non-F32 files also need `CRISPEMBED_INPAINT_QUANT=1`; MI-GAN512 Q4_K is below the
   0.94 bar on one street crop). Video: `--inpaint-stream` with temporal consistency
-  (`CRISPEMBED_INPAINT_STREAM=1`). Representative subtitle/video quality is not yet
-  qualified; LaMa is not implemented.
+  (`CRISPEMBED_INPAINT_STREAM=1`). DBNet text masks score thin subtitle lines over
+  thresholded pixels (`CRISPEMBED_INPAINT_TEXT_MASK_SCORE_UNDILATED=0` restores the old
+  scoring). Representative subtitle/video quality is not yet qualified; LaMa is not
+  implemented.
 - **PDF DPI profiling** — zero-dependency PDF parser computes effective page DPI
   to auto-select OCR resolution (downsample high-DPI, super-resolve low-DPI).
 - **Output formats** — plain text, hOCR, ALTO 3.1 XML, searchable PDF, with
@@ -676,15 +678,19 @@ submodule, not the vendored copy. `build.rs` looks for a prebuilt library
 first and only resolves sources if it actually has to compile them. (Between
 `a3156a2a` and v0.17.0 it resolved sources unconditionally, so this documented
 workflow failed with *"crispembed sources not found"* even with a valid
-`CRISPEMBED_SYS_LIB_DIR`; `rust-crates.yml` now regression-tests it.) If the
-variable points somewhere without a library, build.rs emits a `cargo:warning`
-and falls back rather than failing silently.
+`CRISPEMBED_SYS_LIB_DIR`; `rust-crates.yml` now regression-tests it.) On native
+desktop targets, an unusable directory emits a `cargo:warning` and falls back.
+Mobile and other cross targets require an explicit target prebuilt directory
+and fail before host discovery or CMake. iOS uses a complete merged static
+archive; Android uses a verified shared-library closure. See the
+[mobile Rust link contract](docs/rust-mobile-prebuilt.md).
 
 The release tarballs ship `libcrispembed` alongside separate `libggml*`
 libraries, so with this path all of them have to travel with your binary — the
 from-source default produces just the one. Release assets exist for linux
 x86_64/arm64, macOS arm64, Windows x86_64 (plus CUDA/Vulkan variants), Android
-and iOS; other targets (including x86_64 macOS) use the source build.
+and iOS; other native desktop targets (including x86_64 macOS) can use the
+source build. Cross builds require a separately prepared target library.
 
 GPU backends are cargo features: `metal`, `cuda`, `vulkan`.
 
@@ -790,6 +796,9 @@ Delete the archive to reclaim the disk — nothing depends on it.
 
 ## Documentation
 
+- [MoGe-3 native geometry runtime plan](docs/moge3.md) — proposed FP32
+  ggml/Metal depth and sparse-refinement backend for CrispMesh; implementation
+  and model/device qualification are pending.
 - [Current state and next steps](docs/current-state-and-next-steps.md) and the latest
   [handoff](docs/handoff-2026-11-03.md); open work in [PLAN.md](PLAN.md), completed work in
   [HISTORY.md](HISTORY.md), numbers in [PERFORMANCE.md](PERFORMANCE.md).
@@ -835,6 +844,16 @@ and [LEARNINGS.md](LEARNINGS.md) (deep dives) for detail. Every runtime
 
 ---
 
+## Quantized and experimental variants
+
+Quantized files whose output is measurably different from the original are published as
+**experimental** (aliases ending in `-experimental`): UltraBERT Q4_K, MoEdernColBERT 27M/115M
+Q4_K_MIX, Josev-2B Q8_0/Q4_K_MIX, MiniCPM-OCR and Unlimited-OCR-2 Q4_K_MIX, GOT-OCR2 Q4_K, plus
+OXR-1.0 Q8_0-large/Q4_K-head, TeleOCR and MinerU2.5-Pro Q4_K_MIX and MI-GAN512 Q4_K. Per-model
+quality tables (token agreement, cosine, retrieval/CER deltas, known divergences) are in
+[docs/quantized-models.md](docs/quantized-models.md). Do not mix quantized embedding vectors into an
+index built with F32.
+
 ## Model licenses
 
 Converting a checkpoint to GGUF **does not relicense it** — each downloaded model
@@ -856,6 +875,18 @@ consent to auto-download (interactive prompt, `--accept-license <spdx>`, or
 upstream terms — it does not grant rights you don't otherwise have. Audit the
 whole registry with `python tests/check_registry_licenses.py`.
 
+Apps that ask their own user for consent per model use the per-call C API
+instead of the process-wide variable:
+
+| Function | Purpose |
+|---|---|
+| `crispembed_model_license_info(name, &name, &spdx, &card_url, &display)` | Licence tag, model card URL and description of the entry `name` resolves to; returns `1` when a download needs acceptance, `0` when permissive, `-1` when unknown |
+| `crispembed_resolve_model_accepting(name, auto_download, spdx)` | Resolve/download, accepting exactly `spdx` for this call only; `all`, `*` and empty are refused, a model under a different licence is refused, nothing is stored, never prompts |
+
+Rust: `CrispEmbed::model_license_info(name)` / `CrispEmbed::resolve_model_accepting(name, auto_download, spdx)`;
+Python: `CrispEmbed.model_license_info(name)` / `CrispEmbed.resolve_model_accepting(...)`;
+Dart: `CrispEmbed.modelLicenseInfo(name)` / `CrispEmbed.resolveModelAccepting(...)`.
+
 **Check the base model, not just the fine-tune's tag.** A fine-tune cannot
 relicense what it was built on, and the declared tag is sometimes the author's
 optimism. The live trap in this family: **Qwen2.5-VL-3B-Instruct is
@@ -875,7 +906,7 @@ The VLM OCR engines' upstream licences, all verified against the base chain:
 | `nanonets-ocr2-1.5b` | nanonets/Nanonets-OCR2-1.5B-exp | Qwen2-VL-2B-Instruct | Apache-2.0 |
 | `nanonets-ocr-s` | nanonets/Nanonets-OCR-s | Qwen2.5-VL-**3B** | Qwen Research (non-commercial) |
 | `qwen2vl-3b`, `uni-mumer-qwen2.5-vl-3b`, `teleocr-*` | — | Qwen2.5-VL-3B (vision) | Qwen Research (non-commercial); engine gate `CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE=1` |
-| `got-ocr2`, `got-ocr2-f16` | stepfun-ai/GOT-OCR2_0 | Qwen1.5-0.5B (decoder) | Tongyi Qianwen Research (non-commercial, no use to improve other LLMs); gate `CRISPEMBED_ACCEPT_TONGYI_QIANWEN_LICENSE=1` |
+| `got-ocr2`, `got-ocr2-f16`, `got-ocr2-q8_0-experimental`, `got-ocr2-q8-q4k-mix-experimental`, `got-ocr2-q4_k-experimental` | stepfun-ai/GOT-OCR2_0 | Qwen1.5-0.5B (decoder) | Tongyi Qianwen Research (non-commercial, no use to improve other LLMs); gate `CRISPEMBED_ACCEPT_TONGYI_QIANWEN_LICENSE=1` |
 | `oxr-1.0-*` | OXR-1.0 | — | OXR License (attribution for online services, no competing hosted API); `--accept-license oxr` |
 | `h2ovl-mississippi-800m` | h2oai/h2ovl-mississippi-800m | Danube3-500m + InternViT-300M | Apache-2.0 (+ MIT) |
 | `h2ovl-mississippi-2b` | h2oai/h2ovl-mississippi-2b | Danube2-1.8b + InternViT-300M | Apache-2.0 (+ MIT) |

@@ -17,6 +17,34 @@ need it, then run `python tools/list_env_vars.py --write`. See the
 
 ## Semantics
 
+The explicit PCS step diagnostic adds default-off `PCS_STEP_CAPTURE` and its
+fresh output directory `PCS_STEP_CAPTURE_PATH`. Default-off `PCS_STEP_REPLAY`
+requires capture and an explicit `PCS_STEP_REPLAY_REF` archive; it feeds
+independent reference values between observed operators for error attribution.
+These variables exist only in generated test builds, do not select production
+paths, and do not establish composed quality. See the
+[matched-operator contract](pcs-step-diff.md).
+
+The explicit test-only `punct-ab-capture` target uses default-off
+`PCS_GATE_CAPTURE` (`core_env::on`) and the output file path
+`PCS_GATE_CAPTURE_PATH`. These are unavailable in production builds. See the
+[PCS source audit](pcs-casing-source-audit.md) for its uncompiled status and
+future capture/neutrality requirements; no ordinary gate is changed.
+
+Document cleanup correctness and binary PDF storage are enabled by default.
+Ruled-photo perspective rectification is explicitly requested with cleanup
+`deskew_consensus=2`, or enabled for diagnostics with
+`CRISPEMBED_SCAN_RULE_GEOMETRY=1`. It fits bounded horizontal/vertical line
+families and retains the full frame. Weak, sparse or excessive geometry falls
+back to the existing consensus rotation; ordinary mode 1 stays unchanged.
+`CRISPEMBED_SCAN_CENTERED_WHITEN=0` replays the old trailing morphological
+window; `CRISPEMBED_SCAN_PRESERVE_RULES=0` replays median despeckling that can
+erase one-pixel lines. `CRISPEMBED_PDF_PACK_BINARY=0` retains 8-bit RGB PDF
+rasters instead of lossless, row-aligned 1-bit DeviceGray for images containing
+only opaque black/white after alpha compositing. All three accept the false
+spellings below and retain the former paths for paired checks. Packing never
+thresholds grayscale or color pixels. The bounded deskew gate remains opt-in.
+
 | Kind | Reader | Unset | `=` (empty) | `=0` / `false` / `off` / `no` | Any other non-empty value |
 |---|---|---|---|---|---|
 | `on` | `core_env::on` | off | off | off | on |
@@ -105,12 +133,34 @@ qwen35 decoder kernels. All default off.
 
 ## OCR engines
 
+### Glyphless searchable PDF text
+
+`CRISPEMBED_MARKER_GLYPHLESS_TEXT=1` enables the default-off correction for
+artificial fixed-pitch styling in searchable PDFs produced with `GlyphLessFont`.
+Only that exact case-sensitive name and its six-uppercase-letter PDF subset
+form match. Marker clears the derived monospace flag, allowing ordinary prose
+classification, and reports that the original font style is unknown. It retains
+extracted text, spacing, coordinates and other style fields. Genuine Courier/Mono
+fonts and near matches keep their existing behavior. The gate participates in
+raw-checkpoint identity; processed artifacts preserve their recorded output.
+See [the Marker guide](marker.md#optional-glyphless-ocr-font-correction) and the
+[frozen replay protocol](../tests/regression/marker/pdf-craft-glyphless-followup-v1.json).
+
+### Document repetition diagnostics
+
+`CRISPEMBED_MARKER_REPETITION_CHECK=1` enables the default-off Unicode tandem
+repeat diagnostic in native Marker document processing. It reports possible
+repeated prose through block warnings and document metadata, retaining all
+text and provenance. Structured assets and malformed UTF-8 are excluded. The
+bounded thresholds and output fields are in [the Marker guide](marker.md#optional-repetition-diagnostics).
+
 ### Unlimited-OCR-2 (`unlimited-ocr2`, `unlimited-ocr2-q8`; orchestrator engine 13)
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `CRISPEMBED_UNLIMITED_OCR2` | off | **Required.** A variant-2 GGUF refuses to decode without it (never falls back to v1 attention). |
 | `CRISPEMBED_UNLIMITED_OCR2_FAST` | off | Opt-in ggml decoder; the exact CPU/F32 reference decoder stays the default. |
+| `CRISPEMBED_UNLIMITED_OCR2_FUSED_STEP` | on (`0`/`false`/`off`/`no` disables) | FAST decoder only: fuses graph B of layer l with graph A of layer l+1 per decode token (half the graph launches, same ops in the same order). 20 November: IDs, text, EOS and confidences bit-identical to the unfused path on CPU and T4 CUDA, original-exact on the four trial pages; CUDA decode 1.13-1.32x, CPU within noise. Default on since 21 November 2026 (exact in 21/21 pairs); `=0` keeps the unfused path. |
 | `CRISPEMBED_UNLIMITED_OCR2_FORCE_IDS` | unset | Diagnostic teacher forcing for the fast decoder: a file of whitespace-separated token IDs fed instead of the argmax (docs/unlimited-ocr2-q4k-recipes.md). |
 | `CRISPEMBED_UNLIMITED_OCR2_LOGITS_OUT` | unset | Diagnostic: write each fast-decoder step's raw lm_head logits (F32) to this file. |
 | `CRISPEMBED_UNLIMITED_OCR2_TILES` | on | Follows the original >640 px tiling (images wider or taller than 640 px are tiled). `=0` forces the untiled path. |
@@ -142,7 +192,13 @@ alias in both the CLI and the HTTP server; both gates below are still required.
 | `CRISPEMBED_MINICPM_OCR_VISION_FLASH` | on | Fused flash attention in the vision tower (performance only). `=0` opts out. |
 | `CRISPEMBED_MINICPM_OCR_GRAPH` | off | Older stateless graph-decoder candidate (`src/qwen35_graph_decoder.cpp`); disabled under `CRISPEMBED_QWEN35_IMATRIX`; exclusive with `CRISPEMBED_QWEN35_GRAPH_DECODER` (setting it to 1 turns the default graph decoder off unless that is forced with `=1`). |
 | `CRISPEMBED_QWEN35_GRAPH_DECODER` | on | qwen35 text decoder as one ggml graph with persistent KV and delta-net state (`src/qwen35_graph_kv_decoder.cpp`; MiniCPM is the only caller). `=0` restores the CPU reference decoder. |
-| `CRISPEMBED_QWEN35_GRAPH_MATMUL` | `f32` | Matmul precision of that graph decoder: `f32`, `exact` or `native` (`native` saves the F32 copies' RAM; also 5/5 exact). |
+| `CRISPEMBED_QWEN35_GRAPH_MATMUL` | `f32` (MiniCPM), `native` (`qwen35_ocr`) | Matmul precision of that graph decoder: `f32`, `exact` or `native` (`native` saves the F32 copies' RAM; also 5/5 exact). Unset or empty selects the engine default. |
+| `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER` | on | OvisOCR2/3 and the other `qwen35_ocr` engines: run prefill/decode on that graph decoder (t/h/w multimodal RoPE positions passed through) instead of `decoder_cpu`, which re-converts every F16 matrix each token. Default on since 2026-11-11 (owner-approved): all eleven OvisOCR2 quality cases (1,841 tokens) have exact IDs/text/EOS with both `native` and `f32` matmul (max confidence drift 8.4e-6 / 7.3e-6; reference `tests/results/qwen35-ocr/ovisocr2-graph-quality.json`). Matmul precision follows `CRISPEMBED_QWEN35_GRAPH_MATMUL`, which defaults to `native` for this engine (no F32 copies); `f32` adds ~3 GB of F32 copies at init. `=0` restores `decoder_cpu`, the path of the frozen first-F16 reference. Not used while a stage observer is attached. |
+| `CRISPEMBED_QWEN35_OCR_GPU` | off | OvisOCR2/3 and the other `qwen35_ocr` engines: run vision and decoder as standard-ggml-op graphs (`src/qwen35_ocr_gpu.cpp`; no CPU-only custom ops) on the preferred backend, with the matrices copied once to that backend. GPU (CUDA/Metal/Vulkan) when built and present, otherwise the CPU backend. Takes precedence over `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER`. Not used while a stage observer is attached. |
+| `CRISPEMBED_QWEN35_OCR_GPU_LOG` | off | Print, once per graph kind (vision/prefill/decode), the scheduler placement: nodes on the backend, nodes elsewhere (by op) and split count. |
+| `CRISPEMBED_QWEN35_OCR_GPU_STRICT` | off | With a GPU backend, fail the call if any graph node is placed off the GPU (implies the placement log). |
+| `CRISPEMBED_QWEN35_OCR_GPU_F32_VISION` | off | With `CRISPEMBED_QWEN35_OCR_GPU` on a GPU backend: upload the vision matrices (patch, blocks, merger) as F32 so they multiply in F32 instead of rounding activations to F16. About +0.4 GB device memory. Precision bisect gate; see PERFORMANCE. |
+| `CRISPEMBED_QWEN35_OCR_GPU_F32_DECODER` | off | Same for the decoder matrices and LM head (about +1.5 GB device memory). |
 | `CRISPEMBED_MINICPM_OCR_VISION_F32` | on | Copy vision and projector matrices to F32 once at init (part of the ~3.3 GB higher peak RSS). `=0` opts out. |
 | `CRISPEMBED_MINICPM_OCR_LOW_MEMORY` | auto | Skip the default F32 copies (vision matrices and the `f32` graph-decoder matmul; F16 vision + `exact` matmul instead, token-exact on the measured panels) when available RAM < copies + 1 GiB, with one stderr notice. `=1` always, `=0` never checks. |
 | `CRISPEMBED_MINICPM_OCR_VISION_BATCH` | on | Run equally sized slices in one graph as independent sequences. `=0` opts out. |
@@ -162,9 +218,27 @@ token-ID exact on all five Kaggle cases and IDs identical to the old default on 
 | `CRISPEMBED_QWEN35_WEIGHT_CACHE` | off | Per-context converted-weight cache (measured 2.7% cold / 0.8% warm gain with more RSS; kept off). |
 | `CRISPEMBED_QWEN35_WEIGHT_CACHE_BYTES` | 268435456 (256 MiB) | Cache budget in bytes; empty or invalid = 0. |
 | `CRISPEMBED_QWEN35_IMATRIX` | off | Importance-matrix collection (observer); `CRISPEMBED_IMATRIX_OUT` names the output. |
+| `CRISPEMBED_QWEN35_VISION_THREADED_ATTN` | on | qwen35 vision attention split over the context's threads with contiguous value accumulation; same per-element operation order as the scalar loop, bit-identical to it at 2 and 4 threads (receipt `tests/results/qwen35-ocr/ovisocr2-graph-speed-ab.json`). Vision 25.5 → 8.3 s per OvisOCR2 page on Kaggle CPU. Default on since 2026-11-11 (owner-approved); `=0` restores the scalar loop. Ignored when `..._VISION_PRECISE_ATTN` is on. |
 | `CRISPEMBED_QWEN35_PRECISE_RMS`, `CRISPEMBED_QWEN35_VISION_PRECISE_ATTN`, `..._PRECISE_NORM`, `..._CASCADE_NORM`, `..._SOURCE_INTERPOLATION` | off | Precision experiments; kept default-off. |
 | `CRISPEMBED_QWEN35_TOKENIZER_MARKS`, `CRISPEMBED_QWEN35_PROFILE` | off | Tokenizer mark handling; profiling output. |
 | `CRISPEMBED_OVISOCR2_FRONTEND`, `_INFERENCE`, `_LARGE_IMAGES`, `CRISPEMBED_OVISOCR3_FRONTEND`, `_INFERENCE` | off | OvisOCR2/3 gates. |
+
+### MinerU2.5-Pro full native document route
+
+`CRISPEMBED_MINERU25_PRO_FULL_DOC` selects the complete native C++ document route
+(`crispembed_mineru_extract_document`, orchestrator engine 25 / `mineru25-pro`)
+over the basic route. It is quantization-aware (owner decision, 7 November 2026):
+
+| Loaded GGUF | Unset / empty | `=0`/`false`/`off`/`no` | Any other value |
+|---|---|---|---|
+| F16/F32 (no quantized tensor) | **ON** (8/8 identical, run 41251475795) | basic route | ON |
+| Quantized (any tensor `ggml_is_quantized`, e.g. Q8_0/Q4_K) | basic route (opt-in only; Q8/Q4 match 6/8 with layout differences) | basic route | ON |
+
+Quantization is detected once at `crispembed_mineru_init` from the GGUF tensor
+header types (metadata only, no weights read); `crispembed_mineru_is_quantized`
+and `crispembed_mineru_full_doc_enabled` report it. With the route resolved off,
+`crispembed_mineru_extract_document` returns an error and the orchestrator uses
+the basic route. Frozen panels that must measure the basic path pin `=0`.
 
 ### MinerU 2605 checkpoint
 
@@ -207,6 +281,15 @@ backend, and Tesseract-LSTM has its own recode/DAWG/page-segmentation gates
 (see `CLAUDE.md`). Legacy non-prefixed `<ENGINE>_FORCE_CPU` and `*_DEBUG`
 switches are listed at the end of the inventory.
 
+## Image restoration
+
+`CRISPEMBED_DAT_POSITIVE_TILE_BLEND=1` enables an experimental DAT tiled-blend
+coverage correction. It preserves positive Hann interior weights, covers outer
+image boundaries and degenerate overlaps, and normalizes small positive totals.
+The default remains the legacy blend; unset, empty and off words preserve it.
+Single-tile inference is unchanged. Model-free pixel-oracle controls pass, but
+learned-model visual quality and upstream chop parity remain untested.
+
 ## Inpainting
 
 `CRISPEMBED_MIGAN`, `CRISPEMBED_MIGAN512`, `CRISPEMBED_MOEBIUS`,
@@ -216,11 +299,55 @@ kernels. See [inpainting-engines.md](inpainting-engines.md).
 
 ## Full inventory
 
+### Document extraction and model admission
+
+The PDF Craft adoption adds independent default-off document features:
+
+| Variable | Contract |
+| --- | --- |
+| `CRISPEMBED_MARKER_ARTIFACTS` | Save/reopen bounded, versioned extraction artifacts with embedded assets and provenance. |
+| `CRISPEMBED_MARKER_INCREMENTAL` | Start/step/cancel/resume extraction; also requires the artifact gate. Completed pages are checkpointed individually. |
+| `CRISPEMBED_MARKER_SOURCE_LINKS` | Capture immutable source text/ranges and expose explicit continuation targets and linked chunks. |
+| `CRISPEMBED_MARKER_MULTILINGUAL_NORMALIZE` | Conservative prose whitespace handling with source ranges; enables source capture. |
+| `CRISPEMBED_MARKER_REFERENCES` | Footnote/reference identities and physical versus printed page labels; enables source capture. |
+| `CRISPEMBED_ACCEPT_CC_BY_NC_LICENSE` | Required native acknowledgement for known Jina OCR or declared CC-BY-NC Unlimited profiles, including cached/direct files. It does not grant commercial rights. |
+
+Use `=1` to enable/acknowledge; unset, empty, `0`, `false`, `off` and `no`
+(case-insensitive) remain off. Configure artifact/runtime gates before creating
+the context. See [task acceptance](pdf-craft-tasks.md),
+[the lifecycle](marker-lifecycle.md), [source links](marker-source-links.md),
+and [Jina admission](jina-ocr-license-gate.md).
+
 Regenerate with `python tools/list_env_vars.py --write`.
+
+`CRISPEMBED_LIGHTON4B_PHYSICAL_ROPE=1` opts authenticated physical LightOn4B
+attention into the pinned source CPU IMROPE operator (partial64/256,
+sections11/11/10). It requires the physical master and OCR gates, the exact
+supported Linux CPU build profile, and BF16 alternatives off. Positions must be
+finite nonnegative integers below262144 on all three explicit axes. Attention
+and outer decoder caches reject mode changes. Legacy rotations remain default;
+operator equality is not decoded-quality qualification. No weights are cached.
+
+`CRISPEMBED_LIGHTON4B_PHYSICAL_SWIGLU=1` opts authenticated physical LightOn4B
+FFNs into native GGML `ggml_swiglu_split(gate, up)` arithmetic. It is off by
+default, unsupported on WASM, and incompatible with physical-profile BF16
+alternatives. Linear, attention and decoder caches bind this mode and reject a
+mid-stream toggle. The scalar/BF16 alternatives and quantized weights stay
+intact. Same-input component agreement does not establish decoded quality;
+observed-document A/B and unchanged same-weight OFF controls remain required.
+
+`CRISPEMBED_LIGHTON4B_PHYSICAL_SOURCE_PREFILL_ALIGNED=1` opts the physical
+source-prefill planner into source row-group alignment. It requires the existing
+source-prefill gate and its supported CPU/Q6 route. Nonfinal physical chunks
+preserve four-row preferred-Q4 groups while all chunks of a logical batch of
+at least eight rows keep the Q6 large-batch route. Logical modality/checkpoint
+boundaries and position axes are unchanged. Linear, attention and outer decoder
+caches reject mixed aligned modes. The original planner remains default; this
+operator candidate has no decoded-quality or release qualification.
 
 <!-- BEGIN GENERATED: tools/list_env_vars.py -->
 
-428 `CRISPEMBED_*` variables and 223 non-prefixed variables. Kind: `on` = `core_env::on` (default off), `off` = `core_env::explicitly_off` (default on, `=0` opts out), `presence` = raw `getenv(X)` truth test (forbidden: `tests/test_env_vars_documented.py` fails on one), `value` = value read via getenv/os.environ, `set` = written by the CLI/orchestrator. Hint = nearest source comment (may be empty).
+518 `CRISPEMBED_*` variables and 227 non-prefixed variables. Kind: `on` = `core_env::on` (default off), `off` = `core_env::explicitly_off` (default on, `=0` opts out), `presence` = raw `getenv(X)` truth test (forbidden: `tests/test_env_vars_documented.py` fails on one), `value` = value read via getenv/os.environ, `set` = written by the CLI/orchestrator. Hint = nearest source comment (may be empty).
 
 ### CLI / server / examples
 
@@ -231,6 +358,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_ALLOW_UNPINNED_MODEL` | value | unset | path | tuning / config | `examples/cli/model_mgr.cpp` |  |
 | `CRISPEMBED_CACHE_DIR` | set/value | unset | path | tuning / config | `examples/cli/main.cpp`, `examples/cli/model_mgr.cpp` | else |
 | `CRISPEMBED_INPAINT_STREAM` | on | off | bool | default-off experimental / opt-in | `examples/cli/inpaint_cli.cpp` |  |
+| `CRISPEMBED_INPAINT_TEXT_MASK_SCORE_UNDILATED` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `examples/cli/inpaint_cli.cpp` | one-pixel dilation ring and drop out of the mask (issue 71 owner review, still-street-dbnet). =0 restores the shared OCR scoring. |
 | `CRISPEMBED_LAYOUT_REPEAT` | value | unset | int | tuning / config | `examples/cli/main.cpp` |  |
 | `CRISPEMBED_LIB` | value | unset | path | tuning / config | `examples/demo/demo.py`, `examples/face_verify.py` |  |
 | `CRISPEMBED_MODEL` | value | unset | path | tuning / config | `examples/demo/demo.py`, `examples/demo/demo.rs` |  |
@@ -258,6 +386,14 @@ Regenerate with `python tools/list_env_vars.py --write`.
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_ADAIR_BENCH` | on | off | bool | debug | `src/adair.cpp` |  |
 | `CRISPEMBED_ADAIR_TILE` | value | unset | int | tuning / config | `src/adair.cpp` |  |
+
+### arabic_morph
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_AR_MORPH` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/arabic_morph.cpp` | Kill switch: CRISPEMBED_AR_MORPH=0 disables the Camel Morph analyzer service. |
+| `CRISPEMBED_AR_MORPH_DISAMBIG` | on | off | bool | default-off experimental / opt-in | `src/arabic_morph.cpp` | Default-off gate of the context disambiguator: CRISPEMBED_AR_MORPH_DISAMBIG=1 enables it. |
+| `CRISPEMBED_AR_MORPH_MMAP` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/arabic_morph.cpp` | CRISPEMBED_AR_MORPH_MMAP=0 reads the binary database into one heap buffer instead of mapping it. |
 
 ### bert_ner
 
@@ -308,7 +444,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_ARCH_HPARAMS` | value | unset | value | tuning / config | `src/core/hparam_keys.h` |  |
-| `CRISPEMBED_BPE_LEGACY_WHITESPACE` | on | off | bool | default-off experimental / opt-in | `src/core/bpe.h`, `src/qwen2vl_ocr.cpp`, `src/tokenizer_bpe.cpp` | prompt, while newline-free text is unaffected (1.000000). CRISPEMBED_BPE_LEGACY_WHITESPACE=1 restores the old behavior. |
+| `CRISPEMBED_BPE_LEGACY_WHITESPACE` | on/value | off | value | default-off experimental / opt-in | `src/core/bpe.h`, `src/marker.cpp`, `src/qwen2vl_ocr.cpp` +1 | prompt, while newline-free text is unaffected (1.000000). CRISPEMBED_BPE_LEGACY_WHITESPACE=1 restores the old behavior. |
 | `CRISPEMBED_C2PA_CERT` | value | unset | value | tuning / config | `src/core/image_out.cpp`, `src/core/image_out.h` |  |
 | `CRISPEMBED_C2PA_KEY` | value | unset | value | tuning / config | `src/core/image_out.cpp`, `src/core/image_out.h` |  |
 | `CRISPEMBED_CONV1X1_FAST` | on | off | bool | default-off experimental / opt-in | `src/core/cpu_ops.h` |  |
@@ -361,6 +497,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
+| `CRISPEMBED_DAT_POSITIVE_TILE_BLEND` | on | off | bool | default-off experimental / opt-in | `src/dat_sr.cpp` |  |
 | `CRISPEMBED_DAT_SR_BENCH` | on | off | bool | debug | `src/dat_sr.cpp` |  |
 
 ### decoder_embed
@@ -379,6 +516,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_DEEPSEEK_OCR2_BENCH` | on | off | bool | debug | `src/deepseek_ocr2.cpp` | ppocrv6 convention, without ppocrv6's stage-entry correction: no stage here loads anything). |
+| `CRISPEMBED_DEEPSEEK_OCR2_TRACE_OUT` | value | unset | path | debug | `src/deepseek_ocr2.cpp` |  |
 
 ### dewarp
 
@@ -456,6 +594,8 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_GOT_OCR_BENCH` | on | off | bool | debug | `src/got_ocr.cpp` |  |
 | `CRISPEMBED_GOT_OCR_DEBUG` | on | off | bool | debug | `src/got_ocr.cpp` |  |
 | `CRISPEMBED_GOT_OCR_DUMP_DIR` | value | unset | path | debug | `src/got_ocr.cpp` | diagnostic: pixels + ids |
+| `CRISPEMBED_GOT_OCR_FORCE_IDS` | value | unset | value | tuning / config | `src/got_ocr.cpp` |  |
+| `CRISPEMBED_GOT_OCR_LOGITS_OUT` | value | unset | path | tuning / config | `src/got_ocr.cpp` |  |
 | `CRISPEMBED_GOT_OCR_NO_REPEAT_NGRAM` | value | unset | int | tuning / config | `src/got_ocr.cpp` |  |
 | `CRISPEMBED_GOT_OCR_ORIG_NGRAM` | on/off | per-gate default | bool | tuning / config | `src/got_ocr.cpp` | No-repeat-ngram rule (see the gate block above argmax_no_repeat_ngram). |
 | `CRISPEMBED_GOT_OCR_ORIG_SYSTEM` | on/off | per-gate default | bool | tuning / config | `src/got_ocr.cpp` | second line keeps 8 spaces of source indentation; tiktoken splits that into 286 ("       ", 7 spaces) + 1446 (" You"). |
@@ -536,7 +676,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_INTERNVL2_ADD_BOS` | value | unset | int | tuning / config | `src/internvl2_ocr.cpp` |  |
 | `CRISPEMBED_INTERNVL2_BENCH` | on | off | bool | debug | `src/internvl2_ocr.cpp` |  |
 | `CRISPEMBED_INTERNVL2_PROMPT` | value | unset | value | tuning / config | `src/internvl2_ocr.cpp` | description, a verbatim transcription, or an immediate <\|end\|> depending only on the instruction, and that is only findable by trying. |
-| `CRISPEMBED_MAX_PIXELS` | value | unset | int | tuning / config | `src/internvl2_ocr.cpp`, `src/lightonocr.cpp`, `src/qwen2vl_ocr.cpp` | Allow runtime override for CPU-friendly inference (fewer tiles = faster) |
+| `CRISPEMBED_MAX_PIXELS` | value | unset | int | tuning / config | `src/internvl2_ocr.cpp`, `src/lightonocr.cpp`, `src/marker.cpp` +1 | Allow runtime override for CPU-friendly inference (fewer tiles = faster) |
 
 ### josev2b_answer_serializer
 
@@ -550,8 +690,8 @@ Regenerate with `python tools/list_env_vars.py --write`.
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_JOSEV_BACKBONE` | on | off | bool | default-off experimental / opt-in | `src/josev2b_backbone.cpp`, `src/josev2b_composed.cpp`, `src/qwen35_decoder.cpp` |  |
 | `CRISPEMBED_JOSEV_QUANT` | on | off | bool | default-off experimental / opt-in | `src/josev2b_backbone.cpp`, `src/josev2b_composed.cpp`, `src/josev2b_text_frontend.cpp` |  |
-| `CRISPEMBED_QWEN35_OCR` | on | off | bool | default-off experimental / opt-in | `examples/cli/main.cpp`, `examples/server/server.cpp`, `src/josev2b_backbone.cpp` +14 | 'minicpm-ocr' registry alias (same default as the HTTP server). The decoder reuses the qwen35 kernels, so both gates are still required. |
-| `CRISPEMBED_QWEN35_QUANT` | on | off | bool | default-off experimental / opt-in | `src/josev2b_backbone.cpp`, `src/qwen35_linear.cpp` |  |
+| `CRISPEMBED_QWEN35_OCR` | on | off | bool | default-off experimental / opt-in | `examples/cli/main.cpp`, `examples/server/server.cpp`, `src/josev2b_backbone.cpp` +26 | else |
+| `CRISPEMBED_QWEN35_QUANT` | on | off | bool | default-off experimental / opt-in | `src/josev2b_backbone.cpp`, `src/lighton4b_bf16_dequant_weights.h`, `src/lighton4b_native_context.h` +3 |  |
 
 ### josev2b_composed
 
@@ -623,6 +763,164 @@ Regenerate with `python tools/list_env_vars.py --write`.
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_ACCEPT_LFM_LICENSE` | on | off | bool | default-off experimental / opt-in | `src/lfm2_vl_ocr.cpp` | License gate |
 
+### lighton4b_attention_block
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_ATTENTION_BLOCK` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_attention_block.h`, `src/lighton4b_decoder_compose.h` |  |
+
+### lighton4b_bf16_dequant_weights
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_BF16_QUANT_WEIGHTS` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_bf16_dequant_weights.h`, `src/lighton4b_physical_f16_attention.h`, `src/lighton4b_physical_rope.h` +1 | else |
+| `CRISPEMBED_LIGHTON4B_NATIVE_CONTEXT` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_bf16_dequant_weights.h`, `src/lighton4b_native_context.h`, `src/lighton4b_physical_native_ops.h` +1 |  |
+| `CRISPEMBED_LIGHTON4B_QUANT` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_bf16_dequant_weights.h`, `src/lighton4b_model_owner.h`, `src/lighton4b_native_context.h` +3 | Converter stores all norms/biases in F32 in both F16 recipes. Frozen Q8/Q4 candidates protect every vision tensor as F32. |
+
+### lighton4b_bf16_linear
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_BF16_LINEAR` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_bf16_linear.h`, `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_physical_f16_attention.h` +3 |  |
+
+### lighton4b_decoder_compose
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_DECODER_COMPOSE` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_decoder_compose.h` |  |
+| `CRISPEMBED_LIGHTON4B_LINEAR_BLOCK` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_decoder_compose.h`, `src/lighton4b_linear_block.h` |  |
+| `CRISPEMBED_QWEN35_GDN_GROUPED_HEADS` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_decoder_compose.h`, `src/lighton4b_linear_block.h`, `src/qwen35_delta.cpp` +1 |  |
+
+### lighton4b_gdn_out_q6_recipe
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_MIXED_GDN_OUT_Q6` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_gdn_out_q6_recipe.h`, `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_native_context.h` |  |
+
+### lighton4b_gguf_inspection
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_GGUF_INSPECTION` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_gguf_inspection.h` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_OWNER` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_gguf_inspection.h`, `src/lighton4b_image_compose.h`, `src/lighton4b_physical_f16_vision.h` +1 |  |
+| `CRISPEMBED_QWEN35_LIGHTON4B_MODEL_OWNER` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_gguf_inspection.h`, `src/lighton4b_model_owner.h` |  |
+| `CRISPEMBED_QWEN35_LIGHTON4B_TEXT_OWNER` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_gguf_inspection.h`, `src/qwen35_lighton4b_text.h` | Experimental, default off; borrowed tensor metadata only, never inference admission. |
+
+### lighton4b_head_bf16
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_HEAD_BF16` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_head_bf16.h`, `src/lighton4b_physical_f16_attention.h`, `src/lighton4b_physical_rope.h` +1 |  |
+
+### lighton4b_hf_tiled_out
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_HF_TILED_OUT` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_hf_tiled_out.h` | else |
+| `CRISPEMBED_LIGHTON4B_IMATRIX_Q4KM_Q6HEAD` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_native_context.h`, `src/lighton4b_q6_policy.h` |  |
+| `CRISPEMBED_LIGHTON4B_MIXED_ATTN_Q8_FFN_Q4` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_native_context.h` |  |
+| `CRISPEMBED_LIGHTON4B_MIXED_GDN_OUT_Q8` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_native_context.h` |  |
+| `CRISPEMBED_LIGHTON4B_Q6_K` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_physical_native_ops.h`, `src/lighton4b_q6_policy.h` | else |
+| `CRISPEMBED_LIGHTON4B_UPSTREAM_PHYSICAL` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_hf_tiled_out.h`, `src/lighton4b_physical_f16_attention.h`, `src/lighton4b_physical_f16_vision.cpp` +3 | else |
+
+### lighton4b_image_compose
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_IMAGE_COMPOSE` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_image_compose.h`, `src/lighton4b_physical_f16_vision.cpp`, `src/lighton4b_physical_f16_vision.h` +1 |  |
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_PILLOW_RESIZE` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_image_compose.h`, `src/lighton4b_physical_f16_vision.cpp`, `src/lighton4b_physical_f16_vision.h` +1 |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_image_compose.h`, `src/lighton4b_vision_bf16.cpp` |  |
+
+### lighton4b_native_context
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_UPSTREAM_PHYSICAL_Q6` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_native_context.h`, `src/lighton4b_upstream_physical_semantics.h` |  |
+
+### lighton4b_parallel_dequant
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PARALLEL_DEQUANT` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_parallel_dequant.h` |  |
+
+### lighton4b_physical_f16_attention
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_F16_ATTENTION` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_f16_attention.h` |  |
+
+### lighton4b_physical_f16_vision
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_F16_VISION` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_f16_vision.h` |  |
+
+### lighton4b_physical_gdn_source_ops
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_GDN_SOURCE_OPS` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_gdn_source_ops.h` | else |
+
+### lighton4b_physical_native_ops
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_NATIVE_OPS` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_native_ops.h` |  |
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_NATIVE_OPS_ABLATION` | value | unset | string | tuning / config | `src/lighton4b_physical_native_ops.h` |  |
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_Q4_REPACK` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_native_ops.h` |  |
+
+### lighton4b_physical_q6_tiled
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_Q6_TILED` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_q6_tiled.h` | else |
+
+### lighton4b_physical_rope
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_ROPE` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_rope.h` |  |
+
+### lighton4b_physical_swiglu
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_SWIGLU` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_physical_swiglu.h` | else |
+
+### lighton4b_rotary_table
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_ROTARY_TABLE` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_rotary_table.h` |  |
+
+### lighton4b_source_prefill_chunks
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_SOURCE_PREFILL` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_source_prefill_chunks.h` | else |
+| `CRISPEMBED_LIGHTON4B_PHYSICAL_SOURCE_PREFILL_ALIGNED` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_source_prefill_chunks.h` | else |
+
+### lighton4b_tokenizer
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_FRONTEND` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_tokenizer.cpp` |  |
+
+### lighton4b_vision_bf16
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_ATTENTION` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_CONV` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_FMA_NORM` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_GELU_AVX2` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_LINEAR` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_MERGER_ERF_AVX2` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_NORM` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_PATCH_LINEAR` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_ROTARY_AVX2` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+| `CRISPEMBED_LIGHTON4B_VISION_BF16_SOFTMAX_AVX2` | on | off | bool | default-off experimental / opt-in | `src/lighton4b_vision_bf16.cpp` |  |
+
 ### lightonocr
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
@@ -657,7 +955,24 @@ Regenerate with `python tools/list_env_vars.py --write`.
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE` | on | off | bool | default-off experimental / opt-in | `examples/cli/main.cpp`, `examples/server/server.cpp`, `src/marker.cpp` +2 | TeleOCR's vision tower is under the Qwen RESEARCH LICENSE (docs/teleocr-license.md); the PDFium text mode loads no model and needs no acknowledgement. |
 | `CRISPEMBED_MARKER` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp` |  |
+| `CRISPEMBED_MARKER_ARTIFACTS` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp`, `src/marker_backend.cpp` |  |
+| `CRISPEMBED_MARKER_GLYPHLESS_TEXT` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp`, `src/marker_backend.cpp` |  |
+| `CRISPEMBED_MARKER_INCREMENTAL` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp` |  |
+| `CRISPEMBED_MARKER_MULTILINGUAL_NORMALIZE` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp`, `src/marker_document.cpp` |  |
+| `CRISPEMBED_MARKER_REFERENCES` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp`, `src/marker_backend.cpp`, `src/marker_document.cpp` |  |
+| `CRISPEMBED_MARKER_REPETITION_CHECK` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp`, `src/marker_document.cpp` | Values are parsed identically to their production paths; passwords and absolute paths are deliberately absent from the serialized identity. |
+| `CRISPEMBED_MARKER_SOURCE_LINKS` | on | off | bool | default-off experimental / opt-in | `src/marker.cpp`, `src/marker_document.cpp` |  |
+| `CRISPEMBED_NO_KV_CACHE` | on/value | off | value | default-off experimental / opt-in | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_QWEN2VL_FORCE_FROM_CALL` | value | unset | int | tuning / config | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_QWEN2VL_FORCE_IDS` | value | unset | value | tuning / config | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_QWEN2VL_METAL_FA` | off/value | ON (opt-out `=0`) | value | production default (opt-out) | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_QWEN2VL_METAL_SPLIT_K` | on/value | off | value | default-off experimental / opt-in | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` | tiles keep it at 0.9996 (tests/results/mineru25/metal-m1). =0 restores ggml-metal's default kernels for either profile. |
+| `CRISPEMBED_QWEN2VL_NO_REPEAT_NGRAM` | value | unset | int | tuning / config | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_QWEN2VL_REF` | value | unset | path | tuning / config | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_TELEOCR` | on | off | bool | default-off experimental / opt-in | `examples/cli/main.cpp`, `examples/server/server.cpp`, `src/marker.cpp` +3 |  |
+| `CRISPEMBED_TELEOCR_GPU` | off/on/value | mixed (see code) | value | default-off experimental / opt-in | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_TELEOCR_METAL_F32_MATMUL` | off/value | ON (opt-out `=0`) | value | production default (opt-out) | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
+| `CRISPEMBED_TELEOCR_REUSE_DECODE_GRAPH` | on/value | off | value | default-off experimental / opt-in | `src/marker.cpp`, `src/qwen2vl_ocr.cpp` |  |
 
 ### math_ocr
 
@@ -691,7 +1006,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
-| `CRISPEMBED_MINERU25_PRO_FULL_DOC` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/mineru_ocr.cpp`, `src/ocr_orchestrator.cpp` | else |
+| `CRISPEMBED_MINERU25_PRO_FULL_DOC` | off/on | mixed (see code) | bool | default-off experimental / opt-in | `src/mineru_ocr.cpp` |  |
 
 ### minicpm_ocr
 
@@ -772,6 +1087,12 @@ Regenerate with `python tools/list_env_vars.py --write`.
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_NEMOTRON_PARSE_GEOMETRY` | value | unset | value | tuning / config | `src/nemotron_parse_geometry.h` |  |
 
+### ocr_crop
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_OCR_CROP_PROJECTIVE` | on | off | bool | default-off experimental / opt-in | `src/ocr_crop.cpp` |  |
+
 ### ocr_detect
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
@@ -801,6 +1122,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_PPOCRV6_GRAPH_MAX_REGIONS` | value | unset | int | tuning / config | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_PPOCRV6_ONESHOT` | on/set | off | bool | default-off experimental / opt-in | `examples/cli/main.cpp`, `src/ocr_orchestrator.cpp` | the environment wins. MSVC has no setenv, and _putenv_s always overwrites, so the presence check carries that. |
 | `CRISPEMBED_PPOCRV6_ONESHOT_CPU_MAX_REGIONS` | value | unset | int | tuning / config | `src/ocr_orchestrator.cpp` |  |
+| `CRISPEMBED_PPOCRV6_REC_CONFIDENCE` | on | off | bool | default-off experimental / opt-in | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_PPOCRV6_WIDTH_BUCKET` | value | unset | int | tuning / config | `src/ocr_orchestrator.cpp`, `src/ppocrv6_ocr.cpp` |  |
 | `CRISPEMBED_TESSERACT_BENCH` | on | off | bool | debug | `src/ocr_orchestrator.cpp`, `src/tesseract_lstm.cpp` |  |
 | `CRISPEMBED_TESSERACT_COMPONENT_PAGESEG` | on | off | bool | default-off experimental / opt-in | `src/ocr_orchestrator.cpp`, `src/tesseract_pageseg.cpp` |  |
@@ -808,6 +1130,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_TESSERACT_CROP_PAD` | value | unset | value | tuning / config | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_TESSERACT_CROP_TRIM_INK` | on | off | bool | default-off experimental / opt-in | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_TESSERACT_CROP_TRIM_THRESHOLD` | value | unset | int | tuning / config | `src/ocr_orchestrator.cpp` |  |
+| `CRISPEMBED_TESSERACT_DBNET_GUTTERS` | on | off | bool | default-off experimental / opt-in | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_TESSERACT_MIN_REC_CONFIDENCE` | value | unset | float | tuning / config | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_TESSERACT_PAGESEG` | on | off | bool | default-off experimental / opt-in | `src/ocr_orchestrator.cpp` |  |
 | `CRISPEMBED_TESSERACT_PAGESEG_CLEANUP` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/ocr_orchestrator.cpp` |  |
@@ -826,6 +1149,12 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_DEBUG_ALLOW_OCR_Q4` | value | unset | string | debug | `src/ocr_pipeline.cpp` |  |
 | `CRISPEMBED_OCR_PIPELINE_BENCH` | on | off | bool | debug | `src/ocr_pipeline.cpp` |  |
 
+### ocr_render
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_PDF_PACK_BINARY` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/ocr_render.cpp` |  |
+
 ### oxr_document_api
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
@@ -836,6 +1165,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
+| `CRISPEMBED_OXR_DECODE_F32_ACT` | on | off | bool | default-off experimental / opt-in | `src/oxr_ocr.cpp` |  |
 | `CRISPEMBED_OXR_DEQUANT_VISION` | on | off | bool | default-off experimental / opt-in | `src/oxr_ocr.cpp` |  |
 | `CRISPEMBED_OXR_FLASH_ATTN` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/oxr_ocr.cpp` |  |
 | `CRISPEMBED_OXR_FORCE_CPU` | on | off | bool | default-off experimental / opt-in | `src/oxr_ocr.cpp` |  |
@@ -932,32 +1262,22 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_MINERU25_PRO_EXACT_GELU` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_MINERU25_PRO_METAL_F32_MATMUL` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_MINERU25_PRO_REUSE_DECODE_GRAPH` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_NO_KV_CACHE` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_OLMOCR_LONGEST` | value | unset | int | tuning / config | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_OLMOCR_RAW` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` | document text is what OCR callers want, so strip the block by default; CRISPEMBED_OLMOCR_RAW=1 keeps the full model output. |
 | `CRISPEMBED_PADDLEOCR_STD_PROMPT` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_QARI_NO_SYSTEM` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_QARI_STD_PROMPT` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` | preamble. Set CRISPEMBED_QARI_STD_PROMPT=1 for the generic "Describe this image." fallback instead. |
 | `CRISPEMBED_QWEN2VL_BENCH` | on | off | bool | debug | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_QWEN2VL_FORCE_FROM_CALL` | value | unset | int | tuning / config | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_QWEN2VL_FORCE_IDS` | value | unset | value | tuning / config | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_QWEN2VL_METAL_FA` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_QWEN2VL_METAL_SPLIT_K` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` | tiles keep it at 0.9996 (tests/results/mineru25/metal-m1). =0 restores ggml-metal's default kernels for either profile. |
-| `CRISPEMBED_QWEN2VL_NO_REPEAT_NGRAM` | value | unset | int | tuning / config | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_QWEN2VL_REF` | value | unset | path | tuning / config | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_QWEN2VL_STAGE_DUMP` | value | unset | value | debug | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_QWEN2VL_STAGE_DUMP_CALL` | value | unset | int | debug | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_QWEN2VL_STAGE_DUMP_STEPS` | value | unset | int | debug | `src/qwen2vl_ocr.cpp` |  |
 | `CRISPEMBED_QWEN3VL_SYSTEM` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` | Includes Uni-MuMER: its processor uses the same template (stage diff vs phxember/Uni-MuMER-Qwen3-VL-2B: 11 extra leading tokens). |
-| `CRISPEMBED_TELEOCR_GPU` | off/on | mixed (see code) | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_TELEOCR_METAL_F32_MATMUL` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/qwen2vl_ocr.cpp` |  |
-| `CRISPEMBED_TELEOCR_REUSE_DECODE_GRAPH` | on | off | bool | default-off experimental / opt-in | `src/qwen2vl_ocr.cpp` |  |
 
 ### qwen35_graph_decoder
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
-| `CRISPEMBED_QWEN35_IMATRIX` | on | off | bool | default-off experimental / opt-in | `src/qwen35_graph_decoder.cpp`, `src/qwen35_linear.cpp` |  |
+| `CRISPEMBED_QWEN35_IMATRIX` | on | off | bool | default-off experimental / opt-in | `src/qwen35_graph_decoder.cpp`, `src/qwen35_linear.cpp` | Preserve calibration identity: observe the original named matrix once, then suppress tile callbacks while retaining all old-path behavior. |
 
 ### qwen35_graph_kv_decoder
 
@@ -976,6 +1296,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_QWEN35_PARALLEL_F16` | on | off | bool | default-off experimental / opt-in | `src/qwen35_linear.cpp` |  |
+| `CRISPEMBED_QWEN35_STREAM_PROJECTION` | on | off | bool | default-off experimental / opt-in | `src/qwen35_linear.cpp` |  |
 | `CRISPEMBED_QWEN35_WEIGHT_CACHE_BYTES` | value | unset | value | tuning / config | `src/qwen35_linear.cpp` |  |
 
 ### qwen35_math
@@ -988,8 +1309,19 @@ Regenerate with `python tools/list_env_vars.py --write`.
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
+| `CRISPEMBED_QWEN35_OCR_GRAPH_DECODER` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/qwen35_ocr.cpp` | Matmul precision: CRISPEMBED_QWEN35_GRAPH_MATMUL, "native" when unset (stored F16 matrices, no F32 copies). Capacity = the 4096-token context limit of the gr... |
 | `CRISPEMBED_XIAOMI_OCR0_FRONTEND` | on | off | bool | default-off experimental / opt-in | `src/qwen35_ocr.cpp`, `src/qwen35_tokenizer.cpp` |  |
 | `CRISPEMBED_XIAOMI_OCR0_INFERENCE` | on | off | bool | default-off experimental / opt-in | `src/qwen35_ocr.cpp` |  |
+
+### qwen35_ocr_gpu
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_QWEN35_OCR_GPU` | on | off | bool | default-off experimental / opt-in | `src/qwen35_ocr_gpu.cpp`, `src/qwen35_ocr_gpu.h` | core_env::on("CRISPEMBED_QWEN35_OCR_GPU"). |
+| `CRISPEMBED_QWEN35_OCR_GPU_F32_DECODER` | on | off | bool | default-off experimental / opt-in | `src/qwen35_ocr_gpu.cpp` |  |
+| `CRISPEMBED_QWEN35_OCR_GPU_F32_VISION` | on | off | bool | default-off experimental / opt-in | `src/qwen35_ocr_gpu.cpp` |  |
+| `CRISPEMBED_QWEN35_OCR_GPU_LOG` | on | off | bool | debug | `src/qwen35_ocr_gpu.cpp` |  |
+| `CRISPEMBED_QWEN35_OCR_GPU_STRICT` | on | off | bool | default-off experimental / opt-in | `src/qwen35_ocr_gpu.cpp` |  |
 
 ### qwen35_profile
 
@@ -1011,6 +1343,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `CRISPEMBED_QWEN35_VISION_PRECISE_ATTN` | on | off | bool | default-off experimental / opt-in | `src/qwen35_vision.cpp` |  |
 | `CRISPEMBED_QWEN35_VISION_PRECISE_NORM` | on | off | bool | default-off experimental / opt-in | `src/qwen35_vision.cpp` |  |
 | `CRISPEMBED_QWEN35_VISION_SOURCE_INTERPOLATION` | on | off | bool | default-off experimental / opt-in | `src/qwen35_vision.cpp` |  |
+| `CRISPEMBED_QWEN35_VISION_THREADED_ATTN` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/qwen35_vision.cpp` |  |
 
 ### restormer
 
@@ -1037,7 +1370,11 @@ Regenerate with `python tools/list_env_vars.py --write`.
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
+| `CRISPEMBED_SCAN_BOUNDED_DESKEW` | on | off | bool | default-off experimental / opt-in | `src/scan_cleanup.cpp` | Avoid materializing a full-resolution float grayscale copy on the camera RGB path: the analysis buffer itself is bounded, not just Hough. |
+| `CRISPEMBED_SCAN_CENTERED_WHITEN` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/scan_cleanup.cpp` |  |
 | `CRISPEMBED_SCAN_CLEANUP_BENCH` | on | off | bool | debug | `src/scan_cleanup.cpp` |  |
+| `CRISPEMBED_SCAN_PRESERVE_RULES` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/scan_cleanup.cpp` |  |
+| `CRISPEMBED_SCAN_RULE_GEOMETRY` | on | off | bool | default-off experimental / opt-in | `src/scan_cleanup.cpp` |  |
 
 ### scunet_denoise
 
@@ -1052,6 +1389,24 @@ Regenerate with `python tools/list_env_vars.py --write`.
 |---|---|---|---|---|---|---|
 | `CRISPEMBED_SMOLDOCLING_BENCH` | on | off | bool | debug | `src/smoldocling_ocr.cpp` |  |
 | `CRISPEMBED_SMOLDOCLING_SCALAR_PATCH` | on | off | bool | default-off experimental / opt-in | `src/smoldocling_ocr.cpp` |  |
+
+### spacy_pipeline
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_SPACY` | on | off | bool | default-off experimental / opt-in | `src/spacy_pipeline.cpp` |  |
+| `CRISPEMBED_SPACY_GGML` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/spacy_pipeline.cpp` |  |
+| `CRISPEMBED_SPACY_GGML_UPCAST` | on | off | bool | default-off experimental / opt-in | `src/spacy_pipeline.cpp` | weight values but runs the F32 (SGEMM) kernels without activation rounding. Decoded output then equals the scalar engine on that file. |
+| `CRISPEMBED_SPACY_NER` | on | off | bool | default-off experimental / opt-in | `src/spacy_pipeline.cpp` |  |
+| `CRISPEMBED_SPACY_QUANT` | on | off | bool | default-off experimental / opt-in | `src/spacy_pipeline.cpp` |  |
+| `CRISPEMBED_SPACY_THREADS` | value | unset | value | tuning / config | `src/spacy_pipeline.cpp` |  |
+
+### spacy_transformer
+
+| Variable | Kind | Default | Type | Status | Where | Hint |
+|---|---|---|---|---|---|---|
+| `CRISPEMBED_SPACY_TRF_BLAS` | on | off | bool | default-off experimental / opt-in | `src/spacy_transformer.cpp` |  |
+| `CRISPEMBED_SPACY_TRF_FUSED` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/spacy_transformer.cpp` | Linux arm64 and macOS arm64); CRISPEMBED_SPACY_TRF_FUSED=0 keeps the reference per-span graph. |
 
 ### surya_det
 
@@ -1159,9 +1514,11 @@ Regenerate with `python tools/list_env_vars.py --write`.
 
 | Variable | Kind | Default | Type | Status | Where | Hint |
 |---|---|---|---|---|---|---|
+| `CRISPEMBED_ACCEPT_CC_BY_NC_LICENSE` | on | off | bool | default-off experimental / opt-in | `src/unlimited_ocr.cpp` | Jina OCR v1 weights are CC BY-NC 4.0 (docs/jina-ocr-license-gate.md). This loader gate also covers cached and local/direct C API loads. |
 | `CRISPEMBED_UNLIMITED_OCR2` | on | off | bool | default-off experimental / opt-in | `src/unlimited_ocr.cpp` | Unlimited-OCR-2 must not silently run v1 attention: its own gate is required. |
 | `CRISPEMBED_UNLIMITED_OCR2_FAST` | on | off | bool | default-off experimental / opt-in | `src/unlimited_ocr.cpp` |  |
 | `CRISPEMBED_UNLIMITED_OCR2_FORCE_IDS` | value | unset | value | tuning / config | `src/unlimited_ocr.cpp` |  |
+| `CRISPEMBED_UNLIMITED_OCR2_FUSED_STEP` | off | ON (opt-out `=0`) | bool | production default (opt-out) | `src/unlimited_ocr.cpp` | and ops run in the same order; only graph boundaries move. DASH routing stays on the host between A(l) and B(l), exactly as in forward(). Prefill (T > 1) is ... |
 | `CRISPEMBED_UNLIMITED_OCR2_LOGITS_OUT` | value | unset | path | tuning / config | `src/unlimited_ocr.cpp` |  |
 | `CRISPEMBED_UNLIMITED_OCR2_LOW_MEMORY` | value | unset | value | tuning / config | `src/unlimited_ocr.cpp` |  |
 | `CRISPEMBED_UNLIMITED_OCR2_OUTPUT` | value | unset | value | tuning / config | `src/unlimited_ocr.cpp` |  |
@@ -1251,6 +1608,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `HF_HUB_OFFLINE` | value | unset | value | tuning / config | `examples/cli/model_mgr.cpp` |  |
 | `HMER_OCR_SCALAR_ENCODER` | on | off | bool | default-off experimental / opt-in | `src/hmer_ocr.cpp` | Value-parsed: HMER_OCR_SCALAR_ENCODER=0 must mean "no", not "yes". The presence test this replaces turned the documented off-switch on. |
 | `HOME` | value | unset | value | tuning / config | `examples/cli/model_mgr.cpp`, `src/core/metal_pipeline_cache_policy.h` | else |
+| `HOST` | value | unset | value | tuning / config | `crispembed-sys/build.rs` |  |
 | `INSTRUCTIR_LEGACY` | on | off | bool | default-off experimental / opt-in | `src/instructir.cpp` |  |
 | `INTERNVL2_DECODE_CACHE` | on | off | bool | default-off experimental / opt-in | `src/internvl2_ocr.cpp` | Cache DECODE steps only (n_past > 0). Prefill (n_past == 0) has a different graph shape (image splice) and stays on the sched. |
 | `INTERNVL2_OCR_FORCE_CPU` | value | unset | int | tuning / config | `src/internvl2_ocr.cpp` | Init backend — prefer GPU when available |
@@ -1312,6 +1670,8 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `OCR_DETECT_FORCE_CPU` | value | unset | int | tuning / config | `src/ocr_detect.cpp` | OCR_DETECT_USE_GPU=0 forces CPU, =1 forces the GPU path (either kind); unset = the per-kind default. |
 | `OCR_DETECT_SCALAR_SCORE` | on | off | bool | default-off experimental / opt-in | `src/ocr_detect.cpp` | box output is byte-identical. OCR_DETECT_SCALAR_SCORE=1 restores the old per-pixel path for bisection. |
 | `OCR_DETECT_USE_GPU` | value | unset | int | tuning / config | `src/ocr_detect.cpp` |  |
+| `OCR_WRITER_ARTIFACTS` | value | unset | value | tuning / config | `crispembed/tests/ocr_writer_contract.rs` |  |
+| `OCR_WRITER_LARGE` | value | unset | value | tuning / config | `crispembed/tests/ocr_writer_contract.rs` |  |
 | `OUT_DIR` | value | unset | path | tuning / config | `crispembed-sys/build.rs` |  |
 | `PAN_SR_FORCE_CPU` | value | unset | int | tuning / config | `src/pan_sr.cpp` |  |
 | `PAN_SR_SCALAR` | value | unset | int | tuning / config | `src/pan_sr.cpp` |  |
@@ -1362,6 +1722,7 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `SWINIR_DUMP_DIR` | value | unset | path | debug | `src/swinir_sr.cpp` |  |
 | `SWINIR_SR_FORCE_CPU` | value | unset | int | tuning / config | `src/swinir_sr.cpp` |  |
 | `SWINIR_SR_SCALAR` | value | unset | int | tuning / config | `src/swinir_sr.cpp` | conv_after_body, upsample) with ggml_conv_2d on a dedicated CPU sched. The Swin window attention / norms / pixel-shuffle stay scalar. |
+| `TARGET` | value | unset | value | tuning / config | `crispembed-sys/build.rs` |  |
 | `TBSRN_SR_FORCE_CPU` | value | unset | int | tuning / config | `src/tbsrn_sr.cpp` |  |
 | `TBSRN_SR_SCALAR` | value | unset | int | tuning / config | `src/tbsrn_sr.cpp` | fused data where present). Kernels are custom-writer PyTorch [OC,IC,KH,KW]; reverse the 4 ne axes to ggml [KW,KH,IC,OC] over the same bytes. |
 | `TEMP` | value | unset | value | tuning / config | `src/core/temp_file.h` |  |
@@ -1409,3 +1770,8 @@ Regenerate with `python tools/list_env_vars.py --write`.
 | `VIT_EMBED_FORCE_CPU` | value | unset | int | tuning / config | `src/vit_embed.cpp` | Load weights — prefer GPU backend when available |
 
 <!-- END GENERATED: tools/list_env_vars.py -->
+
+`PCS_GATE_F32_MATMUL` is a default-off, test-driver-only same-weight matrix
+attribution control in `punct-ab-matmul-control`. It materializes quantized PCS
+matrix operands as F32 before multiplication to isolate additional activation
+rounding; it does not modify the stored model or production PCS.

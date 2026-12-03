@@ -4,7 +4,9 @@
 
 #include "crispembed.h"    // crispembed_accept_biometric_use
 #include "core/env_gate.h" // core_env::on
-#include "model_hashes.h"  // model_pinned_sha256 (generated)
+#include "core/env_value.h"
+#include "core/license_gate.h"
+#include "model_hashes.h" // model_pinned_sha256 (generated)
 
 #include <algorithm>
 #include <cstdint>
@@ -1660,6 +1662,78 @@ static const ModelEntry k_registry[] = {
       "9c5bcf770287026b8e2a0b5e0f5187282b60711b/moedern-115m-text-f32.gguf",
       "MoEdernColBERT 115M raw-text query/document multivectors (f32 packed; gated CRISPEMBED_MOEDERN_* incl. _FAMILY)",
       "460 MB", "apache-2.0", "https://huggingface.co/cstr/SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF" },
+    // Experimental quantized publications (owner decision 7 November 2026). Quality per model and
+    // variant: docs/quantized-models.md. Do not mix quantized vectors into an index built with F32.
+    { "ultrabert-q4k-experimental", "ultrabert-embed-150m-q4_k-last-four-ffn.gguf",
+      "https://huggingface.co/cstr/UltraBERT-Embed-150M-CrispEmbed-GGUF/resolve/"
+      "5105fa99950961e1bfd82b7fd300b9912c5be0dc/"
+      "ultrabert-embed-150m-q4_k-last-four-ffn.gguf",
+      "UltraBERT-Embed-150M EXPERIMENTAL Q4_K (last-four FFN; min cos 0.9779, SciFact nDCG@10 -0.0018; do not mix with "
+      "F32 index; gated CRISPEMBED_ULTRABERT=1 CRISPEMBED_ULTRABERT_QUANT=1 CRISPEMBED_ULTRABERT_UNICODE_PRETOKEN=1 "
+      "CRISPEMBED_ULTRABERT_TRUNCATE=1, CPU)",
+      "550 MB", "apache-2.0", "https://huggingface.co/cstr/UltraBERT-Embed-150M-CrispEmbed-GGUF" },
+    { "moedern-27m-q4k-experimental", "moedern-27m-text-q4_k-mix.gguf",
+      "https://huggingface.co/cstr/SauerkrautLM-MoEdernColBERT-27M-CrispEmbed-GGUF/resolve/"
+      "5db7ae22876da3d2b1557ffb6a0180e05c3e6994/moedern-27m-text-q4_k-mix.gguf",
+      "EXPERIMENTAL MoEdernColBERT 27M Q4_K_MIX (min token cos 0.9685; retrieval not measured; gated "
+      "CRISPEMBED_MOEDERN_* incl. _FAMILY/_FAST/_QUANT/_Q4_K_PADDED/_Q4_K_MIXED)",
+      "30.5 MB", "apache-2.0", "https://huggingface.co/cstr/SauerkrautLM-MoEdernColBERT-27M-CrispEmbed-GGUF" },
+    { "moedern-115m-q4k-experimental", "moedern-115m-text-q4_k-mix.gguf",
+      "https://huggingface.co/cstr/SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF/resolve/"
+      "8e14d8bbf5637c9823539d31ba1ff5a25e9acf69/moedern-115m-text-q4_k-mix.gguf",
+      "EXPERIMENTAL MoEdernColBERT 115M Q4_K_MIX (min token cos 0.9793; retrieval not measured; gated "
+      "CRISPEMBED_MOEDERN_* incl. _FAMILY/_FAST/_QUANT/_Q4_K_PADDED/_Q4_K_MIXED)",
+      "85.3 MB", "apache-2.0", "https://huggingface.co/cstr/SauerkrautLM-MoEdernColBERT-115M-CrispEmbed-GGUF" },
+    // Josev-2B quantized: option argmax 4/4 but typed JSON not exact (Q8_0 1/4, Q4_K_MIX 0/4).
+    // Gates as F32 plus CRISPEMBED_JOSEV_QUANT=1 CRISPEMBED_QWEN35_QUANT=1.
+    { "josev2b-systemone-q8_0-experimental", "josev2b-systemone-q8_0.gguf",
+      "https://huggingface.co/cstr/Josev-2B-SystemOne-GGUF/resolve/7bc8a7aeb6c6d862fc3e0cf55bee49afd79dccc2/"
+      "josev2b-systemone-q8_0.gguf",
+      "Josev-2B SystemOne EXPERIMENTAL q8_0 (typed JSON not exact; --systemone; gated incl. CRISPEMBED_JOSEV_QUANT)",
+      "3.63 GB", "apache-2.0", "https://huggingface.co/cstr/Josev-2B-SystemOne-GGUF" },
+    { "josev2b-systemone-q4k-mix-experimental", "josev2b-systemone-q4_k-down8.gguf",
+      "https://huggingface.co/cstr/Josev-2B-SystemOne-GGUF/resolve/7bc8a7aeb6c6d862fc3e0cf55bee49afd79dccc2/"
+      "josev2b-systemone-q4_k-down8.gguf",
+      "Josev-2B SystemOne EXPERIMENTAL q4_k mix josev_q4k_down8_v1 (typed JSON not exact; gated incl. "
+      "CRISPEMBED_JOSEV_QUANT)",
+      "3.10 GB", "apache-2.0", "https://huggingface.co/cstr/Josev-2B-SystemOne-GGUF" },
+    { "minicpm-ocr-q4_k-mix-experimental", "minicpm-ocr-1.0-q4_k-mix.gguf",
+      "https://huggingface.co/cstr/MiniCPM-OCR-1.0-GGUF/resolve/"
+      "195ba6b111e8d2455fcde9c09903679317ce4e4b/minicpm-ocr-1.0-q4_k-mix.gguf",
+      "MiniCPM-OCR-1.0 (OpenBMB; EXPERIMENTAL mixed 4-bit policy minicpm_q4k_v1, final-logit cos 0.9671, 4/5 "
+      "token-exact; gated CRISPEMBED_MINICPM_OCR + CRISPEMBED_QWEN35_OCR)",
+      "1.0 GB", "apache-2.0", "https://huggingface.co/cstr/MiniCPM-OCR-1.0-GGUF" },
+    { "unlimited-ocr2-q4_k-mix-experimental", "unlimited-ocr-2-q4_k-mix.gguf",
+      "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF/resolve/"
+      "7f5f82c43a38054d8f7929029c14d35e3943ea5c/unlimited-ocr-2-q4_k-mix.gguf",
+      "Unlimited-OCR-2 (Baidu; EXPERIMENTAL mixed 4-bit policy unlimited_ocr2_q4k_shared8_v1, final-logit cos "
+      "0.9634 CPU / 0.9540 CUDA, box coordinates differ; gated CRISPEMBED_UNLIMITED_OCR2)",
+      "2.3 GB", "mit", "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF" },
+    { "unlimited-ocr2-q8_0-experimental", "unlimited-ocr-2-q8_0-sh16.gguf",
+      "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF/resolve/"
+      "238d25ee2f87c6587bc285c1548d77fe2edcb407/unlimited-ocr-2-q8_0-sh16.gguf",
+      "Unlimited-OCR-2 (Baidu; EXPERIMENTAL Q8_0 with F16 shared experts, recipe q8sh16, final-output cos "
+      "0.9728 CPU / 0.9762 CUDA, box coordinates can differ; gated CRISPEMBED_UNLIMITED_OCR2)",
+      "3.6 GB", "mit", "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF" },
+    { "got-ocr2-q4_k-experimental", "got-ocr2-q4_k.gguf",
+      "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF/resolve/f557899a7dc82b979d335406d64d9d44e54b8fbe/"
+      "got-ocr2-q4_k.gguf",
+      "GOT-OCR2 document OCR, Q4_K EXPERIMENTAL (SUPERSEDED by got-ocr2-q8-q4k-mix-experimental; diverges from the "
+      "original at token 83/20 on 2 of 3 cases; "
+      "use got-ocr2-f16; research-only Tongyi Qianwen license)",
+      "445 MB", "tongyi-qianwen-research", "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF" },
+    { "got-ocr2-q8_0-experimental", "got-ocr2-q8_0-r2.gguf",
+      "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF/resolve/fcd5c99c58186cf4e24e3345896e5eac12c83fdc/"
+      "got-ocr2-q8_0-r2.gguf",
+      "GOT-OCR2 document OCR, Q8_0 EXPERIMENTAL (gold-corpus mean CER 0.357 vs F16 0.363, token-exact vs F16 "
+      "on 17/55 pages; use got-ocr2-f16 for exact output; research-only Tongyi Qianwen license)",
+      "600 MB", "tongyi-qianwen-research", "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF" },
+    { "got-ocr2-q8-q4k-mix-experimental", "got-ocr2-q8-q4k-mix.gguf",
+      "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF/resolve/fcd5c99c58186cf4e24e3345896e5eac12c83fdc/"
+      "got-ocr2-q8-q4k-mix.gguf",
+      "GOT-OCR2 document OCR, Q8_0 + Q4_K FFN gate/up EXPERIMENTAL (gold-corpus mean CER 0.345 vs F16 0.363, "
+      "~3x faster decode, token-exact vs F16 on 11/55 pages; research-only Tongyi Qianwen license)",
+      "530 MB", "tongyi-qianwen-research", "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF" },
     { "ovisocr2-f16", "ovisocr2-f16.gguf",
       "https://huggingface.co/cstr/OvisOCR2-GGUF/resolve/b7229e46f31bcf342d0999966bae8a03bf02bb07/ovisocr2-f16.gguf",
       "OvisOCR2 experimental CPU OCR (853M, f16, format2; gated, <=1024 patches)", "1.717 GB", "apache-2.0",
@@ -1757,8 +1831,8 @@ static const ModelEntry k_registry[] = {
     { "migan512-f16", "migan-512-places2-f16.gguf",
       "https://huggingface.co/cstr/MI-GAN-512-GGUF/resolve/e1481f21784f99ec9d53ee935b978264be36abbb/"
       "migan-512-places2-f16.gguf",
-      "MI-GAN 512 inpainting, Places2 (f16; MIT; gated CRISPEMBED_MIGAN + CRISPEMBED_MIGAN512)", "18 MB", "mit",
-      "https://huggingface.co/cstr/MI-GAN-512-GGUF" },
+      "MI-GAN 512 inpainting, Places2 (f16, recommended; MIT; gated CRISPEMBED_MIGAN + CRISPEMBED_MIGAN512)", "18 MB",
+      "mit", "https://huggingface.co/cstr/MI-GAN-512-GGUF" },
     { "migan512-q8_0", "migan-512-places2-q8_0.gguf",
       "https://huggingface.co/cstr/MI-GAN-512-GGUF/resolve/e1481f21784f99ec9d53ee935b978264be36abbb/"
       "migan-512-places2-q8_0.gguf",
@@ -1767,7 +1841,7 @@ static const ModelEntry k_registry[] = {
     { "migan512-q4_k", "migan-512-places2-q4_k.gguf",
       "https://huggingface.co/cstr/MI-GAN-512-GGUF/resolve/e1481f21784f99ec9d53ee935b978264be36abbb/"
       "migan-512-places2-q4_k.gguf",
-      "MI-GAN 512 inpainting, Places2 (q4_k; 0.9019 DBNet street crop; MIT; gated CRISPEMBED_MIGAN + "
+      "MI-GAN 512 inpainting, Places2 (q4_k EXPERIMENTAL; 0.9019 DBNet street crop; MIT; gated CRISPEMBED_MIGAN + "
       "CRISPEMBED_MIGAN512)",
       "11 MB", "mit", "https://huggingface.co/cstr/MI-GAN-512-GGUF" },
     { "moebius-f32", "moebius-f32.gguf",
@@ -1842,10 +1916,14 @@ static const ModelEntry k_registry[] = {
     // License: GOT-OCR2's decoder is Qwen1.5-0.5B (config + weight lineage), so the Tongyi Qianwen
     // RESEARCH LICENSE applies: non-commercial, and no use of the model or its outputs to improve
     // other LLMs. Engine gate CRISPEMBED_ACCEPT_TONGYI_QIANWEN_LICENSE=1.
-    { "got-ocr2", "got-ocr2-q4_k.gguf",
-      "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF/resolve/main/got-ocr2-q4_k.gguf",
-      "GOT-OCR2 document OCR (SAM-ViT-B + Qwen1.5-0.5B, 0.7B, text/LaTeX/tables; non-commercial)", "445 MB",
-      "tongyi-qianwen-research", "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF" },
+    // Default alias = the original-exact F16-r2 (owner decision 2026-11-07); the smaller Q4_K
+    // stays available as got-ocr2-q4_k-experimental.
+    { "got-ocr2", "got-ocr2-f16-r2.gguf",
+      "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF/resolve/c0f1aa7b5b52c15002e911d5d630e6d0dcb3ba8f/"
+      "got-ocr2-f16-r2.gguf",
+      "GOT-OCR2 document OCR, F16 token-exact (SAM-ViT-B + Qwen1.5-0.5B, 0.7B, text/LaTeX/tables; research/evaluation "
+      "only)",
+      "1.44 GB", "tongyi-qianwen-research", "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF" },
     // F16: the first upload (got-ocr2-f16.gguf, Hub 5a0b0a1adc) has an 8 MiB block of zero bytes
     // inside l.embed_tokens.weight and decodes "colorcolor..." on every backend; it is kept on the
     // Hub for provenance and superseded by this verified reconversion (stage cos 1.000000 x19 vs
@@ -2203,22 +2281,31 @@ static const ModelEntry k_registry[] = {
       "Fullstop punctuation restoration (XLM-R-large, q8_0 — exact HF parity)", "567 MB", "mit",
       "https://huggingface.co/cstr/fullstop-punc-multilang-GGUF" },
 
-    { "pcs", "pcs-xlmr-base-q4_k-imatrix.gguf",
+    // Default: Q4_K+imatrix with enc.0 and the truecase head at Q8_0. The all-4-bit
+    // q4_k-imatrix file (pcs-q4k-imatrix, the previous default) loses `I'm OK` -> `I'm oK`
+    // in exact arithmetic; this one keeps it (+0.688 vs -0.238, F32 +1.083) for +3.5 MB.
+    // See docs/pcs-quality-root-cause.md.
+    { "pcs", "pcs-xlmr-base-q4_k-mixed.gguf",
+      "https://huggingface.co/cstr/pcs-xlmr-base-GGUF/resolve/a685c2ead4c14a590ba657c1ea5eaa1b7da7f955/"
+      "pcs-xlmr-base-q4_k-mixed.gguf",
+      "PCS punct+caps+segmentation (XLM-R-base, Q4_K+imatrix, enc.0+truecase head Q8_0)", "167 MB", "apache-2.0",
+      "https://huggingface.co/cstr/pcs-xlmr-base-GGUF" },
+    { "pcs-q4k-imatrix", "pcs-xlmr-base-q4_k-imatrix.gguf",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF/resolve/main/pcs-xlmr-base-q4_k-imatrix.gguf",
-      "PCS punct+caps+segmentation (XLM-R-base, Q4_K+imatrix — 4.2x lower KL vs f32)", "163 MB", "mit",
+      "PCS punct+caps+segmentation (Q4_K+imatrix, previous default; one recorded casing loss)", "163 MB", "apache-2.0",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF" },
     { "pcs-iq4xs", "pcs-xlmr-base-iq4_xs.gguf",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF/resolve/main/pcs-xlmr-base-iq4_xs.gguf",
-      "PCS punct+caps+segmentation (IQ4_XS+imatrix)", "154 MB", "mit",
+      "PCS punct+caps+segmentation (IQ4_XS+imatrix)", "154 MB", "apache-2.0",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF" },
     { "pcs-q4k", "pcs-xlmr-base-q4_k.gguf",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF/resolve/main/pcs-xlmr-base-q4_k.gguf",
-      "PCS punct+caps+segmentation (Q4_K, no imatrix)", "163 MB", "mit",
+      "PCS punct+caps+segmentation (Q4_K, no imatrix)", "163 MB", "apache-2.0",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF" },
 
     { "pcs-q8", "pcs-xlmr-base-q8_0.gguf",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF/resolve/main/pcs-xlmr-base-q8_0.gguf",
-      "PCS punct+caps+segmentation (XLM-R-base, q8_0 — exact ONNX parity)", "287 MB", "mit",
+      "PCS punct+caps+segmentation (XLM-R-base, q8_0 — exact ONNX parity)", "287 MB", "apache-2.0",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF" },
 
     // Uni-MuMER handwritten math OCR (Qwen3-VL / Qwen2.5-VL fine-tunes)
@@ -2558,16 +2645,8 @@ bool accept_biometric_use(const char * model_label, bool accepted_flag) {
     return false;
 }
 
-static bool license_accepted(const char * spdx, const std::string & accepted_arg) {
-    auto matches = [&](const std::string & accepted) {
-        if (accepted.empty()) return false;
-        if (accepted == "all" || accepted == "*") return true;
-        return accepted == spdx;
-    };
-    if (matches(accepted_arg)) return true;
-    const char * env = std::getenv("CRISPEMBED_ACCEPT_LICENSE");
-    if (env && matches(env)) return true;
-    return false;
+static bool license_accepted(const char * spdx, const std::string & accepted_arg, bool allow_blanket_arg) {
+    return core_license::accepted(spdx, accepted_arg, allow_blanket_arg, core_env::value("CRISPEMBED_ACCEPT_LICENSE"));
 }
 
 // Install an entry's companion file (an mmproj vision tower, say) next to the
@@ -2599,28 +2678,55 @@ static bool ensure_companion(const ModelEntry * entry, const std::string & dir) 
     return true;
 }
 
+// Registry lookup shared by resolve_model and model_license_info, so the
+// licence an app shows is the licence of the entry resolve_model will fetch:
+// exact name or filename first, then the first substring match.
+static const ModelEntry * find_entry(const std::string & arg) {
+    for (const ModelEntry * e = k_registry; e->name; e++) {
+        if (arg == e->name || arg == e->filename) return e;
+    }
+    for (const ModelEntry * e = k_registry; e->name; e++) {
+        if (strstr(e->name, arg.c_str()) || strstr(e->filename, arg.c_str())) return e;
+    }
+    return nullptr;
+}
+
+static std::string resolve_model_impl(const std::string & arg, bool auto_download, const std::string & accepted_license,
+                                      bool allow_blanket);
+
 std::string resolve_model(const std::string & arg, bool auto_download, const std::string & accepted_license) {
+    return resolve_model_impl(arg, auto_download, accepted_license, true);
+}
+
+std::string resolve_model_accepting(const std::string & arg, bool auto_download, const std::string & accepted_spdx) {
+    if (accepted_spdx.empty() || core_license::is_blanket(accepted_spdx)) {
+        fprintf(stderr,
+                "error: crispembed_resolve_model_accepting needs one exact license tag, got '%s'.\n"
+                "       Blanket acceptance (\"all\", \"*\") is only available via --accept-license or\n"
+                "       CRISPEMBED_ACCEPT_LICENSE.\n",
+                accepted_spdx.c_str());
+        return "";
+    }
+    return resolve_model_impl(arg, auto_download, accepted_spdx, false);
+}
+
+int model_license_info(const std::string & arg, const char ** out_name, const char ** out_spdx,
+                       const char ** out_card_url, const char ** out_display_name) {
+    const ModelEntry * entry = arg.empty() ? nullptr : find_entry(arg);
+    if (out_name) *out_name = entry ? entry->name : nullptr;
+    if (out_spdx) *out_spdx = entry ? entry->license : nullptr;
+    if (out_card_url) *out_card_url = entry ? entry->model_card_url : nullptr;
+    if (out_display_name) *out_display_name = entry ? entry->desc : nullptr;
+    if (!entry) return -1;
+    return license_requires_acceptance(entry->license) ? 1 : 0;
+}
+
+static std::string resolve_model_impl(const std::string & arg, bool auto_download, const std::string & accepted_license,
+                                      bool allow_blanket) {
     // If it's already a file path, use it directly
     if (file_exists(arg)) return arg;
 
-    // Look up in registry
-    const ModelEntry * entry = nullptr;
-    for (const ModelEntry * e = k_registry; e->name; e++) {
-        if (arg == e->name || arg == e->filename) {
-            entry = e;
-            break;
-        }
-    }
-
-    // Fuzzy match: check if arg is a substring of any model name
-    if (!entry) {
-        for (const ModelEntry * e = k_registry; e->name; e++) {
-            if (strstr(e->name, arg.c_str()) || strstr(e->filename, arg.c_str())) {
-                entry = e;
-                break;
-            }
-        }
-    }
+    const ModelEntry * entry = find_entry(arg);
 
     if (!entry) {
         fprintf(stderr, "Unknown model: '%s'\n", arg.c_str());
@@ -2650,8 +2756,11 @@ std::string resolve_model(const std::string & arg, bool auto_download, const std
     }
 
     const bool restricted = license_requires_acceptance(entry->license);
-    const bool accepted = license_accepted(entry->license, accepted_license);
-    const bool is_tty = isatty(fileno(stdin));
+    const bool accepted = license_accepted(entry->license, accepted_license, allow_blanket);
+    // The per-call acceptance API (allow_blanket == false) never prompts: an
+    // app has already asked its user, and a mismatched tag must be refused
+    // the same way whether or not the host process happens to own a TTY.
+    const bool is_tty = allow_blanket && isatty(fileno(stdin));
 
     // Download flow:
     //   - For permissive licenses: existing behaviour (auto_download or
@@ -2813,3 +2922,33 @@ const char * get_passage_prefix(const char * model) {
 }
 
 } // namespace crispembed_mgr
+
+extern "C" int crispembed_get_model_download_info_v1(const char * exact_name, crispembed_model_download_info_v1 * out) {
+    if (!out) return -1;
+    *out = {};
+    if (!exact_name) return -1;
+
+    // This lookup only borrows static registry/hash entries. It deliberately
+    // does not call resolve_model(), which can use fuzzy matching, cache paths,
+    // license prompts and platform-specific download subprocesses.
+    for (const auto * entry = crispembed_mgr::k_registry; entry->name; ++entry) {
+        if (std::strcmp(exact_name, entry->name) != 0) continue;
+        out->name = entry->name;
+        out->license = entry->license;
+        out->model_card_url = entry->model_card_url;
+        out->requires_license_acceptance = crispembed_mgr::license_requires_acceptance(entry->license) ? 1 : 0;
+        out->primary.filename = entry->filename;
+        out->primary.url = entry->url;
+        if (entry->url) out->primary.sha256 = crispembed_mgr::model_pinned_sha256(entry->url);
+        if (entry->companion_file || entry->companion_url) {
+            out->has_companion = 1;
+            out->companion.filename = entry->companion_file;
+            out->companion.url = entry->companion_url;
+            if (entry->companion_url) {
+                out->companion.sha256 = crispembed_mgr::model_pinned_sha256(entry->companion_url);
+            }
+        }
+        return 1;
+    }
+    return 0;
+}

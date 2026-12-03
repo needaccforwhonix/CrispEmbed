@@ -16,6 +16,14 @@ on:
         type: boolean
         default: false
         description: 'Bounded unpublished CPU/mobile candidate; skip optional CUDA/Vulkan variants'
+      desktop_only:
+        type: boolean
+        default: false
+        description: 'Unpublished desktop archives only; skip separate Android/iOS build qualification'
+      runtime_source_commit:
+        type: string
+        default: ''
+        description: 'Required full immutable runtime commit for desktop_only; ignored in ordinary release modes'
 
 permissions:
   contents: write
@@ -159,9 +167,36 @@ jobs:
         if: matrix.container != ''
         run: git config --global --add safe.directory '*'
 
+      - name: Validate immutable desktop runtime source
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          [[ "$RUNTIME_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'desktop_only requires a full lowercase 40-hex runtime_source_commit' >&2
+            exit 1
+          }
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.desktop_only && inputs.runtime_source_commit || github.sha }}
           submodules: recursive
+      - name: Verify desktop runtime identity
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          python3 - <<'PYIDENTITY'
+          import json, os, subprocess
+          def git(*args): return subprocess.check_output(['git', *args], text=True).strip()
+          source = git('rev-parse', 'HEAD')
+          ggml = git('rev-parse', 'HEAD:ggml')
+          assert source == os.environ['RUNTIME_SOURCE_COMMIT'], 'Runtime checkout identity differs'
+          assert git('-C', 'ggml', 'rev-parse', 'HEAD') == ggml, 'ggml checkout identity differs'
+          print(json.dumps({'workflow_source_commit': os.environ['GITHUB_SHA'],
+                            'runtime_source_commit': source, 'ggml_commit': ggml}))
+          PYIDENTITY
 
       - name: Install build deps (Linux)
         # patchelf only — used at package time to rewrite RUNPATH to $ORIGIN.
@@ -255,7 +290,10 @@ jobs:
           mkdir -p pkg/include
           cp src/crispembed.h pkg/include/ 2>/dev/null || true
           cp ggml/include/*.h pkg/include/ 2>/dev/null || true
-          cp README.md LICENSE pkg/ 2>/dev/null || true
+          cp README.md LICENSE NOTICE.marker NOTICE.teleocr NOTICE.sheenbidi pkg/
+          cp models/licenses/apache-2.0/LICENSE pkg/Apache-2.0.txt
+          cp vendor/sheenbidi/LICENSE pkg/SheenBidi-LICENSE.txt
+          cp src/ocr_render.h pkg/include/
 
           # Patch RPATH so the tarball is self-contained. The build-tree
           # RPATH points at absolute paths on the GitHub runner (e.g.,
@@ -391,7 +429,11 @@ jobs:
           Get-ChildItem "ggml/include/*.h" -ErrorAction SilentlyContinue | ForEach-Object {
             Copy-Item $_.FullName pkg/include/
           }
-          Copy-Item README.md, LICENSE pkg/ -ErrorAction SilentlyContinue
+          Copy-Item README.md, LICENSE, NOTICE.marker, NOTICE.teleocr, NOTICE.sheenbidi pkg/ -ErrorAction Stop
+          Copy-Item models/licenses/apache-2.0/LICENSE pkg/Apache-2.0.txt -ErrorAction Stop
+          Copy-Item vendor/sheenbidi/LICENSE pkg/SheenBidi-LICENSE.txt -ErrorAction Stop
+          New-Item -ItemType Directory -Force -Path pkg/include | Out-Null
+          Copy-Item src/ocr_render.h pkg/include/ -ErrorAction Stop
           Compress-Archive -Path pkg/* -DestinationPath ${{ matrix.archive }}
 
       - name: Upload artifact
@@ -401,7 +443,7 @@ jobs:
           path: ${{ matrix.archive }}
 
       - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -419,13 +461,40 @@ jobs:
   build-linux-x86_64-cuda:
     if: github.event_name != 'workflow_dispatch' || !inputs.cpu_only
     name: Build linux-x86_64-cuda
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # CUDA 12.8 apt repo has no ubuntu2604 build; ubuntu-latest moved to 26.04
     env:
       CUDA_VERSION: "12.8.0"
     steps:
+      - name: Validate immutable desktop runtime source
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          [[ "$RUNTIME_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'desktop_only requires a full lowercase 40-hex runtime_source_commit' >&2
+            exit 1
+          }
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.desktop_only && inputs.runtime_source_commit || github.sha }}
           submodules: recursive
+      - name: Verify desktop runtime identity
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          python3 - <<'PYIDENTITY'
+          import json, os, subprocess
+          def git(*args): return subprocess.check_output(['git', *args], text=True).strip()
+          source = git('rev-parse', 'HEAD')
+          ggml = git('rev-parse', 'HEAD:ggml')
+          assert source == os.environ['RUNTIME_SOURCE_COMMIT'], 'Runtime checkout identity differs'
+          assert git('-C', 'ggml', 'rev-parse', 'HEAD') == ggml, 'ggml checkout identity differs'
+          print(json.dumps({'workflow_source_commit': os.environ['GITHUB_SHA'],
+                            'runtime_source_commit': source, 'ggml_commit': ggml}))
+          PYIDENTITY
 
       - name: Install patchelf
         run: sudo apt-get update && sudo apt-get install -y patchelf
@@ -442,6 +511,8 @@ jobs:
           non-cuda-sub-packages: '["libcublas-dev"]'
 
       - name: ccache
+        # A cache-restore/download hiccup must not sink a release build.
+        continue-on-error: true
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: linux-x86_64-cuda
@@ -515,7 +586,10 @@ jobs:
           mkdir -p pkg/include
           cp src/crispembed.h pkg/include/ 2>/dev/null || true
           cp ggml/include/*.h pkg/include/ 2>/dev/null || true
-          cp README.md LICENSE pkg/ 2>/dev/null || true
+          cp README.md LICENSE NOTICE.marker NOTICE.teleocr NOTICE.sheenbidi pkg/
+          cp models/licenses/apache-2.0/LICENSE pkg/Apache-2.0.txt
+          cp vendor/sheenbidi/LICENSE pkg/SheenBidi-LICENSE.txt
+          cp src/ocr_render.h pkg/include/
           # Patch RPATH so libggml-cuda.so finds its siblings without
           # LD_LIBRARY_PATH — in this (slim) archive the CUDA runtime itself
           # still comes from the host and resolves via the standard linker
@@ -642,7 +716,7 @@ jobs:
             crispembed-linux-x86_64-cuda-bundled.tar.gz
 
       - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -670,9 +744,36 @@ jobs:
     env:
       CUDA_VERSION: "12.8.0"
     steps:
+      - name: Validate immutable desktop runtime source
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          [[ "$RUNTIME_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'desktop_only requires a full lowercase 40-hex runtime_source_commit' >&2
+            exit 1
+          }
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.desktop_only && inputs.runtime_source_commit || github.sha }}
           submodules: recursive
+      - name: Verify desktop runtime identity
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          python3 - <<'PYIDENTITY'
+          import json, os, subprocess
+          def git(*args): return subprocess.check_output(['git', *args], text=True).strip()
+          source = git('rev-parse', 'HEAD')
+          ggml = git('rev-parse', 'HEAD:ggml')
+          assert source == os.environ['RUNTIME_SOURCE_COMMIT'], 'Runtime checkout identity differs'
+          assert git('-C', 'ggml', 'rev-parse', 'HEAD') == ggml, 'ggml checkout identity differs'
+          print(json.dumps({'workflow_source_commit': os.environ['GITHUB_SHA'],
+                            'runtime_source_commit': source, 'ggml_commit': ggml}))
+          PYIDENTITY
 
       - name: Install CUDA Toolkit ${{ env.CUDA_VERSION }}
         uses: Jimver/cuda-toolkit@v0.2.35
@@ -714,6 +815,8 @@ jobs:
       # the C++ and CUDA compilers. Release build = no PDBs, so ccache caches cl
       # cleanly.
       - name: ccache
+        # A cache-restore/download hiccup must not sink a release build.
+        continue-on-error: true
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: windows-x86_64-cuda
@@ -731,14 +834,19 @@ jobs:
       - name: Configure + build (Ninja)
         shell: pwsh
         run: |
+          # Without ccache (setup step failed), build uncached.
+          $launch = @()
+          if (Get-Command ccache -ErrorAction SilentlyContinue) {
+            $launch = @('-DCMAKE_C_COMPILER_LAUNCHER=ccache',
+                        '-DCMAKE_CXX_COMPILER_LAUNCHER=ccache',
+                        '-DCMAKE_CUDA_COMPILER_LAUNCHER=ccache')
+          }
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCRISPEMBED_BUILD_SHARED=ON `
             -DGGML_CUDA=ON `
             -DGGML_BLAS=OFF `
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache `
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache `
-            -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache `
+            @launch `
             -DCMAKE_CUDA_ARCHITECTURES="75-real;86-real;89-real;120-real;120-virtual" `
             -DGGML_NATIVE=OFF `
             -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
@@ -773,7 +881,11 @@ jobs:
           Get-ChildItem "ggml/include/*.h" | ForEach-Object {
               Copy-Item $_.FullName pkg/include/
           }
-          Copy-Item README.md, LICENSE pkg/ -ErrorAction SilentlyContinue
+          Copy-Item README.md, LICENSE, NOTICE.marker, NOTICE.teleocr, NOTICE.sheenbidi pkg/ -ErrorAction Stop
+          Copy-Item models/licenses/apache-2.0/LICENSE pkg/Apache-2.0.txt -ErrorAction Stop
+          Copy-Item vendor/sheenbidi/LICENSE pkg/SheenBidi-LICENSE.txt -ErrorAction Stop
+          New-Item -ItemType Directory -Force -Path pkg/include | Out-Null
+          Copy-Item src/ocr_render.h pkg/include/ -ErrorAction Stop
           Compress-Archive -Path pkg/* -DestinationPath crispembed-windows-x86_64-cuda.zip
 
       - name: Upload
@@ -783,7 +895,7 @@ jobs:
           path: crispembed-windows-x86_64-cuda.zip
 
       - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -800,9 +912,36 @@ jobs:
     name: Build windows-x86_64-vulkan
     runs-on: windows-latest
     steps:
+      - name: Validate immutable desktop runtime source
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          [[ "$RUNTIME_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'desktop_only requires a full lowercase 40-hex runtime_source_commit' >&2
+            exit 1
+          }
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.desktop_only && inputs.runtime_source_commit || github.sha }}
           submodules: recursive
+      - name: Verify desktop runtime identity
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          python3 - <<'PYIDENTITY'
+          import json, os, subprocess
+          def git(*args): return subprocess.check_output(['git', *args], text=True).strip()
+          source = git('rev-parse', 'HEAD')
+          ggml = git('rev-parse', 'HEAD:ggml')
+          assert source == os.environ['RUNTIME_SOURCE_COMMIT'], 'Runtime checkout identity differs'
+          assert git('-C', 'ggml', 'rev-parse', 'HEAD') == ggml, 'ggml checkout identity differs'
+          print(json.dumps({'workflow_source_commit': os.environ['GITHUB_SHA'],
+                            'runtime_source_commit': source, 'ggml_commit': ggml}))
+          PYIDENTITY
 
       - name: Install Vulkan SDK
         shell: pwsh
@@ -854,7 +993,11 @@ jobs:
           Get-ChildItem "ggml/include/*.h" | ForEach-Object {
               Copy-Item $_.FullName pkg/include/
           }
-          Copy-Item README.md, LICENSE pkg/ -ErrorAction SilentlyContinue
+          Copy-Item README.md, LICENSE, NOTICE.marker, NOTICE.teleocr, NOTICE.sheenbidi pkg/ -ErrorAction Stop
+          Copy-Item models/licenses/apache-2.0/LICENSE pkg/Apache-2.0.txt -ErrorAction Stop
+          Copy-Item vendor/sheenbidi/LICENSE pkg/SheenBidi-LICENSE.txt -ErrorAction Stop
+          New-Item -ItemType Directory -Force -Path pkg/include | Out-Null
+          Copy-Item src/ocr_render.h pkg/include/ -ErrorAction Stop
           Compress-Archive -Path pkg/* -DestinationPath crispembed-windows-x86_64-vulkan.zip
 
       - name: Upload
@@ -864,7 +1007,7 @@ jobs:
           path: crispembed-windows-x86_64-vulkan.zip
 
       - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -874,6 +1017,7 @@ jobs:
           files: crispembed-windows-x86_64-vulkan.zip
 
   build-android:
+    if: github.event_name != 'workflow_dispatch' || !inputs.desktop_only
     name: Build android-${{ matrix.abi }}
     runs-on: ubuntu-latest
     strategy:
@@ -896,7 +1040,13 @@ jobs:
           # Only the shared lib the plugin needs — not the (host-only) test exes.
           cmake --build build --target crispembed-shared -j4
       - name: Package
-        run: tar -czf crispembed-android-${{ matrix.abi }}.tar.gz -C build libcrispembed.so
+        run: |
+          mkdir -p android-package
+          cp -L build/libcrispembed.so android-package/libcrispembed.so
+          cp LICENSE NOTICE.marker NOTICE.teleocr NOTICE.sheenbidi android-package/
+          cp models/licenses/apache-2.0/LICENSE android-package/Apache-2.0.txt
+          cp vendor/sheenbidi/LICENSE android-package/SheenBidi-LICENSE.txt
+          tar -czf crispembed-android-${{ matrix.abi }}.tar.gz -C android-package .
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -904,7 +1054,7 @@ jobs:
           path: crispembed-android-${{ matrix.abi }}.tar.gz
 
       - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -914,6 +1064,7 @@ jobs:
           files: crispembed-android-${{ matrix.abi }}.tar.gz
 
   build-ios:
+    if: github.event_name != 'workflow_dispatch' || !inputs.desktop_only
     name: Build ios-arm64
     runs-on: macos-latest
     steps:
@@ -949,7 +1100,10 @@ jobs:
           assert len(archives)==len(set(archives))
           subprocess.run(['xcrun','libtool','-static','-o','ios-package/libcrispembed-static.a',*map(str,archives)],check=True)
           PYCODE
-          tar -czf crispembed-ios-arm64.tar.gz -C ios-package libcrispembed-static.a
+          cp LICENSE NOTICE.marker NOTICE.teleocr NOTICE.sheenbidi ios-package/
+          cp models/licenses/apache-2.0/LICENSE ios-package/Apache-2.0.txt
+          cp vendor/sheenbidi/LICENSE ios-package/SheenBidi-LICENSE.txt
+          tar -czf crispembed-ios-arm64.tar.gz -C ios-package .
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
@@ -957,7 +1111,7 @@ jobs:
           path: crispembed-ios-arm64.tar.gz
 
       - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -986,6 +1140,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate immutable desktop runtime source
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        shell: bash
+        env:
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        run: |
+          [[ "$RUNTIME_SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'desktop_only requires a full lowercase 40-hex runtime_source_commit' >&2
+            exit 1
+          }
+      - name: Check out immutable desktop runtime for manifest provenance
+        if: github.event_name == 'workflow_dispatch' && inputs.desktop_only
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.runtime_source_commit }}
+          path: runtime-source
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -993,7 +1164,21 @@ jobs:
 
       - name: Hash complete dry-run candidate archives and members
         if: github.event_name == 'workflow_dispatch'
-        run: python3 tools/successor_asset_manifest.py --root dist --kind native --output successor-native-manifest.json
+        env:
+          DESKTOP_ONLY: ${{ inputs.desktop_only }}
+          RUNTIME_SOURCE_COMMIT: ${{ inputs.runtime_source_commit }}
+        shell: bash
+        run: |
+          scope=full
+          source_root=.
+          if [[ "$DESKTOP_ONLY" == true ]]; then
+            scope=desktop
+            source_root=runtime-source
+            [[ "$(git -C runtime-source rev-parse HEAD)" == "$RUNTIME_SOURCE_COMMIT" ]]
+            [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          fi
+          python3 tools/successor_asset_manifest.py --root dist --kind native --scope "$scope" \
+            --source-root "$source_root" --workflow-source-root . --output successor-native-manifest.json
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
@@ -1006,7 +1191,7 @@ jobs:
         # Tag pushes only. A workflow_dispatch dry run must never publish —
         # github.ref_name is the BRANCH there, so without this it would cut a
         # release named after the branch.
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && !(github.event_name == 'workflow_dispatch' && inputs.desktop_only)
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}

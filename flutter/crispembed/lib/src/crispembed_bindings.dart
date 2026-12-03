@@ -80,6 +80,24 @@ typedef CrispembedResolveModelNative = Pointer<Utf8> Function(
 typedef CrispembedResolveModel = Pointer<Utf8> Function(
     Pointer<Utf8> arg, int autoDownload);
 
+typedef CrispembedResolveModelAcceptingNative = Pointer<Utf8> Function(
+    Pointer<Utf8> arg, Int32 autoDownload, Pointer<Utf8> acceptedSpdx);
+typedef CrispembedResolveModelAccepting = Pointer<Utf8> Function(
+    Pointer<Utf8> arg, int autoDownload, Pointer<Utf8> acceptedSpdx);
+
+typedef CrispembedModelLicenseInfoNative = Int32 Function(
+    Pointer<Utf8> name,
+    Pointer<Pointer<Utf8>> outName,
+    Pointer<Pointer<Utf8>> outSpdx,
+    Pointer<Pointer<Utf8>> outCardUrl,
+    Pointer<Pointer<Utf8>> outDisplayName);
+typedef CrispembedModelLicenseInfo = int Function(
+    Pointer<Utf8> name,
+    Pointer<Pointer<Utf8>> outName,
+    Pointer<Pointer<Utf8>> outSpdx,
+    Pointer<Pointer<Utf8>> outCardUrl,
+    Pointer<Pointer<Utf8>> outDisplayName);
+
 typedef CrispembedPrefixNative = Pointer<Utf8> Function(
     Pointer<Utf8> modelName);
 typedef CrispembedPrefix = Pointer<Utf8> Function(Pointer<Utf8> modelName);
@@ -493,6 +511,11 @@ typedef CrispembedOcrPipelineRunDart = Pointer<Void> Function(
 typedef CrispembedOcrPipelineFreeNative = Void Function(Pointer<Void> ctx);
 typedef CrispembedOcrPipelineFreeDart = void Function(Pointer<Void> ctx);
 
+typedef CrispembedOcrPipelineReviewNative = Pointer<Utf8> Function(
+    Pointer<Void> ctx, Pointer<Int32> outLength);
+typedef CrispembedOcrPipelineReviewDart = Pointer<Utf8> Function(
+    Pointer<Void> ctx, Pointer<Int32> outLength);
+
 typedef CrispembedOcrPipelineDefaultsNative = Void Function(
     Pointer<Void> outParams);
 typedef CrispembedOcrPipelineDefaultsDart = void Function(
@@ -540,6 +563,9 @@ typedef CrispembedCcDetectNative = Pointer<Void> Function(
 typedef CrispembedCcDetectDart = Pointer<Void> Function(
     Pointer<Uint8> gray, int w, int h, Pointer<Int32> outN);
 
+typedef CrispembedCcDetectFreeNative = Void Function(Pointer<Void> results);
+typedef CrispembedCcDetectFreeDart = void Function(Pointer<Void> results);
+
 // --- OCR Rendering ---
 typedef CrispembedOcrRenderNative = Pointer<Utf8> Function(
     Pointer<Void> results,
@@ -549,6 +575,9 @@ typedef CrispembedOcrRenderNative = Pointer<Utf8> Function(
     Pointer<Utf8> format);
 typedef CrispembedOcrRenderDart = Pointer<Utf8> Function(Pointer<Void> results,
     int nResults, int pageWidth, int pageHeight, Pointer<Utf8> format);
+
+typedef CrispembedOcrRenderFreeNative = Void Function(Pointer<Utf8> output);
+typedef CrispembedOcrRenderFreeDart = void Function(Pointer<Utf8> output);
 
 // --- Punctuation Restoration ---
 typedef CrispembedPunctInitNative = Pointer<Void> Function(

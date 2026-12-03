@@ -9,6 +9,7 @@
 #include "core/gpu_backend_pref.h"
 #include "crispembed_diff.h"
 #include "core/env_gate.h"
+#include "core/ctc_probability.h"
 
 #include <algorithm>
 #include <chrono>
@@ -60,6 +61,7 @@ struct pp_graph_state {
     ggml_backend_t backend = nullptr;
     ggml_backend_t cpu_backend = nullptr;
     ggml_backend_sched_t sched = nullptr;
+    ggml_gallocr_t ordered_alloc = nullptr;
     ggml_context * graph_ctx = nullptr;
     ggml_cgraph * graph = nullptr;
     ggml_tensor * input = nullptr;
@@ -399,7 +401,9 @@ static bool map_model(ppocrv6_ocr_context * c) {
             int out = widths[si];
             pp_block b;
             const bool down = bi == 0 && (si == 2 || si == 3);
-            b.dw = conv(m, q + ".dw", in, in, 3, down ? 2 : 1, in, down && !tiny ? 1 : 0);
+            // Both downsampling blocks use Paddle's (height, width) stride
+            // of (2, 1). The width axis becomes the CTC time sequence.
+            b.dw = conv(m, q + ".dw", in, in, 3, down ? 2 : 1, in, 1);
             b.cm1 = conv(m, q + ".cm1", in, in * 2, 1, 1);
             b.cm2 = conv(m, q + ".cm2", in * 2, out, 1, 1);
             b.se = get(m, q + ".se1.weight") != nullptr;
@@ -611,10 +615,8 @@ static ggml_tensor * pp_graph_conv(ppocrv6_ocr_context * c, ggml_context * g, gg
             fprintf(stderr, "ppocrv6 graph resident conv allocation failed\n");
         return nullptr;
     }
-    // Keep the generic depthwise im2col path here: it supports the explicit
-    // [W,H,C] graph layout on both CPU and accelerator backends. The direct
-    // depthwise kernel was tested but did not improve parity and remains out
-    // of the accepted path until its layout contract is independently gated.
+    // The generic depthwise im2col path supports the [W,H,C] graph layout
+    // on CPU and on accelerators that accept its matrix product.
     // ggml names the spatial arguments x/y ([W,H]); pp_conv stores them as
     // height/width to match the scalar reference.
     // GGML_OP_CONV_2D (direct convolution, no materialized im2col) has a
@@ -624,9 +626,17 @@ static ggml_tensor * pp_graph_conv(ppocrv6_ocr_context * c, ggml_context * g, gg
     // requires F32 input and contiguous F16/F32 kernel (both true here).
     static const bool conv_direct =
         core_env::on("CRISPEMBED_PPOCRV6_CONV_DIRECT") && !ggml_backend_is_cpu(c->graph.backend);
-    ggml_tensor * y = dw ? ggml_conv_2d_dw(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1)
-                         : (conv_direct ? ggml_conv_2d_direct(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1)
-                                        : ggml_conv_2d(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1));
+    ggml_tensor * y;
+    if (dw) {
+        // The generic depthwise convolution broadcasts its kernel across
+        // dimension 3 in MUL_MAT, which Vulkan does not support.
+        y = c->graph.ordered_alloc && x->ne[3] > 1
+                ? ggml_conv_2d_dw_direct(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1)
+                : ggml_conv_2d_dw(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1);
+    } else {
+        y = conv_direct ? ggml_conv_2d_direct(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1)
+                        : ggml_conv_2d(g, w, x, p.stride_w, p.stride_h, p.pad_w, p.pad_h, 1, 1);
+    }
     if (p.b) {
         ggml_tensor * b = pp_graph_resident(c, p.b, GGML_TYPE_F32, p.out_ch, 1, 1, 1);
         if (!b) return nullptr;
@@ -735,6 +745,23 @@ static bool pp_graph_enabled() {
     return !off;
 }
 
+static bool pp_graph_allocate(pp_graph_state & state) {
+    if (state.ordered_alloc) {
+        for (int i = 0; i < ggml_graph_n_nodes(state.graph); ++i) {
+            const auto * node = ggml_graph_node(state.graph, i);
+            if (!ggml_backend_supports_op(state.backend, node)) {
+                if (core_env::on("CRISPEMBED_PPOCRV6_GRAPH_BENCH"))
+                    fprintf(stderr, "[ppocrv6-graph-bench] backend=%s unsupported_op=%s\n",
+                            ggml_backend_name(state.backend), ggml_op_name(node->op));
+                return false;
+            }
+        }
+        return ggml_gallocr_alloc_graph(state.ordered_alloc, state.graph);
+    }
+    ggml_backend_sched_reset(state.sched);
+    return ggml_backend_sched_alloc_graph(state.sched, state.graph);
+}
+
 static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
     batch = std::max(1, batch);
     if (c->graph.attempted && c->graph.width == width && c->graph.batch == batch) return c->graph.ready;
@@ -750,15 +777,18 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
         c->graph.resident_ctxs.clear();
         c->graph.resident.clear();
         c->graph.debug_taps.clear();
+        if (c->graph.ordered_alloc) ggml_gallocr_free(c->graph.ordered_alloc);
         if (c->graph.sched) ggml_backend_sched_free(c->graph.sched);
         if (c->graph.cpu_backend) ggml_backend_free(c->graph.cpu_backend);
         if (c->graph.graph_ctx) ggml_free(c->graph.graph_ctx);
         c->graph.sched = nullptr;
+        c->graph.ordered_alloc = nullptr;
         c->graph.cpu_backend = nullptr;
         c->graph.graph_ctx = nullptr;
         c->graph.graph = nullptr;
         c->graph.input = nullptr;
         c->graph.output = nullptr;
+        c->graph.svtr_skip = nullptr;
         c->graph.attempted = false;
         c->graph.ready = false;
         c->graph.allocated = false;
@@ -771,7 +801,14 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
     if (!pp_graph_enabled()) return false;
     c->graph.backend = c->backend;
     if (!c->graph.backend) return false;
-    if (ggml_backend_is_cpu(c->graph.backend)) {
+    const auto device = ggml_backend_get_device(c->graph.backend);
+    const auto registry = device ? ggml_backend_dev_backend_reg(device) : nullptr;
+    if (registry && std::strcmp(ggml_backend_reg_name(registry), "Vulkan") == 0) {
+        // Vulkan's scheduler graph optimizer can change PP-OCRv6 output.
+        // Allocate and execute in builder order on this device. Unsupported
+        // shapes or operations still fall back to the scalar recognizer.
+        c->graph.ordered_alloc = ggml_gallocr_new(ggml_backend_get_default_buffer_type(c->graph.backend));
+    } else if (ggml_backend_is_cpu(c->graph.backend)) {
         ggml_backend_t backends[] = { c->graph.backend };
         c->graph.sched = ggml_backend_sched_new(backends, nullptr, 1, 4096, false, false);
     } else {
@@ -781,9 +818,9 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
         ggml_backend_t backends[] = { c->graph.backend, c->graph.cpu_backend };
         c->graph.sched = ggml_backend_sched_new(backends, nullptr, 2, 4096, false, false);
     }
-    if (!c->graph.sched) {
+    if (!c->graph.sched && !c->graph.ordered_alloc) {
         if (core_env::on("CRISPEMBED_PPOCRV6_GRAPH_DEBUG"))
-            fprintf(stderr, "ppocrv6 graph scheduler creation failed\n");
+            fprintf(stderr, "ppocrv6 graph allocator creation failed\n");
         return false;
     }
     constexpr int H = 48;
@@ -868,8 +905,7 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
         ggml_set_name(value, "ppocrv6_graph_output");
         ggml_set_output(value);
         ggml_build_forward_expand(c->graph.graph, value);
-        ggml_backend_sched_reset(c->graph.sched);
-        if (!ggml_backend_sched_alloc_graph(c->graph.sched, c->graph.graph)) return false;
+        if (!pp_graph_allocate(c->graph)) return false;
         c->graph.allocated = c->graph.ready = true;
         c->graph.width = width;
         c->graph.batch = batch;
@@ -906,8 +942,7 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
         ggml_set_name(x, "ppocrv6_graph_output");
         ggml_set_output(x);
         ggml_build_forward_expand(c->graph.graph, x);
-        ggml_backend_sched_reset(c->graph.sched);
-        if (!ggml_backend_sched_alloc_graph(c->graph.sched, c->graph.graph)) return false;
+        if (!pp_graph_allocate(c->graph)) return false;
         c->graph.allocated = c->graph.ready = true;
         c->graph.width = width;
         c->graph.batch = batch;
@@ -1029,8 +1064,7 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
             ggml_set_name(x, "ppocrv6_graph_output");
             ggml_set_output(x);
             ggml_build_forward_expand(c->graph.graph, x);
-            ggml_backend_sched_reset(c->graph.sched);
-            if (!ggml_backend_sched_alloc_graph(c->graph.sched, c->graph.graph)) return false;
+            if (!pp_graph_allocate(c->graph)) return false;
             c->graph.allocated = c->graph.ready = true;
             c->graph.width = width;
             c->graph.batch = batch;
@@ -1121,8 +1155,7 @@ static bool pp_graph_build(ppocrv6_ocr_context * c, int width, int batch = 1) {
     ggml_set_name(x, "ppocrv6_graph_output");
     ggml_set_output(x);
     ggml_build_forward_expand(c->graph.graph, x);
-    ggml_backend_sched_reset(c->graph.sched);
-    if (!ggml_backend_sched_alloc_graph(c->graph.sched, c->graph.graph)) {
+    if (!pp_graph_allocate(c->graph)) {
         if (core_env::on("CRISPEMBED_PPOCRV6_GRAPH_DEBUG")) fprintf(stderr, "ppocrv6 graph allocation failed\n");
         return false;
     }
@@ -1162,6 +1195,14 @@ static bool pp_graph_run_batch(ppocrv6_ocr_context * c, const std::vector<float>
                     (long long)ggml_nelements(c->graph.input));
         return false;
     }
+    const auto t_alloc0 = std::chrono::steady_clock::now();
+    // Keep the ordered Vulkan allocation and the static CPU allocation.
+    // Re-plan scheduled accelerator buffers before uploading the input.
+    if (!c->graph.allocated || (c->graph.sched && !ggml_backend_is_cpu(c->graph.backend))) {
+        c->graph.allocated = pp_graph_allocate(c->graph);
+        if (!c->graph.allocated) return false;
+    }
+    const auto t_alloc1 = std::chrono::steady_clock::now();
     const auto t_stage0 = std::chrono::steady_clock::now();
     std::vector<float> graph_input = input;
     ggml_backend_tensor_set(c->graph.input, graph_input.data(), 0, graph_input.size() * sizeof(float));
@@ -1173,24 +1214,10 @@ static bool pp_graph_run_batch(ppocrv6_ocr_context * c, const std::vector<float>
         fprintf(stderr, "[ppocrv6-graph-diff] staged-input cos=%.6f global=%.6f %s\n", report.cos_min,
                 report.cos_global, report.is_pass() ? "PASS" : "FAIL");
     }
-    // Reuse of mixed Metal/CPU scheduler allocations is unstable on the
-    // current pre-tensor Apple backend across repeated line crops. Rebuild
-    // the static allocation per crop until backend reuse is validated.
-    // This is a static-shape graph, so retain the scheduler allocation between
-    // crops. If a future dynamic-shape path invalidates it, it must clear
-    // `allocated` before reaching this function.
-    // The Apple backend can invalidate mixed graph allocations after a
-    // completed execution (especially when a width-keyed graph is invoked
-    // repeatedly). Re-plan Metal buffers per invocation; CPU safely reuses
-    // its static allocation.
-    const auto t_alloc0 = std::chrono::steady_clock::now();
-    if (!c->graph.allocated || !ggml_backend_is_cpu(c->graph.backend)) {
-        ggml_backend_sched_reset(c->graph.sched);
-        if (!ggml_backend_sched_alloc_graph(c->graph.sched, c->graph.graph)) return false;
-        c->graph.allocated = true;
-    }
     const auto started = std::chrono::steady_clock::now();
-    if (ggml_backend_sched_graph_compute(c->graph.sched, c->graph.graph) != GGML_STATUS_SUCCESS) return false;
+    const auto status = c->graph.ordered_alloc ? ggml_backend_graph_compute(c->graph.backend, c->graph.graph)
+                                               : ggml_backend_sched_graph_compute(c->graph.sched, c->graph.graph);
+    if (status != GGML_STATUS_SUCCESS) return false;
     const auto finished = std::chrono::steady_clock::now();
     output.resize(ggml_nelements(c->graph.output));
     ggml_backend_tensor_get(c->graph.output, output.data(), 0, output.size() * sizeof(float));
@@ -1273,7 +1300,7 @@ static bool pp_graph_run_batch(ppocrv6_ocr_context * c, const std::vector<float>
                 "[ppocrv6-graph-bench] backend=%s graph_ms=%.3f stage_ms=%.3f alloc_ms=%.3f readback_ms=%.3f "
                 "readback_mb=%.1f output=%dx%d\n",
                 ggml_backend_name(c->graph.backend), ms(started, finished), ms(t_stage0, t_stage1),
-                ms(t_alloc0, started), ms(finished, t_readback1),
+                ms(t_alloc0, t_alloc1), ms(finished, t_readback1),
                 (double)(output.size() + c->graph.svtr_skip_host.size()) * sizeof(float) / (1024.0 * 1024.0), w, h);
     }
     return true;
@@ -1360,7 +1387,8 @@ static int resize_normalize(const uint8_t * px, int w, int h, int ch, std::vecto
 }
 
 static const char * recognize_svtr(ppocrv6_ocr_context * c, std::vector<float> & x, int h, int w, int * out_len,
-                                   bool prefix_encoded = false, bool decoder_encoded = false) {
+                                   bool prefix_encoded = false, bool decoder_encoded = false,
+                                   float * mean_confidence = nullptr) {
     const int in_ch = c->stages.back().back().cm2.out_ch;
     int ow = 0;
     std::vector<float> tok;
@@ -1475,12 +1503,15 @@ static const char * recognize_svtr(ppocrv6_ocr_context * c, std::vector<float> &
     c->result.clear();
     int last = -1;
     std::vector<float> logits((size_t)ow * c->vocab_size);
+    core_ctc::probability_mean probability(mean_confidence, c->vocab_size, c->vocab.size());
     for (int t = 0; t < ow; ++t) {
         linear_cpu(tok.data() + (size_t)t * c->hidden, logits.data() + (size_t)t * c->vocab_size, c->hidden,
                    c->vocab_size, c->svtr_head_wf.data(), c->svtr_head_bf.data());
         int best = int(std::max_element(logits.begin() + (size_t)t * c->vocab_size,
                                         logits.begin() + (size_t)(t + 1) * c->vocab_size) -
                        (logits.begin() + (size_t)t * c->vocab_size));
+        probability.observe(logits.data() + (size_t)t * c->vocab_size, best,
+                            best > 0 && best != last && best - 1 < (int)c->vocab.size());
         if (best > 0 && best != last && best - 1 < (int)c->vocab.size()) c->result += c->vocab[best - 1];
         last = best;
     }
@@ -1490,12 +1521,13 @@ static const char * recognize_svtr(ppocrv6_ocr_context * c, std::vector<float> &
                 std::sqrt(std::inner_product(logits.begin(), logits.end(), logits.begin(), 0.0)),
                 r.is_pass() ? "PASS" : "FAIL");
     }
+    probability.finish();
     if (out_len) *out_len = (int)c->result.size();
     return c->result.c_str();
 }
 
 static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<float> & input, int * out_len,
-                                   int input_w) {
+                                   int input_w, float * mean_confidence = nullptr) {
     // O7 adoption (issue #45): the medium/large recognizer has no GGML graph
     // (`graph unavailable large_stem=1`), so every crop runs these scalar
     // reference convs — adopt the R6 im2col+mk consume like ppocrv6_det did.
@@ -1519,8 +1551,9 @@ static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<fl
             fprintf(stderr, "[ppocrv6-graph-decode] t=%d best=%d value=%.7g blank=%.7g\n", t, best, row[best], row[0]);
         }
     }
-    const bool graph_accept =
-        c->graph_accept_override >= 0 ? c->graph_accept_override != 0 : core_env::on("CRISPEMBED_PPOCRV6_GRAPH_ACCEPT");
+    const bool graph_accept = c->graph_accept_override >= 0
+                                  ? c->graph_accept_override != 0
+                                  : c->graph.ordered_alloc || core_env::on("CRISPEMBED_PPOCRV6_GRAPH_ACCEPT");
     if (graph_done && c->graph.logits_output && !graph_accept) {
         fprintf(stderr, "ppocrv6: recognizer graph is diagnostic-only; using CPU reference\n");
         graph_done = false;
@@ -1533,12 +1566,15 @@ static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<fl
             const int classes = w;
             c->result.clear();
             int last = -1;
+            core_ctc::probability_mean probability(mean_confidence, classes, c->vocab.size());
             for (int t = 0; t < tokens; ++t) {
                 const float * row = graph_out.data() + (size_t)t * classes;
                 const int best = int(std::max_element(row, row + classes) - row);
+                probability.observe(row, best, best > 0 && best != last && best - 1 < (int)c->vocab.size());
                 if (best > 0 && best != last && best - 1 < (int)c->vocab.size()) c->result += c->vocab[best - 1];
                 last = best;
             }
+            probability.finish();
             if (out_len) *out_len = (int)c->result.size();
             return c->result.c_str();
         }
@@ -1657,7 +1693,8 @@ static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<fl
             }
         }
     if (c->large_stem)
-        return recognize_svtr(c, x, h, w, out_len, c->graph.svtr_prefix_output, c->graph.svtr_decoder_output);
+        return recognize_svtr(c, x, h, w, out_len, graph_done && c->graph.svtr_prefix_output,
+                              graph_done && c->graph.svtr_decoder_output, mean_confidence);
     if (core_env::on("CRISPEMBED_PPOCRV6_GRAPH_DEBUG"))
         fprintf(stderr, "[ppocrv6-cpu-tap] backbone shape=%dx%d first=%.7g %.7g %.7g %.7g\n", h, w,
                 x.size() > 0 ? x[0] : 0.0f, x.size() > 1 ? x[1] : 0.0f, x.size() > 2 ? x[2] : 0.0f,
@@ -1732,6 +1769,7 @@ static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<fl
     c->result.clear();
     std::vector<float> all_logits;
     all_logits.reserve((size_t)pw * c->vocab_size);
+    core_ctc::probability_mean probability(mean_confidence, c->vocab_size, c->vocab.size());
     int last = -1;
     for (int t = 0; t < pw; ++t) {
         std::vector<float> hidden(c->hidden), logits(c->vocab_size);
@@ -1740,6 +1778,7 @@ static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<fl
         linear_cpu(hidden.data(), logits.data(), c->hidden, c->vocab_size, c->fc2_wf.data(), c->fc2_bf.data());
         all_logits.insert(all_logits.end(), logits.begin(), logits.end());
         int best = int(std::max_element(logits.begin(), logits.end()) - logits.begin());
+        probability.observe(logits.data(), best, best > 0 && best != last && best - 1 < (int)c->vocab.size());
         if (best > 0 && best != last && best - 1 < (int)c->vocab.size()) c->result += c->vocab[best - 1];
         last = best;
     }
@@ -1766,6 +1805,7 @@ static const char * recognize_nchw(ppocrv6_ocr_context * c, const std::vector<fl
                                              c->diff->get_f32("ppocrv6.logits").first, 0.0)),
                 r.is_pass() ? "PASS" : "FAIL");
     }
+    probability.finish();
     if (out_len) *out_len = (int)c->result.size();
     return c->result.c_str();
 }
@@ -1817,6 +1857,7 @@ extern "C" ppocrv6_ocr_context * ppocrv6_ocr_init(const char * path, int n_threa
 
 extern "C" void ppocrv6_ocr_free(ppocrv6_ocr_context * c) {
     if (!c) return;
+    if (c->graph.ordered_alloc) ggml_gallocr_free(c->graph.ordered_alloc);
     for (auto * buf : c->graph.resident_bufs)
         if (buf) ggml_backend_buffer_free(buf);
     for (auto * ctx : c->graph.resident_ctxs)
@@ -1834,8 +1875,9 @@ extern "C" void ppocrv6_ocr_set_graph_accept(ppocrv6_ocr_context * c, int accept
     if (c) c->graph_accept_override = accept < 0 ? -1 : (accept != 0 ? 1 : 0);
 }
 
-extern "C" const char * ppocrv6_ocr_recognize_raw(ppocrv6_ocr_context * c, const uint8_t * px, int w, int h, int ch,
-                                                  int * out_len) {
+static const char * recognize_raw_impl(ppocrv6_ocr_context * c, const uint8_t * px, int w, int h, int ch, int * out_len,
+                                       float * mean_confidence) {
+    if (mean_confidence) *mean_confidence = -1.0f;
     if (!c || !px || w <= 0 || h <= 0 || (ch != 1 && ch != 3 && ch != 4)) return nullptr;
     std::vector<float> input;
     const int input_w = resize_normalize(px, w, h, ch, input);
@@ -1845,12 +1887,24 @@ extern "C" const char * ppocrv6_ocr_recognize_raw(ppocrv6_ocr_context * c, const
                 std::sqrt(std::inner_product(input.begin(), input.end(), input.begin(), 0.0)),
                 r.is_pass() ? "PASS" : "FAIL");
     }
-    return recognize_nchw(c, input, out_len, input_w);
+    return recognize_nchw(c, input, out_len, input_w, mean_confidence);
 }
 
-extern "C" int ppocrv6_ocr_recognize_raw_batch(ppocrv6_ocr_context * c, const uint8_t * const * pixels,
-                                               const int * widths, const int * heights, const int * channels, int count,
-                                               char * const * outputs, const int * capacities, int * lengths) {
+extern "C" const char * ppocrv6_ocr_recognize_raw(ppocrv6_ocr_context * c, const uint8_t * px, int w, int h, int ch,
+                                                  int * out_len) {
+    return recognize_raw_impl(c, px, w, h, ch, out_len, nullptr);
+}
+
+extern "C" const char * ppocrv6_ocr_recognize_raw_with_confidence(ppocrv6_ocr_context * c, const uint8_t * px, int w,
+                                                                  int h, int ch, int * out_len,
+                                                                  float * mean_confidence) {
+    return recognize_raw_impl(c, px, w, h, ch, out_len, mean_confidence);
+}
+
+static int recognize_raw_batch_impl(ppocrv6_ocr_context * c, const uint8_t * const * pixels, const int * widths,
+                                    const int * heights, const int * channels, int count, char * const * outputs,
+                                    const int * capacities, int * lengths, float * mean_confidences) {
+    if (mean_confidences && count > 0) std::fill_n(mean_confidences, count, -1.0f);
     if (!c || !pixels || !widths || !heights || !channels || !outputs || !capacities || !lengths || count < 0) return 0;
     std::vector<int> order((size_t)count);
     for (int i = 0; i < count; ++i) {
@@ -1884,15 +1938,18 @@ extern "C" int ppocrv6_ocr_recognize_raw_batch(ppocrv6_ocr_context * c, const ui
         lengths[i] = copied;
         return true;
     };
-    auto graph_text = [&](const float * logits, int tokens, int classes) {
+    auto graph_text = [&](const float * logits, int tokens, int classes, float * mean_confidence) {
         std::string text;
         int last = -1;
+        core_ctc::probability_mean probability(mean_confidence, classes, c->vocab.size());
         for (int t = 0; t < tokens; ++t) {
             const float * row = logits + (size_t)t * classes;
             const int best = int(std::max_element(row, row + classes) - row);
+            probability.observe(row, best, best > 0 && best != last && best - 1 < (int)c->vocab.size());
             if (best > 0 && best != last && best - 1 < (int)c->vocab.size()) text += c->vocab[best - 1];
             last = best;
         }
+        probability.finish();
         return text;
     };
     // The fused batch graph is the DEFAULT since 2026-08-04. History: the
@@ -1964,6 +2021,8 @@ extern "C" int ppocrv6_ocr_recognize_raw_batch(ppocrv6_ocr_context * c, const ui
                 std::string text;
                 int len = 0;
                 bool valid = false;
+                float mean_confidence = -1.0f;
+                float * mean = mean_confidences ? &mean_confidence : nullptr;
                 if (fused && c->graph.svtr_prefix_output && !c->graph.logits_output) {
                     // Hybrid lane: the graph returned the tokenization output
                     // [hidden, tokens] per item; run the scalar SVTR decoder +
@@ -1975,7 +2034,7 @@ extern "C" int ppocrv6_ocr_recognize_raw_batch(ppocrv6_ocr_context * c, const ui
                     std::vector<float> all_skip = std::move(c->graph.svtr_skip_host);
                     c->graph.svtr_skip_host.assign(all_skip.begin() + stride * member,
                                                    all_skip.begin() + stride * (member + 1));
-                    const char * decoded = recognize_svtr(c, item, tokens, classes, &len, true, false);
+                    const char * decoded = recognize_svtr(c, item, tokens, classes, &len, true, false, mean);
                     c->graph.svtr_skip_host = std::move(all_skip);
                     if (decoded) {
                         text.assign(decoded, (size_t)std::max(0, len));
@@ -1983,23 +2042,42 @@ extern "C" int ppocrv6_ocr_recognize_raw_batch(ppocrv6_ocr_context * c, const ui
                     }
                 } else if (fused) {
                     const size_t stride = (size_t)tokens * classes;
-                    text = graph_text(fused_output.data() + stride * member, tokens, classes);
+                    text = graph_text(fused_output.data() + stride * member, tokens, classes, mean);
                     len = (int)text.size();
                     valid = true;
                 } else {
                     const char * scalar =
-                        ppocrv6_ocr_recognize_raw(c, pixels[i], widths[i], heights[i], channels[i], &len);
+                        recognize_raw_impl(c, pixels[i], widths[i], heights[i], channels[i], &len, mean);
                     if (scalar) {
                         text.assign(scalar, (size_t)std::max(0, len));
                         valid = true;
                     }
                 }
-                if (valid && copy_output(i, text.c_str(), len)) ++completed;
+                if (valid && copy_output(i, text.c_str(), len)) {
+                    ++completed;
+                    // A full-sequence score must never describe a truncated output.
+                    if (mean_confidences && lengths[i] == len) mean_confidences[i] = mean_confidence;
+                }
             }
         }
         start = end;
     }
     return completed;
+}
+
+extern "C" int ppocrv6_ocr_recognize_raw_batch(ppocrv6_ocr_context * c, const uint8_t * const * pixels,
+                                               const int * widths, const int * heights, const int * channels, int count,
+                                               char * const * outputs, const int * capacities, int * lengths) {
+    return recognize_raw_batch_impl(c, pixels, widths, heights, channels, count, outputs, capacities, lengths, nullptr);
+}
+
+extern "C" int ppocrv6_ocr_recognize_raw_batch_with_confidence(ppocrv6_ocr_context * c, const uint8_t * const * pixels,
+                                                               const int * widths, const int * heights,
+                                                               const int * channels, int count, char * const * outputs,
+                                                               const int * capacities, int * lengths,
+                                                               float * mean_confidences) {
+    return recognize_raw_batch_impl(c, pixels, widths, heights, channels, count, outputs, capacities, lengths,
+                                    mean_confidences);
 }
 
 extern "C" const char * ppocrv6_ocr_recognize(ppocrv6_ocr_context * c, const float * px, int w, int h, int * out_len) {

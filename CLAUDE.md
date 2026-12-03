@@ -1,16 +1,12 @@
 # Agent handoff notes
 
-Start with [the current executable OCR qualification continuation](docs/ocr-qualification-2026-11-04.md),
-[current state](docs/current-state-and-next-steps.md) and PLAN's bounded-execution
-table. PR141 is merged (a50d976fc); the complete LightOn cache+epsilon panel
-passes all12 corrected decoded arms, and294 model-free controls/actual Apple
-builds pass. Completed/capped/negative evidence and remaining acceptance gates
-supersede older queued-language snapshots. Both correction gates stay default-off;
-next is separately closed paired CPU-default replay, then EOS and quantization.
-Native/WASM 0.17.15 is published from `d28ca2ea4`; application 0.17.12
-remains unchanged. [Release verification](tests/results/releases/v0.17.15.json)
-records the full candidate gates, all 16 assets and seven hosted native readbacks.
-No new model alias or broad quality qualification.
+Start with the [current cross-repository state](docs/current-state-and-next-steps.md),
+[executable next-agent handoff](docs/next-agent-handoff.md), and [PLAN](PLAN.md).
+The 3 December entry records published CrispEmbed v0.17.21, the repaired PCS
+mixed-precision default, PP-OCRv6 fixes, and current qualification lanes. Older
+12 November release/app-pin and unresolved-PCS statements are dated evidence.
+Historical negative gates remain source-bound; a published runtime or component
+result does not qualify every experimental model or upgrade an app automatically.
 
 [The 3 November handoff](docs/handoff-2026-11-03.md) remains the entry for the
 broader roadmap. PLAN contains open work; completed evidence belongs in HISTORY,
@@ -312,3 +308,23 @@ continuity and unchanged strict budgets. Historical guards remain strict when
 an explicit new source protocol is added.
 App stays on immutable0.17.12; no tag or qualified model alias follows from
 preparation, queued execution, or a component cosine.
+
+## Merge procedure (every agent, every repository)
+
+Never merge on a single poll or on `gh pr checks` output alone. Merge only the
+exact commit whose checks you watched:
+
+```bash
+python3 tools/ci/wait_required_checks.py --pr <N> [--repo owner/name] [--sha <reviewed head>]
+gh pr merge <N> --merge --match-head-commit <that sha>
+```
+
+The helper pins the head SHA, re-reads the PR head on every poll and before it
+exits (exit 3 if it moved), reads check runs, statuses and Actions workflow runs
+for that SHA only (a queued workflow may not have created any check run yet),
+treats queued/pending/cancelled/neutral as not green, waits a settle period for
+late workflows, and exits 0 only when every check is success or skipped.
+`--allow-stalled "<name>"` ignores a named check only while it is still pending,
+and only when the owner has accepted that job as stalled; say so in the PR.
+For a repository without the script, fetch it from this repository's
+`tools/ci/` and run it with `--repo`.
