@@ -210,6 +210,14 @@ class StatusTests(unittest.TestCase):
             self.assertIn("UNVERIFIED", summary.read_text())
             self.assertEqual(health.main(["--summary", str(summary)], api=FakeAPI()), 0)
 
+    def test_fork_workflow_context_still_reports_the_pinned_repository(self):
+        output = io.StringIO()
+        api = FakeAPI()
+        with contextlib.redirect_stdout(output), patch.dict(os.environ, {"GITHUB_REPOSITORY": "needaccforwhonix/CrispEmbed"}):
+            self.assertEqual(health.main([], api=api), 0)
+        self.assertIn(f'"repository": "{health.REPOSITORY}"', output.getvalue())
+        self.assertTrue(all(call == health.PREFIX or call.startswith(health.PREFIX + "/") for call in api.calls))
+
 
 class WorkflowTests(unittest.TestCase):
     def test_changes_run_only_offline_controls_and_live_jobs_remain_manual_or_scheduled(self):

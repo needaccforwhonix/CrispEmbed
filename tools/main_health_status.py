@@ -231,8 +231,6 @@ def main(argv=None, *, api=None):
     parser.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY"))
     args = parser.parse_args(argv)
     try:
-        if os.environ.get("GITHUB_REPOSITORY", REPOSITORY) != REPOSITORY:
-            raise Unverified("workflow context does not match the pinned repository")
         outcome = report(api or GitHub(os.environ.get("GH_TOKEN")))
     except Unverified as exc:
         outcome = {"repository": REPOSITORY, "captured_at": datetime.now(timezone.utc).isoformat(),
