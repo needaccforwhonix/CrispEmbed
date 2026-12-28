@@ -36,6 +36,79 @@ vision settings remain explicit; no default model, runtime release or app upgrad
 is activated. Development is0.17.13; the app stays on immutable0.17.12.
 [Full configuration, hashes and473-tensor header](../tests/results/qwen35-ocr/ovisocr2-source-contract.json).
 
+## Image size
+
+The reference processor smart-resizes every image to between 448² and 2880²
+pixels (up to about 32k patches of 16×16). Native vision is qualified only up to
+its patch bound: 1024 patches, or 2048 with `CRISPEMBED_OVISOCR2_LARGE_IMAGES=1`.
+When the reference size is over the bound, native inference reruns the
+processor's own smart-resize with `max_pixels` lowered to the bound and prints
+the original size, the reference size and the fitted size to stderr. This is a
+reported fit to a measured bound, not a silent shrink. `CRISPEMBED_OVISOCR2_NO_FIT=1`
+restores the rejection; its error names the largest size that fits.
+
+The bound rises only as far as measurements qualify it: device memory and time
+per patch count, and text parity against the reference at that patch count. An
+A4 page at the reference size is about 15k patches. Evidence so far:
+
+| Patch count | Native peak VRAM | Reference parity | Status |
+|---|---|---|---|
+| 1024 | 1847 MiB on the A1000 cutout run | The original F32 checkpoint repeated rows on the 900-patch crop. Current native F16 CPU returned four distinct rows with no duplicates. | Qualified bound |
+| 2048 | 2057 MiB on the A1000 cutout run | The original F32 checkpoint repeated rows on the 1936-patch crop. Current native F16 CPU returned six distinct rows with no duplicates. The independent 2048-patch numerical gate remains failed. | Opt-in (`_LARGE_IMAGES`) |
+| 4096 and up | Deferred | Reference CER pending | Unqualified |
+
+The [exact-cutout receipt](../tests/results/ovisocr2-original-crops-20261217.json)
+binds both original crops to their pixel hashes. The A1000 peaks and the
+current CPU text are from separate runs.
+
+Vision attention memory grows with the square of the patch count. With the
+`both` preset on a 4 GB RTX A1000 (Vulkan), the vision compute buffer was
+64.7 MiB at about 900 patches and 187.5 MiB at 1936 (KV cache 115 MiB; card peak
+1847 and 2057 MiB). That extrapolates to about 0.8 GB at 4096 patches and about
+11 GB at an A4 page's ~15k. Flash attention for this vision tower saves little
+at or below 2048 patches; it is deferred until the bound rises beyond about 4k.
+
+## Full-page upstream GPU reference (20 December 2026)
+
+The six-page panel's full-page OvisOCR2 score (18.28% mean / 72.5% max) measured
+the native forced fit to the ≤1024-patch bound, not the original model at full
+resolution. The matched-runtime
+[receipt](../tests/results/vlm-upstream-matched-20261220.json) records the
+pinned original on a Tesla T4: verified source/checkpoint (`cbdede82…`,
+checkpoint SHA-256 `92705602…`), the README-rendered prompt SHA-256, vLLM
+`0.22.1+cu129` with Triton GDN prefill, the README
+`SamplingParams(max_tokens=16384, temperature=0.0)`, and the README `parse()`
+postprocessing (`filter_imgtags=True` plus `_clean_truncated_repeats`).
+
+The unmodified README `LLM(...)` selected the default FLASHINFER backend on
+this T4/vLLM build and failed CUDA-graph warmup with
+`BatchPrefillWithPagedKVCache failed with error invalid argument`
+(`head_dim=256`). The recorded run therefore forces vLLM's own `TRITON_ATTN`
+backend while keeping every other README setting; vLLM also automatically
+casts bfloat16 to float16 on compute capability 7.5. The processor uses the
+README bounds `min_pixels=448²`, `max_pixels=2880²`, and all six pages are fed
+at their full reference grids (form `[1,186,120]` = 22,320 patches where the
+native panel fitted it to 912 patches; table/German/English 15,184 patches,
+Kafka 9,920, degraded 5,040).
+
+| Page | Native panel forced-fit CER | Upstream full-page 1024 cap | Upstream full-page official 16,384 cap |
+|---|---:|---:|---:|
+| English form | 72.50% (fitted 22,320→912) | 12.08% (1,024 tokens, length) | **1.88%** (1,119 tokens, stop) |
+| Degraded Fraktur | 28.25% | 12.58% (174 tokens, stop) | 12.58% (same 174-token output) |
+| Table | 2.63% | **0%** (473 tokens, stop) | **0%** (473 tokens, stop) |
+| German prose | 3.45% | **1.36%** (187 tokens, stop) | **1.36%** (187 tokens, stop) |
+| Kafka | 2.46% | **0.79%** (309 tokens, stop) | **0.79%** (309 tokens, stop) |
+| English prose | 0.37% | **0.37%** (159 tokens, stop) | **0.37%** (159 tokens, stop) |
+| Mean | 18.28% | 4.53% (max 12.58%) | **2.83%** (max 12.58%) |
+
+The full-page failure is therefore dominated by two pipeline limits: the
+forced patch fit and the 1,024-token cap. At full resolution with the official
+16,384 cap the original model misses the 3% gate only on the degraded scan
+(12.58%); form passes at 1.88%. The bounded ≤1024-patch CPU crop/region profile
+remains the only qualified full-gate profile; no default, alias or published
+artifact changed. A larger-page or tiled opt-in path and its numerical gate
+remain open.
+
 ## Using the qualified F16 alias
 
 Use a compatible development build containing merged PR79 and an image within the
@@ -101,10 +174,11 @@ original/cast tensor; its complete evidence is linked above.
    grids and image positions with the example overrides. The native frontend
    currently pins LightOn identity and uses its fixed prompt framing. Generalize
    only with separate pinned profiles and exact token/mask/Unicode controls.
-4. Native vision currently rejects more than1024 patches (roughly512² pixels),
-   below the upstream maximum. Establish a bounded supported resolution first;
-   report rejection explicitly. Increasing it needs separate memory/geometry and
-   long-page qualification; silently shrinking the upstream input is invalid.
+4. Native vision is qualified up to 1024 patches (roughly 512² pixels; 2048 with
+   `CRISPEMBED_OVISOCR2_LARGE_IMAGES=1`), below the upstream maximum. See
+   [Image size](#image-size): larger inputs are fitted to the bound and the fit is
+   reported. Raising the bound needs measured memory and reference parity; silent
+   shrinking stays invalid.
 5. Original parsing strips whitespace, optionally removes whole bbox-image-tag
    blocks (enabled by default), then cleans repetitive truncated tails. Preserve
    raw IDs/text/EOS/completion separately from rendered Markdown. Validate HTML

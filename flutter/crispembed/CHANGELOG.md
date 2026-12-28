@@ -1,3 +1,19 @@
+## Unreleased
+
+- Add `CrispEmbed.alignWords`: awesome-align and SimAlign word alignment. Needs
+  a native library newer than 0.17.22.
+- With such a library, texts with characters unknown to an XLM-R model (such as
+  multilingual-e5) and all texts with an MPNet model get other vectors than before,
+  equal to the original's. Recompute stored vectors of such texts.
+
+## 0.17.22
+
+- Add `CrispDocSplit`, `CrispOcrOrchestrator.setDocSplit`/`documents`/`resetPages`
+  and `CrispMarker.splitDocuments`: split a page stack into documents. Needs the
+  0.17.22 native library.
+- Native library update: ggml 1.0, corrected OCR defaults and load-time licence
+  checks for PosFormer and Transcoda. See the 0.17.22 release notes.
+
 ## 0.17.21
 
 - Restore PP-OCRv6 recognition on Vulkan for individual lines and batches.

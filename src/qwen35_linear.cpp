@@ -364,7 +364,7 @@ bool project_cpu(const std::vector<ggml_tensor *> & matrices, const float * hidd
         }
         stage.next(profile_event::project_graph);
         auto * result = ggml_mul_mat(ctx.get(), weight, input);
-        ggml_mul_mat_set_prec(result, GGML_PREC_F32);
+        ggml_prec_set_acc(result, GGML_PREC_F32);
         ggml_build_forward_expand(graph, result);
         results.push_back(result);
     }
@@ -526,18 +526,22 @@ bool linear_grouped_cpu(const linear_weights & weights, int key_heads, const flo
                         int threads, const float * conv_history, const float * state, projected_linear_outputs & output,
                         converted_weight_cache * weights_cache) {
     output = {};
-    if (!core_env::on("CRISPEMBED_QWEN35_OCR") || !core_env::on("CRISPEMBED_QWEN35_GDN_GROUPED_HEADS") || !hidden ||
-        key_heads < 1 || key_heads > 128 || batch < 1 || batch > 4 || tokens < 1 || tokens > 4096 || threads < 1 ||
-        threads > 256)
+    const bool dense_ocr = core_env::on("CRISPEMBED_MEDUSA_HTR") || core_env::on("CRISPEMBED_LECTOR_OCR");
+    if (!core_env::on("CRISPEMBED_QWEN35_OCR") ||
+        (!core_env::on("CRISPEMBED_QWEN35_GDN_GROUPED_HEADS") && !dense_ocr) || !hidden || key_heads < 1 ||
+        key_heads > 128 || batch < 1 || batch > 4 || tokens < 1 || tokens > 4096 || threads < 1 || threads > 256)
         return false;
     for (auto * tensor : { weights.qkv, weights.z, weights.a, weights.b, weights.out, weights.conv, weights.a_log,
                            weights.dt_bias, weights.norm }) {
         const bool projection = tensor == weights.qkv || tensor == weights.z || tensor == weights.a ||
                                 tensor == weights.b || tensor == weights.out;
-        const bool quant = projection && core_env::on("CRISPEMBED_LIGHTON4B_QUANT") && tensor &&
-                           (tensor->type == GGML_TYPE_Q8_0 || tensor->type == GGML_TYPE_Q4_K ||
-                            (tensor->type == GGML_TYPE_Q6_K && lighton4b_q6_enabled() &&
-                             core_env::on("CRISPEMBED_LIGHTON4B_NATIVE_CONTEXT"))) &&
+        const bool quant = projection && tensor &&
+                           ((core_env::on("CRISPEMBED_LIGHTON4B_QUANT") &&
+                             (tensor->type == GGML_TYPE_Q8_0 || tensor->type == GGML_TYPE_Q4_K ||
+                              (tensor->type == GGML_TYPE_Q6_K && lighton4b_q6_enabled() &&
+                               core_env::on("CRISPEMBED_LIGHTON4B_NATIVE_CONTEXT")))) ||
+                            (dense_ocr && (tensor->type == GGML_TYPE_Q8_0 || tensor->type == GGML_TYPE_Q4_K ||
+                                           tensor->type == GGML_TYPE_Q6_K))) &&
                            matrix_type_supported(tensor);
         if (!tensor || (!quant && tensor->type != GGML_TYPE_F32 && tensor->type != GGML_TYPE_F16) ||
             !ggml_is_contiguous(tensor))

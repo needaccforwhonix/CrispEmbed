@@ -19,3 +19,9 @@ export 'src/mineru.dart';
 export 'src/oxr.dart';
 export 'src/oxr_layout.dart';
 export 'src/marker.dart';
+export 'src/paddle_batch.dart';
+export 'src/diacritizer.dart'
+    show CrispDiacritizer, MarkedLetter, MarkedText, MarkedWord, MarkedWords;
+export 'src/doc_split.dart' show CrispDocSplit, SplitDocument;
+export 'src/word_align.dart'
+    show WordAlignMethod, WordAlignExtraction, WordAlignMatching, WordLink;

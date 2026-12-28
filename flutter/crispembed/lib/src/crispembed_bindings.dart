@@ -1305,7 +1305,7 @@ final class CrispembedOcrStageFFI extends Struct {
   @Int32()
   // 20=qwen35_ocr; 21=ovisocr2 (format2); 22=ovisocr3 (format3).
   // 23=minicpm_ocr; 24=teleocr (CRISPEMBED_TELEOCR), 25=mineru25_pro
-  // (CRISPEMBED_MINERU25_PRO), 26=oxr (CRISPEMBED_OXR), with explicit local models.
+  // (CRISPEMBED_MINERU25_PRO), 26=oxr (CRISPEMBED_OXR), 27=lector, with explicit local models.
   external int engine;
   external Pointer<Utf8> modelA;
   external Pointer<Utf8> modelB;
@@ -1440,3 +1440,23 @@ typedef CrispembedOcrConfidenceDart = Pointer<Float> Function(
     Pointer<Void>, Pointer<Int32>);
 typedef CrispembedOcrMeanNative = Float Function(Pointer<Void>);
 typedef CrispembedOcrMeanDart = double Function(Pointer<Void>);
+
+// Arabic document pipeline (optional native module).
+typedef ArabicInitNative = Pointer<Void> Function(
+    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>,
+    Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Size);
+typedef ArabicInit = Pointer<Void> Function(
+    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>,
+    Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int);
+typedef NlpInitNative = Pointer<Void> Function(
+    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>,
+    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Size);
+typedef NlpInit = Pointer<Void> Function(
+    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>,
+    Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int);
+typedef ArabicProcessNative = Pointer<Utf8> Function(
+    Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Size);
+typedef ArabicProcess = Pointer<Utf8> Function(
+    Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, int);
+typedef ArabicFreeNative = Void Function(Pointer<Void>);
+typedef ArabicFree = void Function(Pointer<Void>);

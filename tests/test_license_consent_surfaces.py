@@ -91,4 +91,42 @@ require(
 )
 require(".github/workflows/build.yml", ["./build/test-license-consent"])
 
+# Load-time acceptance: one rule (core/license_gate.h) behind every restricted
+# engine, exposed through the C API and the Rust/Python bindings.
+require(
+    "src/crispembed.h",
+    [
+        "CRISPEMBED_API int crispembed_accept_model_license(const char * spdx);",
+        "CRISPEMBED_API int crispembed_model_license_load_accepted(const char * spdx);",
+        "CRISPEMBED_API const char * crispembed_model_license_last_refusal(void);",
+    ],
+)
+require("src/core/license_gate.h", ["inline bool require_load(", "inline bool load_accepted("])
+for engine, tag in (
+    ("src/qwen2vl_ocr.cpp", '"qwen-research"'),
+    ("src/got_ocr.cpp", '"tongyi-qianwen-research"'),
+    ("src/lfm2_vl_ocr.cpp", '"lfm1.0"'),
+    ("src/oxr_ocr.cpp", '"oxr"'),
+    ("src/oxr_layout_api.cpp", '"oxr"'),
+    ("src/unlimited_ocr.cpp", '"cc-by-nc-4.0"'),
+    ("src/posformer_ocr.cpp", '"cc-by-nc-sa-3.0"'),
+    ("src/transcoda_ocr.cpp", '"cc-by-nc-4.0"'),
+    ("src/ocr_orchestrator.cpp", '"qwen-research"'),
+    ("examples/cli/main.cpp", '"qwen-research"'),
+):
+    require(engine, ["core_license::require_load(" + tag])
+# These loaded without a word before, so for one release they warn.
+for engine, tag in (
+    ("src/hmer_ocr.cpp", '"cc-by-nc-sa-3.0"'),
+    ("src/bttr_ocr.cpp", '"cc-by-nc-sa-3.0"'),
+    ("src/surya_det.cpp", '"openrail-m"'),
+    ("examples/cli/model_mgr.cpp", "spdx.c_str()"),
+):
+    require(engine, ["core_license::warn_or_require_load(" + tag])
+require("crispembed-sys/src/lib.rs", ["pub fn crispembed_accept_model_license("])
+require("crispembed/src/lib.rs", ["pub fn accept_model_license(", "pub fn model_license_load_accepted("])
+require("python/crispembed/_binding.py", ["def accept_model_license(", "crispembed_accept_model_license"])
+require("CMakeLists.txt", ["add_executable(test-license-load-gate tests/test_license_load_gate.cpp)"])
+require(".github/workflows/build.yml", ["./build/test-license-load-gate"])
+
 print("License consent surfaces OK")

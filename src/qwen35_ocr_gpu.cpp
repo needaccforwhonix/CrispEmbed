@@ -32,6 +32,7 @@
 
 #include "core/env_gate.h"
 #include "core/gpu_backend_pref.h"
+#include "core/vlm_fit.h"
 #include "qwen35_math.h"
 #include "ggml-alloc.h"
 #include "ggml-backend.h"
@@ -73,7 +74,7 @@ struct ggml_pipeline::impl {
     ggml_backend_t backend = nullptr, cpu = nullptr;
     ggml_backend_sched_t sched = nullptr;
     bool gpu = false;
-    int threads = 1, capacity = 0, past = 0, width = 0, H = 0, W = 0, K = 0;
+    int threads = 1, capacity = 0, past = 0, width = 0, H = 0, KH = 0, W = 0, K = 0;
     ggml_context *weight_ctx = nullptr, *const_ctx = nullptr, *state_ctx = nullptr;
     ggml_backend_buffer_t weight_buf = nullptr, const_buf = nullptr, state_buf = nullptr;
     std::map<const ggml_tensor *, ggml_tensor *> device;
@@ -84,6 +85,7 @@ struct ggml_pipeline::impl {
                 *merger_down_b = nullptr;
     std::vector<uint8_t> meta;
     std::set<std::string> logged;
+    std::set<std::string> reported;
 
     ~impl() {
         if (sched) ggml_backend_sched_free(sched);
@@ -102,7 +104,7 @@ struct ggml_pipeline::impl {
     }
     ggml_tensor * mm(ggml_context * g, const ggml_tensor * weight, ggml_tensor * x) const {
         ggml_tensor * y = ggml_mul_mat(g, dev(weight), x);
-        ggml_mul_mat_set_prec(y, GGML_PREC_F32);
+        ggml_prec_set_acc(y, GGML_PREC_F32);
         return y;
     }
     void set_threads() const {
@@ -115,6 +117,10 @@ struct ggml_pipeline::impl {
     bool place(ggml_cgraph * gf, const char * kind) {
         ggml_backend_sched_reset(sched);
         if (!ggml_backend_sched_alloc_graph(sched, gf)) return false;
+        // CRISPEMBED_VLM_MEM_REPORT=1: compute buffers and state once per graph kind.
+        if (core_vlm_fit::mem_report_on() && reported.insert(kind).second)
+            core_vlm_fit::mem_report("qwen35_ocr", kind, sched, backend,
+                                     state_buf ? ggml_backend_buffer_get_size(state_buf) : 0);
         if (!logged.count(kind) &&
             (core_env::on("CRISPEMBED_QWEN35_OCR_GPU_LOG") || core_env::on("CRISPEMBED_QWEN35_OCR_GPU_STRICT"))) {
             logged.insert(kind);
@@ -206,10 +212,16 @@ bool ggml_pipeline::init(const decoder_weights & dw, const vision_weights & vw, 
             const auto & x = l.linear;
             if (!x.a_log || !x.norm || !x.conv) return false;
             const int64_t heads = x.a_log->ne[0], hw = x.norm->ne[0], kernel = x.conv->ne[0], group = heads * hw;
-            if (heads < 1 || heads > 128 || hw < 1 || hw > 256 || kernel < 2 || kernel > 16 ||
-                !is_matrix(x.qkv, width, 3 * group) || !is_matrix(x.out, group, width) || x.conv->ne[2] != 3 * group)
+            const int64_t channels = x.conv->ne[2];
+            if (heads < 1 || heads > 128 || hw < 1 || hw > 256 || kernel < 2 || kernel > 16 || channels <= group ||
+                (channels - group) % (2 * hw) != 0)
+                return false;
+            const int64_t kh_lin = (channels - group) / (2 * hw);
+            if (kh_lin < 1 || kh_lin > heads || heads % kh_lin != 0 || !is_matrix(x.qkv, width, channels) ||
+                !is_matrix(x.out, group, width) || x.conv->ne[1] != 1 || x.conv->ne[3] != 1)
                 return false;
             p.H = int(heads);
+            p.KH = int(kh_lin);
             p.W = int(hw);
             p.K = int(kernel);
         }
@@ -319,7 +331,7 @@ bool ggml_pipeline::init(const decoder_weights & dw, const vision_weights & vw, 
             s.neg_exp_alog = vec(l.linear.a_log, neg_exp);
             s.dt_bias = vec(l.linear.dt_bias);
             s.gated_norm = vec(l.linear.norm);
-            const int64_t channels = 3 * int64_t(p.H) * p.W;
+            const int64_t channels = (2 * int64_t(p.KH) + p.H) * p.W;
             std::vector<float> conv(size_t(ggml_nelements(l.linear.conv)));
             if (!tensor_floats(l.linear.conv, conv.data())) return false;
             s.conv = ggml_new_tensor_2d(p.const_ctx, GGML_TYPE_F32, p.K, channels);
@@ -420,10 +432,10 @@ bool ggml_pipeline::vision(const float * patches, int tokens, const std::vector<
         ggml_tensor * k = ggml_cont(g, ggml_permute(g, rotate(part(1)), 0, 2, 1, 3)); // [d, N, heads]
         ggml_tensor * vt = ggml_cont(g, ggml_permute(g, part(2), 1, 2, 0, 3));        // [N, d, heads]
         ggml_tensor * kq = ggml_mul_mat(g, k, q);                                     // [N, N, heads]
-        ggml_mul_mat_set_prec(kq, GGML_PREC_F32);
+        ggml_prec_set_acc(kq, GGML_PREC_F32);
         kq = ggml_soft_max_ext(g, kq, mask, scale, 0.0f);
         ggml_tensor * o = ggml_mul_mat(g, vt, kq); // [d, N, heads]
-        ggml_mul_mat_set_prec(o, GGML_PREC_F32);
+        ggml_prec_set_acc(o, GGML_PREC_F32);
         o = ggml_reshape_2d(g, ggml_cont(g, ggml_permute(g, o, 0, 2, 1, 3)), V, N);
         x = ggml_add(g, x, linear(l.out, s.out_b, o));
         ggml_tensor * up = linear(l.up, s.up_b, layer_norm(x, s.n2, s.n2b));
@@ -515,21 +527,22 @@ bool ggml_pipeline::forward(const float * hidden, int tokens, const float * posi
             ggml_tensor * vall = ggml_view_3d(g, s.values, d, Lk, kh, row, plane, 0);
             ggml_tensor * q = ggml_cont(g, ggml_permute(g, qr, 0, 2, 1, 3)); // [d, T, qh]
             ggml_tensor * kq = ggml_mul_mat(g, kall, q);                     // [Lk, T, qh]; GQA broadcast
-            ggml_mul_mat_set_prec(kq, GGML_PREC_F32);
+            ggml_prec_set_acc(kq, GGML_PREC_F32);
             kq = ggml_soft_max_ext(g, kq, mask, scale, 0.0f);
             ggml_tensor * vt = ggml_cont(g, ggml_permute(g, vall, 1, 0, 2, 3)); // [Lk, d, kh]
             ggml_tensor * o = ggml_mul_mat(g, vt, kq);                          // [d, T, qh]
-            ggml_mul_mat_set_prec(o, GGML_PREC_F32);
+            ggml_prec_set_acc(o, GGML_PREC_F32);
             o = ggml_cont(g, ggml_permute(g, o, 0, 2, 1, 3));             // [d, qh, T]
             ggml_tensor * pooled = ggml_mul(g, o, ggml_sigmoid(g, gate)); // MQ:689
             mixed = p.mm(g, a.out, ggml_reshape_2d(g, pooled, qh * d, T));
         } else { // Qwen3_5GatedDeltaNet (MQ:356-534)
             const auto & lw = l.linear;
-            ggml_tensor * qkv = p.mm(g, lw.qkv, xn); // [3*group, T]
-            ggml_tensor * z = p.mm(g, lw.z, xn);     // [group, T]
-            ggml_tensor * av = p.mm(g, lw.a, xn);    // [H, T]
-            ggml_tensor * bv = p.mm(g, lw.b, xn);    // [H, T]
-            const int64_t channels = 3 * int64_t(group);
+            const int KH = p.KH, key_group = KH * W;
+            const int64_t channels = 2 * int64_t(key_group) + group;
+            ggml_tensor * qkv = p.mm(g, lw.qkv, xn);                                                  // [channels, T]
+            ggml_tensor * z = p.mm(g, lw.z, xn);                                                      // [group, T]
+            ggml_tensor * av = p.mm(g, lw.a, xn);                                                     // [H, T]
+            ggml_tensor * bv = p.mm(g, lw.b, xn);                                                     // [H, T]
             ggml_tensor * sx = ggml_concat(g, s.conv_state, ggml_cont(g, ggml_transpose(g, qkv)), 0); // [K-1+T, ch]
             ggml_build_forward_expand(
                 gf, ggml_cpy(g, ggml_view_2d(g, sx, K - 1, channels, sx->nb[1], size_t(T) * ggml_element_size(sx)),
@@ -537,16 +550,22 @@ bool ggml_pipeline::forward(const float * hidden, int tokens, const float * posi
             ggml_tensor * conv = ggml_ssm_conv(g, ggml_reshape_3d(g, sx, K - 1 + T, channels, 1), s.conv);
             conv = ggml_silu(g, ggml_reshape_2d(g, conv, channels, T)); // MQ:474
             const size_t cs = ggml_element_size(conv);
-            auto part = [&](int index) {
-                return ggml_cont(g, ggml_view_4d(g, conv, W, H, T, 1, size_t(W) * cs, conv->nb[1], conv->nb[1] * T,
-                                                 size_t(index) * group * cs));
+            auto slice_heads = [&](int n_heads, size_t offset_elems) {
+                return ggml_cont(g, ggml_view_4d(g, conv, W, n_heads, T, 1, size_t(W) * cs, conv->nb[1],
+                                                 conv->nb[1] * T, offset_elems * cs));
             };
             auto l2 = [&](ggml_tensor * t) { // MQ:228-231
                 return ggml_div(g, t, ggml_sqrt(g, ggml_add(g, ggml_sum_rows(g, ggml_sqr(g, t)), p.l2_eps)));
             };
-            ggml_tensor * query = l2(part(0));
-            ggml_tensor * key = l2(part(1));
-            ggml_tensor * value = part(2);
+            auto repeat_heads = [&](ggml_tensor * t) {
+                if (KH == H) return t;
+                const int repeats = H / KH;
+                ggml_tensor * r = ggml_repeat_4d(g, ggml_reshape_4d(g, t, W, 1, KH, T), W, repeats, KH, T);
+                return ggml_reshape_4d(g, r, W, H, T, 1);
+            };
+            ggml_tensor * query = repeat_heads(l2(slice_heads(KH, 0)));
+            ggml_tensor * key = repeat_heads(l2(slice_heads(KH, size_t(key_group))));
+            ggml_tensor * value = slice_heads(H, size_t(2 * key_group));
             // MQ:493 g = -exp(A_log) * softplus(a + dt_bias); MQ:491 beta = sigmoid(b).
             ggml_tensor * decay = ggml_reshape_4d(
                 g, ggml_mul(g, ggml_softplus(g, ggml_add(g, av, s.dt_bias)), s.neg_exp_alog), 1, H, T, 1);

@@ -1,3 +1,373 @@
+## Arabic name recognition — 27 December 2026
+
+On [178,877 IAHLT tokens](docs/validation/nlp/arabic-registers/README.md), micro entity F1 rose from 80.03% to 81.61%, recall from 74.15% to 79.66% and precision fell from 86.91% to 83.66%. Excluding shared text and document IDs left 6,799 tokens with F1 rising from 74.67% to 76.58%. These are typed token scores. Supplied-token POS stayed at 94.79% on PADT.
+
+## Latin across five collections — 27 December 2026
+
+The [Latin editions Q8](docs/validation/nlp/latin-editions/README.md) gained 33 correct tags on ITTB, 192 on LLCT, 63 on UDante, 29 on Perseus and 51 on PROIEL. ITTB joint span and POS F1 rose from 95.50% to 95.63%. The proper noun class lost two true positives on ITTB and gained 192 on LLCT. The 6,107,584-byte GGUF matched 136 of 136 reference decisions on the precision panel.
+
+## Cross-corpus POS — 27 December 2026
+
+At 7,336 optimizer updates, the expanded Greek corpus gained 510 correct tags on Perseus and 16 on screened PROIEL. Arabic PUD joint span and tag F1 rose from 62.23% to 74.27% with literal clitic spans, while PADT fell from 94.75% to 79.80%. Use the [cross-corpus report](docs/validation/nlp/transfer/README.md) to choose the appropriate boundary convention.
+
+## Arabic segmentation and Hebrew training data — 27 December 2026
+
+With POS weights fixed, replacing the Arabic splitter corrected 100 PADT tags and lost 84, moving from 94.79% to 94.85%. The paired 95% interval for the gain includes zero. See the [split analysis and matched Hebrew trials](docs/validation/nlp/replay/README.md) for the effects of adding 568,897 automatically labelled Hebrew surface tokens across two separate samples.
+
+## Full dependency trees and Hebrew entity detection — 27 December 2026
+
+The [five-language v3 audit](docs/validation/nlp/trees/README.md) found 11,695 additional correct dependency heads on 99,980 scored positions. Hebrew token entity F1 rose from 46.55% to 54.05%, with precision falling from 84.38% to 62.50%. Set `CRISPEMBED_NLP_LEGACY_DECODE=1` for the previous decisions. The GGUF files and POS scores are unchanged.
+
+## Arabic vowels and five-language POS evaluation — 27 December 2026
+
+The [Arabic Q8 pilot](docs/validation/nlp/vowels/README.md) matched 82,382 of 146,206 whole marked words in the two held-out volumes. The Prose font matched 78,172. Ichkil led on a smaller sample. [Seven POS continuations](docs/validation/nlp/context/README.md) lost accuracy on the external benchmarks. The defaults remain unchanged.
+
+## Arabic and Persian continuation — 27 December 2026
+
+Arabic Q8 improved from 93.97% to **94.79%** on supplied PADT tokens. Raw span and POS F1 reached **94.75%**. The increase persisted after excluding five-word training matches. Persian rose by 0.09 points with an interval spanning zero. See [measurements and limitations](docs/validation/nlp/followup/README.md).
+
+## Distilled compact POS
+
+On the original supplied-token comparisons, Arabic improved from 85.58% to **93.97%**, Persian from 92.46% to **93.10%**, Hebrew from 91.27% to **91.81%** and Latin from 95.72% to **96.07%**. The mixed Latin file reached 96.08%. The Hebrew interval includes zero compared with the earlier component model. Greek fell from 87.50% to 87.07%, so the expanded model remains preferred. See [raw F1 and confidence intervals](docs/validation/nlp/distilled/README.md).
+
+## Compact v3 POS experiments
+
+Expanded Greek Q8 scored **87.50%** on Perseus, up from 85.25% on the same 20,924 scored tokens. Raw span and POS F1 rose from 85.20% to 87.44%. Preserving the character matrices in F16 restored one quantized panel decision and cost five correct predictions on the full comparison. Hebrew Q8 rose from 90.62% to 91.27% on Knesset. Its paired interval includes zero. See the [experiment report](docs/validation/nlp/refinement/README.md) for all five languages and the training conditions.
+
+## Compact v3 sentence taggers
+
+The [held-out comparison](docs/validation/nlp/v3/README.md) scores 99,914 tokens in five treebanks using supplied token boundaries and a 16-tag inventory including punctuation. The raw comparison requires both the correct span and POS tag.
+
+| Language | Q8 POS | Q8 raw F1 | Median CLI time |
+| --- | ---: | ---: | ---: |
+| Arabic | 85.58% | 85.55% | 33.3 ms |
+| Ancient Greek | 85.25% | 85.20% | 30.1 ms |
+| Hebrew | 90.62% | 89.74% | 26.1 ms |
+| Persian | 92.46% | 92.38% | 35.3 ms |
+| Latin | 95.72% | 95.18% | 37.4 ms |
+
+The [timings](docs/validation/nlp/v3/cli-times.json) cover ten standalone Release CLI invocations after one warm-up per model on a shared Colab Linux x86_64 Xeon CPU at 2.20 GHz. Each process loaded its GGUF, analyzed [two short sentences](tools/nlp/check_models.py) and returned JSON. These samples include startup and scheduling noise. Latin with F16 character matrices took 30.2 ms and scored 95.70% POS. The samples are too small to rank speeds or estimate continuous throughput.
+
+## Multilingual document models
+
+[All 60 results](docs/validation/nlp/README.md) include POS accuracy, attachment scores, available entity scores, file sizes and mixed-precision choices. Across 5,673 treebank sentences at three widths, Q8_0 changed 0.896% of native F32 token predictions and Q4_0 changed 8.262%. The [test protocol](docs/nlp-tasklist.md) separates conversion fidelity, teacher agreement and human annotations.
+
+## CrispArabic v2
+
+The three v2 widths trained on 1,436,233 surface tokens. Development used 272,184 tokens and the held-out splits contained 256,256 tokens before the separate PADT evaluation. These datasets supply different labels. The counts below include punctuation and tokens with some missing labels.
+
+| Training source | Tokens |
+|---|---:|
+| abudawud | 51,867 |
+| bukhari | 47,814 |
+| iahlt | 768,373 |
+| ibnmajah | 60,953 |
+| logic | 7,261 |
+| malik | 47,587 |
+| muslim | 56,134 |
+| nasai | 58,737 |
+| philosophy | 4,667 |
+| quran | 64,628 |
+| tatoeba | 220,082 |
+| theology | 6,101 |
+| tirmidhi | 42,029 |
+
+### Held-out scores (%)
+
+The native decoder receives pretokenized sentences. MASAQ measures supported stem categories. IAHLT measures token micro-F1 over PER, LOC and ORG. PADT measures surface POS, unlabeled attachment and coarse labeled attachment. All 680 test sentences are used with ambiguous projections masked. Results on hadith and book passages measure agreement with the teacher, with no independent gold syntax for those domains.
+
+| GGUF | MASAQ POS | IAHLT F1 | PADT POS | PADT UAS | PADT LAS |
+|---|---:|---:|---:|---:|---:|
+| ar_core_sm-f32 | 31.65 | 8.30 | 37.18 | 6.81 | 3.07 |
+| ar_core_md-f32 | 31.79 | 8.37 | 36.12 | 7.66 | 3.51 |
+| ar_core_lg-f32 | 33.48 | 8.13 | 36.67 | 7.63 | 3.85 |
+| ar_v2_sm-f32 | 68.16 | 79.54 | 62.47 | 40.04 | 26.27 |
+| ar_v2_sm-f16 | 68.16 | 79.54 | 62.48 | 40.03 | 26.27 |
+| ar_v2_sm-q8_0 | 68.16 | 79.53 | 62.51 | 39.90 | 26.17 |
+| ar_v2_sm-q4_0 | 68.38 | 79.32 | 61.64 | 39.81 | 25.91 |
+| ar_v2_md-f32 | 71.24 | 80.38 | 67.43 | 39.42 | 27.70 |
+| ar_v2_md-f16 | 71.26 | 80.38 | 67.43 | 39.44 | 27.71 |
+| ar_v2_md-q8_0 | 71.21 | 80.34 | 67.47 | 39.46 | 27.70 |
+| ar_v2_md-q4_0 | 70.66 | 80.27 | 67.06 | 39.02 | 27.43 |
+| ar_v2_lg-f32 | 65.03 | 80.59 | 64.09 | 37.59 | 25.33 |
+| ar_v2_lg-f16 | 65.02 | 80.60 | 64.09 | 37.58 | 25.33 |
+| ar_v2_lg-q8_0 | 65.15 | 80.61 | 64.12 | 37.57 | 25.32 |
+| ar_v2_lg-q4_0 | 64.62 | 80.54 | 63.66 | 36.78 | 24.83 |
+
+For `سافر أحمد إلى القاهرة.` the medium Q8_0 runtime finds the person and place, but assigns X to أحمد and NOUN to القاهرة. Dependency accuracy remains limited even on newswire. The hadith and historical book scores should not be used as evidence of scholarly reliability.
+
+### Conversion fidelity
+
+Minimum output cosine across POS, relations, entities and arcs on a separate 36-sentence panel. Exact tokens require all four decoded decisions to match. Biases stay F32. Only the listed matrices receive explicit F16 overrides in the quantized variants.
+
+| GGUF | Bytes | Minimum cosine | Exact tokens | F16 overrides |
+|---|---:|---:|---:|---|
+| ar_v2_sm-f32 | 4,215,744 | 1.000000 | 171/171 | none |
+| ar_v2_sm-f16 | 2,108,416 | 1.000000 | 171/171 | none |
+| ar_v2_sm-q8_0 | 1,120,576 | 0.999796 | 171/171 | none |
+| ar_v2_sm-q4_0 | 599,616 | 0.974921 | 167/171 | mixer, arc |
+| ar_v2_md-f32 | 12,743,872 | 1.000000 | 171/171 | none |
+| ar_v2_md-f16 | 6,372,608 | 1.000000 | 171/171 | none |
+| ar_v2_md-q8_0 | 3,394,688 | 0.999824 | 171/171 | arc |
+| ar_v2_md-q4_0 | 1,837,376 | 0.991883 | 165/171 | mixer, labels |
+| ar_v2_lg-f32 | 25,781,824 | 1.000000 | 171/171 | none |
+| ar_v2_lg-f16 | 12,891,776 | 1.000000 | 171/171 | none |
+| ar_v2_lg-q8_0 | 6,849,536 | 0.999910 | 171/171 | none |
+| ar_v2_lg-q4_0 | 3,635,840 | 0.984755 | 169/171 | labels |
+
+[Data and protocol](docs/arabic-training.md) · [Native results](docs/validation/crisparabic/v2/metrics.json) · [Precision sweep](docs/validation/crisparabic/v2/precision.json)
+
+## CrispArabic precision
+
+26 December 2026. Portable Linux x86-64 CPU, one thread, ggml
+`1954f130d2ba20a40cd026b321edb61603b67906`, PyTorch 2.14.1 CPU and gguf 0.17.1.
+The standalone build has GGML_NATIVE disabled and no host-specific CrispEmbed flags.
+The reference is the F32 model in PyTorch. The frozen inputs are the 20 training
+examples followed by 16 [probes](tools/arabic_nlp/panel.txt). Agreement measures
+the implementation. It cannot establish Arabic accuracy.
+
+The final column of scores takes the lowest row cosine across the POS, relation,
+entity and attachment heads. Hidden is the intermediate minimum. The diagnostic
+requires every stage to have cosine at least 0.99999 and absolute error at most
+0.002. The [full report](docs/validation/crisparabic/precision.json) includes
+all recipes, worst cases, vector norms, tensor types and SHA-256 values.
+
+| Model | Hidden | Final | Largest absolute error | Strict | Exact tokens | Exact sentences |
+|---|---:|---:|---:|---|---:|---:|
+| ar_core_sm-f32 | 1.00000000 | 1.00000000 | 7.62939e-06 | pass | 171/171 | 36/36 |
+| ar_core_sm-f16 | 0.99999994 | 1.00000000 | 0.0037365 | fail | 171/171 | 36/36 |
+| ar_core_sm-q8_0 | 0.99998170 | 0.99998033 | 0.0934906 | fail | 171/171 | 36/36 |
+| ar_core_sm-q4_k | 0.99659926 | 0.99409515 | 0.953056 | fail | 170/171 | 35/36 |
+| ar_core_md-f32 | 1.00000000 | 1.00000000 | 3.05176e-05 | pass | 171/171 | 36/36 |
+| ar_core_md-f16 | 1.00000000 | 0.99999994 | 0.0055542 | fail | 171/171 | 36/36 |
+| ar_core_md-q8_0 | 0.99997979 | 0.99998218 | 0.208557 | fail | 171/171 | 36/36 |
+| ar_core_md-q4_k | 0.99679929 | 0.99834889 | 1.1857 | fail | 171/171 | 36/36 |
+| ar_core_lg-f32 | 1.00000000 | 1.00000000 | 4.57764e-05 | pass | 171/171 | 36/36 |
+| ar_core_lg-f16 | 1.00000000 | 1.00000000 | 0.00646973 | fail | 171/171 | 36/36 |
+| ar_core_lg-q8_0 | 0.99997288 | 0.99999189 | 0.189041 | fail | 171/171 | 36/36 |
+| ar_core_lg-q4_k | 0.99627149 | 0.99741954 | 2.21057 | fail | 171/171 | 36/36 |
+
+Plain medium Q4_K changed decisions on cases 5 and 22. Keeping labels.weight in
+F16 and arc.weight in Q8_0 restored both, with encoder.weight in Q4_K. This costs
+72,032 bytes. For small Q4_K, أمه in case 22 changes from ADV to NOUN. Keeping
+the encoder in F16 eliminated that change but left no Q4_K tensor. The
+recommended small Q8_0 matches every reference decision. Bias stays F32.
+The narrow heads otherwise fall back to Q4_0. All files meet the
+[precision policy](docs/precision-acceptance.md).
+
+A separate timing check measured a warm Python call including JSON decoding
+on a shared Linux CPU during a concurrent build. The median for small Q8_0
+was 0.865 ms over 100 calls after five warmups on سافر أحمد إلى القاهرة.
+It excludes model loading, morphology, diacritization and external encoders.
+The timing build used native CPU flags and is unsuitable for precision comparisons.
+
+## Quantized encoders on x86-64 CPUs — 24 December 2026
+
+Encoder matrices are loaded in the layout of ggml's multi-row kernels
+(`CRISPEMBED_ENCODER_REPACK`), those kernels are faster and use VNNI in portable builds
+where the CPU has it, the exact GELU is vectorized, and attention no longer pads short
+texts to 64 tokens. Shared 4-core Linux x86-64 cloud machine with AVX-512 and AMX, 4
+threads, both arms interleaved, medians of 3 runs. "Before" is the former ggml with the
+former layout. Milliseconds per sentence pair (aligners) or text (e5):
+
+| Model | Portable, before → now | Native (AMX), before → now |
+|---|---|---|
+| PhilBerta-WordAlignment Q8_0 | 38 → 14 | 31 → 13 |
+| UGARIT/grc-alignment Q8_0 | 61 → 21 | 52 → 19 |
+| awesome-align Q8_0 | 51 → 18 | 43 → 17 |
+| multilingual-e5-small Q8_0 | 28 → 10 | 28 → 9 |
+| multilingual-e5-small Q4_K | 33 → 10 | 28 → 10 |
+| multilingual-e5-small F32 | 29 → 22 | not measured |
+
+With one thread, portable: PhilBerta Q8_0 133 → 42, e5-small Q8_0 98 → 29.
+
+Portable means `CRISPEMBED_BUILD_MODE=portable`. The gain there depends on the CPU. The
+same machine held to lower levels with `GGML_REPACK_X86_LEVEL`, so these are not timings
+of such CPUs ("compact" is Q4_K including the vocabulary table):
+
+| Kernels | PhilBerta Q8_0 | PhilBerta compact | e5-small Q8_0 | e5-small Q4_K |
+|---|---|---|---|---|
+| AVX-512 VNNI | 38 → 14 | 39 → 14 | 28 → 10 | 33 → 10 |
+| AVX-VNNI | 38 → 18 | 39 → 15 | 29 → 14 | 33 → 14 |
+| AVX2 only | 37 → 22 | 38 → 16 | 28 → 16 | 33 → 16 |
+
+Matrix products alone, one thread, GMAC/s before → now (IQ4_NL as Q4_0):
+
+| Kernels | Q8_0 | Q4_K | Q4_0 |
+|---|---|---|---|
+| AVX-512 VNNI | 50 → 130 | 53 → 131 | 40 → 132 |
+| AVX-VNNI | 50 → 82 | 53 → 107 | 40 → 80 |
+| AVX2 only | 50 → 59 | 53 → 90 | 40 → 58 |
+
+AMX reaches 148 to 249 at Q8_0 and stays the choice where a build has it.
+
+SentencePiece (Unigram) tokenizers no longer look up every length at every position: 0.024
+ms per text instead of 0.75 for e5-small, with the same ids on 1,048 texts. The e5
+rows above have the new tokenizer in both arms.
+
+More rows for the aligners are in the [guide](docs/word-alignment.md). Loading
+UGARIT/grc-alignment takes 0.22 s instead of 0.17 s; its peak memory falls from 614 to
+518 MB, because the file is read matrix by matrix.
+
+Tried and dropped: a persistent thread pool changed nothing at 4 threads with any of
+four polling levels. Splitting the products into cache-sized blocks saved 7 to 15 % with
+one thread and nothing with four, measured before the present kernels.
+
+Output is not bit-identical; the kernels round activations differently. Against F32,
+with the layout off and on:
+
+| Model | Measure | Portable, off / on | Native, off / on |
+|---|---|---|---|
+| multilingual-e5-small Q8_0 | smallest cosine | 0.99976 / 0.99978 | 0.99978 / 0.99978 |
+| multilingual-e5-small Q4_K | smallest cosine | 0.98582 / 0.98563 | 0.98569 / 0.98567 |
+| granite-embedding-small-english-r2 Q8_0 | smallest cosine | 0.99976 / 0.99973 | 0.99975 / 0.99973 |
+| granite-embedding-small-english-r2 Q4_K | smallest cosine | 0.98207 / 0.98207 | 0.98217 / 0.98211 |
+| ms-marco-MiniLM-L6-v2 Q8_0 | largest score difference | 0.079 / 0.077 | 0.080 / 0.080 |
+| ms-marco-MiniLM-L6-v2 Q4_K | largest score difference | 0.542 / 0.565 | 0.521 / 0.552 |
+
+Alignment error rates move by at most 0.1 points (all three aligners, Q8_0 and compact).
+Batches agree with single texts, packed and rectangular. On by default on x86-64; Arm
+and WASM were not measured and need `CRISPEMBED_ENCODER_REPACK=1`. F32 files gain from
+GELU and attention only. GPU backends are unaffected.
+
+## Word alignment on CPU — 24 December 2026
+
+Shared Linux x86-64 cloud VM (2.1 GHz Xeon), Release build, four threads, 60
+French-English pairs of 30 words, both sides, best of three rounds each:
+
+| awesome-align model | Size | Time per pair |
+|---|---|---|
+| F32 | 597 MB | 31 ms |
+| F16 | 300 MB | 30 ms |
+| Q8_0 | 160 MB | 33 ms |
+| Q4_K | 132 MB | 25 ms |
+| PyTorch F32, encoder only, 8 layers | | 44 ms |
+
+Stopping a 12-layer mBERT at layer 8 took 30 ms per pair instead of 46 ms.
+
+## Diacritizer on CPU — 24 December 2026
+
+Shared 4-core Linux VM with AVX2, F32 weights, against ONNX Runtime 1.32 on the
+same input (`tools/diacritics/parity.py`). Timings vary with the load of the
+machine; read the ratios.
+
+| | Nakdimon 2.0.0 | Ichkil 0.3.0 |
+|---|---:|---:|
+| Characters compared | 72,354 | 45,553 |
+| Characters with another label | 0 | 0 |
+| Largest difference of a score | 2.1e-5 | 2.0e-5 |
+| Seconds, one thread, engine and ONNX Runtime | 4.6 and 3.8 (10,025 characters) | 7.6 and 2.9 (17,026 characters) |
+| Seconds, whole text with windows, engine and the original program | 21.0 and 9.1 (40,000 characters) | 22.5 (36,324 characters) |
+
+The engine was slower than ONNX Runtime by 1.2 to 2.6 times. Four threads help
+Ichkil (4.3 s) but not single short texts with Nakdimon (6.7 s).
+
+Changes after that, one thread, the same machine while it did other work, best
+of four runs in turn:
+
+| | Before | After |
+|---|---:|---:|
+| Ichkil `f32`, 12 passages, 2,714 characters | 1.25 s | 0.94 s |
+| Ichkil `q8_0`, the same | 1.38 s | 1.00 s |
+| Nakdimon, one text in windows, 3,000 characters | 1.64 s | 1.38 s |
+| Nakdimon, 30 verses, 2,135 characters | 1.03 s | 0.96 s |
+
+- The eight experts of Ichkil are one wide layer in the file. The scores stay
+  within 2.4e-5 of ONNX Runtime and the accuracy on all four panels is the same.
+- An exponential function without calls or branches, which compilers compute
+  eight values at a time, for the gates and the GELU.
+
+**One thread is the default of the command line, Python and Dart;** Rust asks for a number. 25 short passages took 0.8 s with one
+thread, 5.6 s with two, 27 s with three and 40 s with four while other programs
+used the four cores, because the threads of ggml wait busily for each other. On an
+idle machine four threads had saved less than half of the time.
+
+ONNX Runtime is still 1.1 times (Nakdimon) and 1.7 to 2.3 times (Ichkil) as fast.
+Tried and not kept, since the difference was within the noise of about 10 %: tiles
+of the recurrent weights, the wide layer in pieces that fit the cache, ggml built
+for AVX-512. Nakdimon reads 2.5 MB of recurrent weights for each character, layer
+and direction, more than the second cache holds, so memory probably limits it; longer texts run in batches and are twice as fast
+for each character that is computed.
+
+Smaller weights, words that differ from F32: Nakdimon `f16` 0 of 2,465; Ichkil
+`f16` 0 and `q8_0` 1 of 3,179. The [model card](hf_readmes/ichkil-GGUF.md) counts on
+other texts: 3 of 2,641. This is not an accuracy measurement; that is
+lane DIA-01.
+
+## PageCleave document splitting on CPU — 23 December 2026
+
+Shared Linux x86-64 cloud VM, Release build, one thread. The CLI took 0.22 to
+0.42 s for 12 pages at 150 dpi with known text, including model load and PNG
+decoding. The parity run needed 4.9 s for 1,140 generated pages with two models.
+
+## WASM matrix products (`CRISPEMBED_WASM_MATMUL`, default off) — 23 December 2026
+
+One thread, emsdk 6.0.2, shared 4-core Linux machine, so read the ratios. Time per
+1000 products in ns with `tests/wasm-matmul` in Node:
+
+| weights | rows × columns × length | ggml | kernel |
+|---|---|---:|---:|
+| Q8_0 | 1536 × 64 × 384 | 241 | 113 |
+| Q8_0 | 384 × 32 × 1536 | 160 | 74 |
+| Q8_0 | 512 × 3 × 512 | 163 | 93 |
+| Q8_0 | 2048 × 2 × 512 | 161 | 130 |
+| Q8_0 | 512 × 1 × 512 | 160 | 137 |
+| F32 | 512 × 512 × 32 | 369 | 141 |
+| F32 | 256 × 256 × 256 | 180 | 94 |
+
+multilingual-e5-small Q8_0, 36 German passages in Chromium, median of 6 runs:
+5.9 s before, 3.5 s with the gate (1.7×). With the gate unset or `0` all
+vectors are bit-identical to the previous build. With the gate they are not:
+smallest cosine to the previous build 0.99995. Mean cosine to the original F32
+model is 0.99626 before and 0.99628 with it; the nearest neighbour agrees with
+F32 for 35 and 34 of 36 passages. One model and 36 texts do not settle a new
+default, so the gate stays off.
+
+## PP-OCRv6 tilted pages and Vulkan GPU defaults — 15 December 2026
+
+Windows laptop, RTX A1000 (4 GB) via Vulkan beside an integrated GPU, 13
+benchmark pages (7 synthetic, 6 real scans), cleanup on, 4 threads. Tiny, CER:
+
+| arm | photo | skewed_scan | synthetic EN | synthetic DE | real DE | real EN | median s/page Vulkan / CPU |
+|---|---|---|---|---|---|---|---|
+| before (v0.17.21) | 0.691 | 0.651 | 0.348 | 0.271 | 0.082 | 0.049 | 2.98 / 5.47 |
+| rotated boxes only | 0.460 | 0.529 | 0.230 | 0.247 | 0.084 | 0.048 | 3.22 / 4.99 |
+| deskew only | 0.001 | 0.000 | 0.003 | 0.141 | 0.084 | 0.049 | 3.92 / 5.51 |
+| both (default) | 0.000 | 0.000 | 0.000 | 0.141 | 0.077 | 0.048 | 4.65 / 6.31 |
+
+Real-scan CER is the Vulkan run. Vulkan and CPU match on every synthetic page
+and differ by at most 0.004 on a real scan. The remaining synthetic DE error is
+the two-column page (0.693, reading order). Small, before and after: photo
+0.931 -> 0.000, skewed_scan 0.856 -> 0.000, synthetic EN 0.465 -> 0.000, 12.1
+-> 14.6 s/page. Medium (4 pages): photo 0.938 -> 0.000, skewed_scan 0.942 ->
+0.000, about 100 s/page. Deskew costs about 1 s/page.
+
+Detector on GPU vs CPU on Vulkan: PP-OCRv6 tiny and small give identical
+per-page CER, tiny 4.65 vs 4.80 s/page, small 14.6 vs 13.2. DBNet + Tesseract
+3.17 vs 2.69 s/page, mean CER 0.197 both, at most 0.002 apart per page. CPU
+stays the default for both. LightOnOCR 1B q4_k, 5 pages: GPU 19.0 vs CPU 211.6
+s/page, same per-page CER, 4 of 5 pages byte-identical; GPU is now the default
+on discrete Vulkan. DBNet + Tesseract with the rotated boxes: mean synthetic DE
+CER 0.205 -> 0.197, the two-column page 0.681 -> 0.642, other pages unchanged.
+
+## PaddleOCR-VL-1.8 CPU (hosted, 4 threads) — 3 December 2026
+
+Warm median per request, native vs original PyTorch F32 on the same runner,
+run 47174665297 (`original` arm; the published profile default adds 2–6 %
+for EXACT_OPS). Output identical to the original on all cases.
+
+| case | native F32 s | original F32 s | native F16 s |
+| --- | ---: | ---: | ---: |
+| fox | 5.84 | 4.85 | 16.86 |
+| german-line | 4.59 | 3.78 | 12.91 |
+| japanese-print | 7.13 | 6.59 | 17.59 |
+| fraktur-strip | 11.85 | 13.05 | 19.01 |
+| formula | 5.24 | 4.38 | 14.23 |
+
+F16 is 2.5–3.2× slower than F32 on this CPU backend (no fast F16 matmul);
+quantized variants are not yet qualified. TODO: GPU/Metal timings and
+Q8_0/Q4_K quality against the frozen F32 reference.
+
 ## PP-OCR CTC probability measurements — 3 December 2026
 
 Frozen tiny CPU scalar/accepted-graph line and scalar/fused3-region authored and
@@ -5446,6 +5816,44 @@ Example (all-MiniLM-L6-v2, query: "What is machine learning?"):
 | The weather in Paris is mild in spring. | 0.0153 |
 
 Correct ranking with clear separation between relevant and irrelevant docs.
+
+### One prefix for everything versus a prefix by role (14 December 2026)
+
+The CLI's `--biencoder` used to put the automatic query prefix in front of the
+documents too. Now documents get the model's passage prefix, or none.
+BEIR SciFact test split, 300 queries over all 5,183 documents, Q8_0 models,
+v0.17.21 release binary on an Apple Silicon Mac (Metal), prefixes given with
+`--prefix`:
+
+| Model | Documents get | nDCG@10 | MRR@10 | Top-1 |
+|-------|---------------|---------|--------|-------|
+| multilingual-e5-small | query prefix (before) | 0.6772 | 0.6452 | 169 |
+| multilingual-e5-small | passage prefix (after) | 0.6777 | 0.6460 | 167 |
+| bge-small-en-v1.5 | query prefix (before) | 0.7113 | 0.6754 | 178 |
+| bge-small-en-v1.5 | no prefix (after) | 0.7138 | 0.6835 | 182 |
+
+E5 is level and BGE slightly better. These are small differences on one
+dataset, with no significance test. The new scoring follows the model cards;
+`CRISPEMBED_BIENCODER_ROLES=0` restores the old one. Scores change with it, so
+check any fixed score threshold.
+
+### Nomic Embed v2 with and without its prefixes (14 December 2026)
+
+`nomic-v2-moe-*.gguf` passed as a file got no automatic prefix, while the same
+model by its registry name did. Both now get the model card's prefixes
+(`search_query: `, `search_document: `). BEIR test splits over all documents,
+v0.17.21 release binary on an Apple Silicon Mac (Metal), nDCG@10:
+
+| Dataset | File | No prefix (before) | Prefixes by role | Difference (95% interval) |
+|---------|------|--------------------|------------------|---------------------------|
+| SciFact (300 queries, 5,183 docs) | IQ4_XS | 0.7370 | 0.7234 | -0.0136 (not computed) |
+| SciFact | Q8_0 | 0.7355 | 0.7299 | -0.0055 (-0.0212 to +0.0097) |
+| NFCorpus (323 queries, 3,633 docs) | Q8_0 | 0.3465 | 0.3476 | +0.0012 (-0.0063 to +0.0091) |
+
+The prefixes bring no measurable gain here, and SciFact with IQ4_XS is lower
+with them. They are on because name and file must give the same vectors. Both
+datasets are English. Vectors made from a file without a prefix do not match the new
+ones: rebuild the index, or set `CRISPEMBED_NOMIC_V2_PREFIX=0`.
 
 ## Feature Parity with fastembed-rs
 

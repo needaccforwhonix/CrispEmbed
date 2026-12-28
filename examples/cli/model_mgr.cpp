@@ -9,11 +9,14 @@
 #include "model_hashes.h" // model_pinned_sha256 (generated)
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <mutex>
+#include <set>
 #include <cctype>
 #include <string>
 #include <vector>
@@ -246,6 +249,14 @@ struct ModelEntry {
     const char * companion_size; // NULL falls back to approx_size
 };
 
+// Nomic Embed v1.5 and v2. The published v2 files are called "nomic-v2-moe-*.gguf", without the
+// "embed", and a model passed as a file is looked up by that name.
+// CRISPEMBED_NOMIC_V2_PREFIX=0 leaves those files without a prefix, as before.
+static bool is_nomic_embed(const char * model) {
+    if (strstr(model, "nomic-embed")) return true;
+    return strstr(model, "nomic-v2") && !core_env::explicitly_off("CRISPEMBED_NOMIC_V2_PREFIX");
+}
+
 // Prompt prefixes for models that need them for optimal retrieval.
 // query_prefix() returns the prefix to prepend to queries.
 // passage_prefix() returns the prefix to prepend to passages/documents.
@@ -264,7 +275,7 @@ static const char * query_prefix(const char * model) {
         return "Represent this sentence for searching relevant passages: ";
     }
     // Nomic
-    if (strstr(model, "nomic-embed")) return "search_query: ";
+    if (is_nomic_embed(model)) return "search_query: ";
     // Jina v5
     if (strstr(model, "jina-v5")) return "Query: ";
     // MOST Embed DE (SentenceTransformers prompts.query)
@@ -289,7 +300,7 @@ static const char * passage_prefix(const char * model) {
     // MOST Embed DE (SentenceTransformers prompts.document)
     if (strstr(model, "most-embed-de")) return "passage: ";
     // Nomic
-    if (strstr(model, "nomic-embed")) return "search_document: ";
+    if (is_nomic_embed(model)) return "search_document: ";
     // Jina v5
     if (strstr(model, "jina-v5")) return "Passage: ";
     // LFM2.5 Embedding / ColBERT
@@ -300,6 +311,214 @@ static const char * passage_prefix(const char * model) {
 }
 
 static const ModelEntry k_registry[] = {
+    // CrispNLP compact POS taggers. Use --nlp LANG with the matching language.
+    { "nlp-ar-v3", "ar_v3_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/87678f0c067aca28ae0e8730777e9a775290ea35/"
+      "ar_v3_md-q8_0.gguf",
+      "CrispNLP v3 compact Arabic POS, entities and parsing (Q8_0)", "10.1 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-fa-v3", "fa_v3_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/87678f0c067aca28ae0e8730777e9a775290ea35/"
+      "fa_v3_md-q8_0.gguf",
+      "CrispNLP v3 compact Persian POS, entities and parsing (Q8_0)", "9.4 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-he-v3-distilled", "he_v3_distilled-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/934d40a24a42e39d5a577bf756dae58f9e01f211/"
+      "distilled/he_v3_distilled-q8_0.gguf",
+      "CrispNLP v3 Hebrew distilled POS (Q8_0)", "9.3 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-fa-v3-distilled", "fa_v3_distilled-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/934d40a24a42e39d5a577bf756dae58f9e01f211/"
+      "distilled/fa_v3_distilled-q8_0.gguf",
+      "CrispNLP v3 Persian distilled POS (Q8_0)", "9.4 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-la-v3-distilled", "la_v3_distilled-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/934d40a24a42e39d5a577bf756dae58f9e01f211/"
+      "distilled/la_v3_distilled-q8_0.gguf",
+      "CrispNLP v3 Latin distilled POS (Q8_0)", "6.1 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-la-v3-editions", "la_v3_editions-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/6f53dfbb99ba641626c99b7a3376b06e192d132a/"
+      "latin-editions/la_v3_editions-q8_0.gguf",
+      "CrispNLP v3 Latin charters and chronicles POS (Q8_0)", "6.1 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-la-v3-editions-mixed", "la_v3_editions-mixed.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/6f53dfbb99ba641626c99b7a3376b06e192d132a/"
+      "latin-editions/la_v3_editions-mixed.gguf",
+      "CrispNLP v3 Latin charters and chronicles POS (mixed Q8/F16)", "6.2 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-ar-v3-distilled", "ar_v3_distilled-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/934d40a24a42e39d5a577bf756dae58f9e01f211/"
+      "distilled/ar_v3_distilled-q8_0.gguf",
+      "CrispNLP v3 Arabic distilled POS (Q8_0)", "13.0 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-la-v3-distilled-mixed", "la_v3_distilled-mixed.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/934d40a24a42e39d5a577bf756dae58f9e01f211/"
+      "distilled/la_v3_distilled-mixed.gguf",
+      "CrispNLP v3 Latin distilled POS (mixed Q8/F16)", "6.2 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-ar-v3-continued", "ar_v3_continued-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/534282385c96b41eda3925255e86c92f7f6634fc/"
+      "followup/ar_v3_continued-q8_0.gguf",
+      "CrispNLP v3 Arabic continued POS training (Q8_0)", "13.0 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-grc-v3-expanded", "grc_v3_expanded-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/b077e72a6a20e0814ed8a4982213e0e1cd4d6127/"
+      "refinement/grc_v3_expanded-q8_0.gguf",
+      "CrispNLP v3 Ancient Greek with expanded training (Q8_0)", "6.7 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-grc-v3-expanded-mixed", "grc_v3_expanded-mixed.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/b077e72a6a20e0814ed8a4982213e0e1cd4d6127/"
+      "refinement/grc_v3_expanded-mixed.gguf",
+      "CrispNLP v3 Ancient Greek with expanded training (mixed Q8/F16)", "6.8 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-he-v3-components", "he_v3_components-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/b077e72a6a20e0814ed8a4982213e0e1cd4d6127/"
+      "refinement/he_v3_components-q8_0.gguf",
+      "CrispNLP v3 Hebrew with component supervision (Q8_0)", "9.3 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-grc-v3", "grc_v3_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/87678f0c067aca28ae0e8730777e9a775290ea35/"
+      "grc_v3_md-q8_0.gguf",
+      "CrispNLP v3 compact Ancient Greek POS, entities and parsing (Q8_0)", "5.6 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-he-v3", "he_v3_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/87678f0c067aca28ae0e8730777e9a775290ea35/"
+      "he_v3_md-q8_0.gguf",
+      "CrispNLP v3 compact Hebrew POS, entities and parsing (Q8_0)", "9.3 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-la-v3-mixed", "la_v3_md-mixed.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/87678f0c067aca28ae0e8730777e9a775290ea35/"
+      "la_v3_md-mixed.gguf",
+      "CrispNLP v3 compact Latin POS, entities and parsing (mixed Q8/F16)", "6.2 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    { "nlp-la-v3", "la_v3_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispNLP-GGUF/resolve/87678f0c067aca28ae0e8730777e9a775290ea35/"
+      "la_v3_md-q8_0.gguf",
+      "CrispNLP v3 compact Latin POS, entities and parsing (Q8_0)", "6.1 MB", "mit",
+      "https://huggingface.co/cstr/CrispNLP-GGUF" },
+    // Corpus-trained Arabic heads. See docs/arabic-training.md.
+    { "ar-v2-sm-f32", "ar_v2_sm-f32.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_sm-f32.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (f32)", "4.0 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-sm-f16", "ar_v2_sm-f16.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_sm-f16.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (f16)", "2.0 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-sm-q8_0", "ar_v2_sm-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_sm-q8_0.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (q8_0)", "1.1 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-sm-q4_0", "ar_v2_sm-q4_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_sm-q4_0.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (q4_0)", "586 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-md-f32", "ar_v2_md-f32.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_md-f32.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (f32)", "12.2 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-md-f16", "ar_v2_md-f16.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_md-f16.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (f16)", "6.1 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-md-q8_0", "ar_v2_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_md-q8_0.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (q8_0)", "3.2 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-md-q4_0", "ar_v2_md-q4_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_md-q4_0.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (q4_0)", "1.8 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-lg-f32", "ar_v2_lg-f32.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_lg-f32.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (f32)", "24.6 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-lg-f16", "ar_v2_lg-f16.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_lg-f16.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (f16)", "12.3 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-lg-q8_0", "ar_v2_lg-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_lg-q8_0.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (q8_0)", "6.5 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-v2-lg-q4_0", "ar_v2_lg-q4_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/1d345ce2ce33caa2e0407d26381e6e536f4e35df/"
+      "ar_v2_lg-q4_0.gguf",
+      "CrispArabic v2 surface tagging, entities and parsing (q4_0)", "3.5 MB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    // Experimental Arabic NLP heads. See docs/arabic-nlp.md for accuracy limits.
+    { "ar-core-sm-f32", "ar_core_sm-f32.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_sm-f32.gguf",
+      "CrispArabic experimental surface-token heads (f32)", "140 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-sm-f16", "ar_core_sm-f16.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_sm-f16.gguf",
+      "CrispArabic experimental surface-token heads (f16)", "70 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-sm-q8_0", "ar_core_sm-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_sm-q8_0.gguf",
+      "CrispArabic experimental surface-token heads (q8_0)", "38 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-sm-q4_k", "ar_core_sm-q4_k.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_sm-q4_k.gguf",
+      "CrispArabic experimental surface-token heads (q4_k)", "20 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-md-f32", "ar_core_md-f32.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_md-f32.gguf",
+      "CrispArabic experimental surface-token heads (f32)", "443 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-md-f16", "ar_core_md-f16.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_md-f16.gguf",
+      "CrispArabic experimental surface-token heads (f16)", "222 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-md-q8_0", "ar_core_md-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_md-q8_0.gguf",
+      "CrispArabic experimental surface-token heads (q8_0)", "118 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-md-q4_k", "ar_core_md-q4_k.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_md-q4_k.gguf",
+      "CrispArabic experimental surface-token heads (q4_k)", "72 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-lg-f32", "ar_core_lg-f32.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_lg-f32.gguf",
+      "CrispArabic experimental surface-token heads (f32)", "960 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-lg-f16", "ar_core_lg-f16.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_lg-f16.gguf",
+      "CrispArabic experimental surface-token heads (f16)", "480 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-lg-q8_0", "ar_core_lg-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_lg-q8_0.gguf",
+      "CrispArabic experimental surface-token heads (q8_0)", "256 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
+    { "ar-core-lg-q4_k", "ar_core_lg-q4_k.gguf",
+      "https://huggingface.co/cstr/CrispArabic-GGUF/resolve/192061afe17e17893450e14dc17910299bd55737/"
+      "ar_core_lg-q4_k.gguf",
+      "CrispArabic experimental surface-token heads (q4_k)", "136 KB", "mit",
+      "https://huggingface.co/cstr/CrispArabic-GGUF" },
     { "all-MiniLM-L6-v2", "all-MiniLM-L6-v2-iq4_xs.gguf",
       "https://huggingface.co/cstr/all-MiniLM-L6-v2-GGUF/resolve/main/all-MiniLM-L6-v2-iq4_xs.gguf",
       "BERT 384d English (IQ4_XS+imatrix)", "19 MB", "apache-2.0",
@@ -1354,13 +1573,13 @@ static const ModelEntry k_registry[] = {
 
     { "hmer-hw", "hmer-hw-q4_k.gguf",
       "https://huggingface.co/cstr/hmer-handwritten-math-gguf/resolve/main/hmer-hw-q4_k.gguf",
-      "HMER handwritten math OCR (DenseNet-121+GRU, 112 tokens)", "5 MB", "mit",
-      "https://huggingface.co/cstr/hmer-handwritten-math-gguf" },
+      "HMER handwritten math OCR (DenseNet-121+GRU, 112 tokens; CROHME weights, non-commercial)", "5 MB",
+      "cc-by-nc-sa-3.0", "https://huggingface.co/cstr/hmer-handwritten-math-gguf" },
 
     { "bttr-hw", "bttr-hw-q4_k.gguf",
       "https://huggingface.co/cstr/bttr-handwritten-math-gguf/resolve/main/bttr-hw-q4_k.gguf",
-      "BTTR handwritten math OCR (DenseNet+Transformer, 113 tokens)", "11 MB", "mit",
-      "https://huggingface.co/cstr/bttr-handwritten-math-gguf" },
+      "BTTR handwritten math OCR (DenseNet+Transformer, 113 tokens; CROHME weights, non-commercial)", "11 MB",
+      "cc-by-nc-sa-3.0", "https://huggingface.co/cstr/bttr-handwritten-math-gguf" },
 
     { "ppformulanet-l", "ppformulanet-l-q8_0.gguf",
       "https://huggingface.co/cstr/ppformulanet-l-gguf/resolve/main/ppformulanet-l-q8_0.gguf",
@@ -1420,23 +1639,26 @@ static const ModelEntry k_registry[] = {
       "PP-OCRv6 medium CTC recognizer (F32 backbone, head-only Q8)", "63 MB", "apache-2.0",
       "https://huggingface.co/cstr/PP-OCRv6_medium_rec-GGUF", "latin+cjk+kana+greek" },
 
-    // EasyOCR CRNN recognizers and the PP-LCNet line-orientation classifier are
-    // produced locally by models/convert-easyocr-to-gguf.py and
-    // models/convert-pplcnet-orientation-to-gguf.py; no GGUF is published yet,
-    // so these entries name the artifact for --ocr-rec/--ocr-cls resolution
-    // without promising a download (same pattern as mixtex-zhen).
+    // EasyOCR CRNN recognizers are produced locally by
+    // models/convert-easyocr-to-gguf.py; no GGUF is published yet, so these
+    // entries name the artifact for --ocr-rec resolution without promising a
+    // download (same pattern as mixtex-zhen).
     { "easyocr-english-g2", "easyocr-english-g2-f16.gguf", "",
       "EasyOCR English Gen2 CRNN recognizer (local conversion)", "16 MB", "apache-2.0",
       "https://github.com/JaidedAI/EasyOCR" },
     { "easyocr-latin-g2", "easyocr-latin-g2-f16.gguf", "", "EasyOCR Latin Gen2 CRNN recognizer (local conversion)",
       "16 MB", "apache-2.0", "https://github.com/JaidedAI/EasyOCR" },
-    { "pplcnet-textline-ori", "PP-LCNet_x1_0_textline_ori-f16.gguf", "",
-      "PP-LCNet x1.0 text-line 0/180 orientation classifier (local conversion)", "13 MB", "apache-2.0",
-      "https://github.com/PaddlePaddle/PaddleOCR" },
+    // PP-LCNet text-line orientation: PaddlePaddle/PP-LCNet_x1_0_textline_ori
+    // @cd237a44 via models/convert-pplcnet-orientation-to-gguf.py, checked
+    // against Paddle's predictor by tools/ci-heavy/pplcnet_orientation.sh.
+    { "pplcnet-textline-ori", "PP-LCNet_x1_0_textline_ori-f16.gguf",
+      "https://huggingface.co/cstr/PP-LCNet_x1_0_textline_ori-GGUF/resolve/main/PP-LCNet_x1_0_textline_ori-f16.gguf",
+      "PP-LCNet x1.0 text-line 0/180 orientation classifier (F16 pointwise, F32 BN/depthwise/head)", "4.7 MB",
+      "apache-2.0", "https://huggingface.co/cstr/PP-LCNet_x1_0_textline_ori-GGUF" },
 
     { "surya-det", "surya-det-f16.gguf", "https://huggingface.co/cstr/surya-det-GGUF/resolve/main/surya-det-f16.gguf",
-      "surya-ocr-2 text detection (EfficientViT segformer, 38M, 91 langs)", "73 MB", "openrail-m",
-      "https://huggingface.co/cstr/surya-det-GGUF" },
+      "surya-ocr-2 text detection (EfficientViT segformer, 38M, 91 langs; commercial use limited)", "73 MB",
+      "openrail-m", "https://huggingface.co/cstr/surya-det-GGUF" },
 
     { "mixtex-zhen", "mixtex-zhen-f16.gguf", "", "MixTex Chinese+English LaTeX OCR (Swin-Tiny+RoBERTa, 86M)", "165 MB",
       "apache-2.0", "" },
@@ -1456,28 +1678,55 @@ static const ModelEntry k_registry[] = {
       "Qari Arabic OCR with diacritics (Qwen2-VL-2B fine-tune)", "1300 MB", "apache-2.0",
       "https://huggingface.co/cstr/qari-ocr-crispembed-GGUF" },
 
-    { "granite-vision", "granite-vision-3.3-2b-q8_0.gguf",
-      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/main/granite-vision-3.3-2b-q8_0.gguf",
-      "Granite Vision 3.3-2B OCR (SigLIP+Granite LLM, OCRBench 852)", "3212 MB", "apache-2.0",
+    { "granite-vision", "granite-vision-3.3-2b-q8_0-vis-f16.gguf",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/1f751fe8a902bf6dd632ed967cfc80dd9114e7f5/"
+      "granite-vision-3.3-2b-q8_0-vis-f16.gguf",
+      "Granite Vision 3.3-2B OCR Q8_0, F16 vision and projector", "3474 MB", "apache-2.0",
       "https://huggingface.co/cstr/granite-vision-crispembed-GGUF" },
 
-    { "granite-vision-q4k", "granite-vision-3.3-2b-q4_k.gguf",
-      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/main/granite-vision-3.3-2b-q4_k.gguf",
-      "Granite Vision 3.3-2B OCR Q4_K (LLM Q4_K, vision F16)", "1913 MB", "apache-2.0",
+    { "granite-vision-q4k", "granite-vision-3.3-2b-q4_k-mixed.gguf",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/1f751fe8a902bf6dd632ed967cfc80dd9114e7f5/"
+      "granite-vision-3.3-2b-q4_k-mixed.gguf",
+      "Granite Vision 3.3-2B mixed Q4_K, F16 vision, Q8 attention and Q6 down projections (experimental)", "2699 MB",
+      "apache-2.0", "https://huggingface.co/cstr/granite-vision-crispembed-GGUF" },
+
+    { "granite-vision-f16", "granite-vision-3.3-2b-f16.gguf",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/64c137eab189a949d5cb759daec363fc43807938/"
+      "granite-vision-3.3-2b-f16.gguf",
+      "Granite Vision 3.3-2B OCR F16", "5649 MB", "apache-2.0",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF" },
+
+    { "granite-vision-q8-legacy", "granite-vision-3.3-2b-q8_0.gguf",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/64c137eab189a949d5cb759daec363fc43807938/"
+      "granite-vision-3.3-2b-q8_0.gguf",
+      "Granite Vision 3.3-2B legacy Q8_0", "3214 MB", "apache-2.0",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF" },
+
+    { "granite-vision-q4k-legacy", "granite-vision-3.3-2b-q4_k.gguf",
+      "https://huggingface.co/cstr/granite-vision-crispembed-GGUF/resolve/64c137eab189a949d5cb759daec363fc43807938/"
+      "granite-vision-3.3-2b-q4_k.gguf",
+      "Granite Vision 3.3-2B legacy Q4_K with Q4_0 vision matrices", "1915 MB", "apache-2.0",
       "https://huggingface.co/cstr/granite-vision-crispembed-GGUF" },
 
     // dots.ocr removed — license is NOT pure MIT (supplemental PRC agreement
     // with unilateral amendment clause, mandatory attribution, use restrictions).
     // Code kept in feat/dots-ocr branch only.
 
-    { "firered-ocr", "firered-ocr-q8_0.gguf",
-      "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF/resolve/main/firered-ocr-q8_0.gguf",
-      "FireRed-OCR (Qwen3-VL 2B, GRPO, tables+LaTeX)", "2249 MB", "apache-2.0",
+    { "firered-ocr", "firered-ocr-q8_0-54066dbb0feb.gguf",
+      "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF/resolve/"
+      "fa262802ee549d598838a76f3f029906977b0404/firered-ocr-q8_0-54066dbb0feb.gguf",
+      "FireRed-OCR Q8_0 (Qwen3-VL 2B, BPE, tables and LaTeX)", "2292 MB", "apache-2.0",
+      "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF" },
+
+    { "firered-ocr-f16", "firered-ocr-f16-a1063df80809.gguf",
+      "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF/resolve/"
+      "21921fd09819a1c0d1f71b2d9e185d4efeed4799/firered-ocr-f16-a1063df80809.gguf",
+      "FireRed-OCR F16 (Qwen3-VL 2B, BPE, tables and LaTeX)", "4888 MB", "apache-2.0",
       "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF" },
 
     { "firered-ocr-q4k", "firered-ocr-q4_k.gguf",
       "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF/resolve/main/firered-ocr-q4_k.gguf",
-      "FireRed-OCR Q4_K (Qwen3-VL 2B)", "1577 MB", "apache-2.0",
+      "FireRed-OCR Q4_K (legacy, no tokenizer, emits token IDs, use firered-ocr)", "1577 MB", "apache-2.0",
       "https://huggingface.co/cstr/firered-ocr-crispembed-GGUF" },
 
     { "nafnet-denoise", "nafnet-sidd-w32-q8_0.gguf",
@@ -1524,7 +1773,7 @@ static const ModelEntry k_registry[] = {
 
     { "hat-sr-x4", "hat-sr-x4-f16.gguf",
       "https://huggingface.co/cstr/text-super-resolution-gguf/resolve/main/hat-sr-x4-f16.gguf",
-      "HAT 4x SR (21M params, CVPR 2023 SOTA)", "40 MB", "MIT",
+      "HAT 4x SR (21M params, CVPR 2023 SOTA)", "40 MB", "apache-2.0",
       "https://huggingface.co/cstr/text-super-resolution-gguf" },
 
     { "swinir-sr-x4", "swinir-light-x4-f16.gguf",
@@ -1539,7 +1788,7 @@ static const ModelEntry k_registry[] = {
 
     { "restormer-denoise", "restormer-denoise-f16.gguf",
       "https://huggingface.co/cstr/text-super-resolution-gguf/resolve/main/restormer-denoise-f16.gguf",
-      "Restormer image restoration (26M params, CVPR 2022)", "50 MB", "Apache-2.0",
+      "Restormer image restoration (26M params, CVPR 2022)", "50 MB", "mit",
       "https://huggingface.co/cstr/text-super-resolution-gguf" },
 
     { "scunet-color", "scunet-color-f32.gguf",
@@ -1583,13 +1832,13 @@ static const ModelEntry k_registry[] = {
 
     { "smoldocling", "smoldocling-q8_0.gguf",
       "https://huggingface.co/cstr/smoldocling-GGUF/resolve/main/smoldocling-q8_0.gguf",
-      "SmolDocling-256M full-page DocTags OCR (SigLIP + SmolLM2, tiled 512px input)", "261 MB", "apache-2.0",
-      "https://huggingface.co/ds4sd/SmolDocling-256M-preview" },
+      "SmolDocling-256M Q8_0 DocTags (experimental-only for general page OCR; can repeat on degraded scans)", "261 MB",
+      "cdla-permissive-2.0", "https://huggingface.co/ds4sd/SmolDocling-256M-preview" },
 
     { "qwen3vl-2b", "qwen3-vl-2b-q4_k.gguf",
       "https://huggingface.co/cstr/qwen3-vl-2b-crispembed-gguf/resolve/main/qwen3-vl-2b-q4_k.gguf",
-      "Qwen3-VL-2B VLM OCR (24-layer ViT + 28-layer Qwen3, DeepStack, IMROPE)", "1590 MB", "apache-2.0",
-      "https://huggingface.co/cstr/qwen3-vl-2b-crispembed-gguf" },
+      "Qwen3-VL-2B Q4_K (experimental-only for general page OCR; forms, degraded scans and tables exceeded 3% CER)",
+      "1590 MB", "apache-2.0", "https://huggingface.co/cstr/qwen3-vl-2b-crispembed-gguf" },
 
     { "german-ocr-3.1", "german-ocr-3.1-q4_k.gguf",
       "https://huggingface.co/cstr/german-ocr-3.1-crispembed-GGUF/resolve/main/german-ocr-3.1-q4_k.gguf",
@@ -1625,19 +1874,44 @@ static const ModelEntry k_registry[] = {
       "H2OVL-Mississippi-0.8B VLM OCR (InternViT-300M + Danube-3-0.5B, OCRBench 751, edge)", "644 MB", "apache-2.0",
       "https://huggingface.co/cstr/h2ovl-800m-crispembed-GGUF" },
 
-    { "internvl2-2b", "internvl2.5-2b-q4_k.gguf",
-      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF/resolve/main/internvl2.5-2b-q4_k.gguf",
-      "InternVL2.5-2B VLM OCR (InternViT-300M + InternLM2.5-1.8B, EN+DE, OCRBench ~830)", "1400 MB", "mit",
+    { "internvl2-2b", "internvl2.5-2b-q8_0.gguf",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF/resolve/f57a449655f31262a83db61ca62be7f69d118502/"
+      "internvl2.5-2b-q8_0.gguf",
+      "InternVL2.5-2B OCR Q8_0, recommended for pages", "2242 MB", "mit",
       "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF" },
 
-    { "internvl2-1b", "internvl2-1b-q4_k.gguf",
+    { "internvl2-2b-f16", "internvl2.5-2b-f16.gguf",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF/resolve/f57a449655f31262a83db61ca62be7f69d118502/"
+      "internvl2.5-2b-f16.gguf",
+      "InternVL2.5-2B OCR F16, reference CPU profile", "4935 MB", "mit",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF" },
+
+    { "internvl2-2b-q4k-legacy", "internvl2.5-2b-q4_k.gguf",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF/resolve/f57a449655f31262a83db61ca62be7f69d118502/"
+      "internvl2.5-2b-q4_k.gguf",
+      "InternVL2.5-2B legacy Q4_K, may repeat long form text", "1432 MB", "mit",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF" },
+
+    { "internvl2-2b-q4k", "internvl2.5-2b-q4_k-vis-f16.gguf",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF/resolve/cb71d28e4f57b22468506ff99e11b5193b17891e/"
+      "internvl2.5-2b-q4_k-vis-f16.gguf",
+      "InternVL2.5-2B Q4_K decoder with restored F16 vision (experimental)", "1713 MB", "mit",
+      "https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF" },
+
+    { "internvl2-1b", "internvl2-1b-q8_0.gguf",
+      "https://huggingface.co/cstr/internvl2-1b-crispembed-GGUF/resolve/3c5ec35f4d92b2a9f26c65139b31ea08dfd62dc1/"
+      "internvl2-1b-q8_0.gguf",
+      "InternVL2-1B Q8_0 (experimental-only for general page OCR; 11.43% mean CER on the six-page panel)", "1005 MB",
+      "mit", "https://huggingface.co/cstr/internvl2-1b-crispembed-GGUF" },
+
+    { "internvl2-1b-q4_k", "internvl2-1b-q4_k.gguf",
       "https://huggingface.co/cstr/internvl2-1b-crispembed-GGUF/resolve/main/internvl2-1b-q4_k.gguf",
-      "InternVL2-1B VLM OCR (InternViT-300M + Qwen2-0.5B, 0.9B, edge/WASM, OCRBench 779)", "600 MB", "mit",
-      "https://huggingface.co/cstr/internvl2-1b-crispembed-GGUF" },
+      "InternVL2-1B Q4_K (experimental-only for general page OCR; 39.95% mean CER with the legacy runtime settings)",
+      "758 MB", "mit", "https://huggingface.co/cstr/internvl2-1b-crispembed-GGUF" },
 
     { "glm-ocr", "glm-ocr-q8_0.gguf",
       "https://huggingface.co/cstr/glm-ocr-crispembed-GGUF/resolve/main/glm-ocr-q8_0.gguf",
-      "GLM-OCR document OCR (CogViT + GLM-0.5B, 0.9B, 8 languages, OmniDocBench #1)", "950 MB", "mit",
+      "GLM-OCR Q8_0 (clean-page OCR; experimental-only on forms and degraded scans)", "1.18 GB", "mit",
       "https://huggingface.co/cstr/glm-ocr-crispembed-GGUF" },
 
     // Qualified experimental format-2 CPU reader; requires all three Ovis gates
@@ -1736,8 +2010,8 @@ static const ModelEntry k_registry[] = {
       "530 MB", "tongyi-qianwen-research", "https://huggingface.co/cstr/got-ocr2-crispembed-GGUF" },
     { "ovisocr2-f16", "ovisocr2-f16.gguf",
       "https://huggingface.co/cstr/OvisOCR2-GGUF/resolve/b7229e46f31bcf342d0999966bae8a03bf02bb07/ovisocr2-f16.gguf",
-      "OvisOCR2 experimental CPU OCR (853M, f16, format2; gated, <=1024 patches)", "1.717 GB", "apache-2.0",
-      "https://huggingface.co/cstr/OvisOCR2-GGUF" },
+      "OvisOCR2 F16 (gated CPU crops up to 1024 patches; experimental-only for full-page OCR)", "1.717 GB",
+      "apache-2.0", "https://huggingface.co/cstr/OvisOCR2-GGUF" },
     // TeleOCR: vision tower derives from Qwen2.5-VL-3B-Instruct, so the Qwen RESEARCH
     // LICENSE (non-commercial) governs these weights despite the upstream card's
     // apache-2.0 tag (tests/results/licenses/qwen-vision-lineage.json). The engine also
@@ -1764,19 +2038,18 @@ static const ModelEntry k_registry[] = {
       "TeleOCR experimental document OCR (mixed 4-bit policy teleocr_q4k_v1; non-commercial Qwen Research "
       "License vision tower; gated CRISPEMBED_TELEOCR)",
       "1.195 GB", "qwen-research", "https://huggingface.co/cstr/TeleOCR-GGUF" },
-    // MinerU2.5-Pro-2604 (apache-2.0): every published variant decodes the pinned Python
-    // reference token-exactly on the 8-case protocol (tests/results/mineru25/). Gated
+    // MinerU2.5-Pro-2604 (apache-2.0): F16 matches the pinned Python reference
+    // on the 8-case protocol (tests/results/mineru25/). Gated
     // CRISPEMBED_MINERU25_PRO=1; run as --ocr-engine mineru25-pro --ocr-rec FILE.
     { "mineru25-pro-f16", "mineru25-pro-2604-f16.gguf",
       "https://huggingface.co/cstr/MinerU2.5-Pro-2604-1.2B-GGUF/resolve/e63c95cfd4e9f753783f588a187b9a3b89a7c201/"
       "mineru25-pro-2604-f16.gguf",
-      "MinerU2.5-Pro-2604 document parsing (layout + text/table/formula, 1.2B, f16; gated "
-      "CRISPEMBED_MINERU25_PRO, CPU)",
+      "MinerU2.5-Pro-2604 F16 (experimental-only for forms and degraded scans; gated CRISPEMBED_MINERU25_PRO)",
       "2.592 GB", "apache-2.0", "https://huggingface.co/cstr/MinerU2.5-Pro-2604-1.2B-GGUF" },
     { "mineru25-pro-q8_0", "mineru25-pro-2604-q8_0.gguf",
       "https://huggingface.co/cstr/MinerU2.5-Pro-2604-1.2B-GGUF/resolve/e63c95cfd4e9f753783f588a187b9a3b89a7c201/"
       "mineru25-pro-2604-q8_0.gguf",
-      "MinerU2.5-Pro-2604 document parsing (1.2B, q8_0 decoder, f16 vision; gated CRISPEMBED_MINERU25_PRO, CPU)",
+      "MinerU2.5-Pro-2604 Q8_0 (experimental-only for general document parsing; gated CRISPEMBED_MINERU25_PRO)",
       "1.921 GB", "apache-2.0", "https://huggingface.co/cstr/MinerU2.5-Pro-2604-1.2B-GGUF" },
     // Policy mineru_q4k_v1 (docs/qwen2vl-q4k-recipes.md): every quantized matrix 4-bit (Q4_K, IQ4_NL
     // for 896-wide rows); clears the Q4_K bar (worst 0.952-0.967 CPU, 0.960 Metal, 0.961 CUDA) on all
@@ -1784,7 +2057,7 @@ static const ModelEntry k_registry[] = {
     { "mineru25-pro-q4_k-mix", "mineru25-pro-2604-q4_k-mix.gguf",
       "https://huggingface.co/cstr/MinerU2.5-Pro-2604-1.2B-GGUF/resolve/a5d0508061d28ad8e6fffe15f925856da4e4d63f/"
       "mineru25-pro-2604-q4_k-mix.gguf",
-      "MinerU2.5-Pro-2604 document parsing (1.2B, mixed 4-bit policy mineru_q4k_v1; gated CRISPEMBED_MINERU25_PRO)",
+      "MinerU2.5-Pro-2604 mixed Q4_K (experimental-only for general document parsing; gated CRISPEMBED_MINERU25_PRO)",
       "769 MB", "apache-2.0", "https://huggingface.co/cstr/MinerU2.5-Pro-2604-1.2B-GGUF" },
 
     // OXR-1.0 (SoMark): OXR License = Apache-2.0 + USD 2M commercial thresholds, SoMark
@@ -1849,49 +2122,49 @@ static const ModelEntry k_registry[] = {
       "moebius-f32.gguf",
       "Moebius latent inpainting denoiser (f32; pair with sdxl-vae-inpaint-f32; weights MIT per HF card, Apache-2.0 "
       "per README; gated CRISPEMBED_MOEBIUS)",
-      "905 MB", "mit", "https://huggingface.co/hustvl/Moebius" },
+      "905 MB", "mit", "https://huggingface.co/hustvl/Moebius/tree/cd01f47fb648219d3fa605806c5ce00b713faa5e" },
     { "moebius-f16", "moebius-f16.gguf",
       "https://huggingface.co/cstr/Moebius-inpaint-GGUF/resolve/1b2d16923233a71d59b494d4a74b5d12067acfa5/"
       "moebius-f16.gguf",
       "Moebius latent inpainting denoiser (f16; pair with sdxl-vae-inpaint-f16; weights MIT per HF card, Apache-2.0 "
       "per README; gated CRISPEMBED_MOEBIUS)",
-      "485 MB", "mit", "https://huggingface.co/hustvl/Moebius" },
+      "485 MB", "mit", "https://huggingface.co/hustvl/Moebius/tree/cd01f47fb648219d3fa605806c5ce00b713faa5e" },
     { "moebius-q8_0", "moebius-q8_0.gguf",
       "https://huggingface.co/cstr/Moebius-inpaint-GGUF/resolve/1b2d16923233a71d59b494d4a74b5d12067acfa5/"
       "moebius-q8_0.gguf",
       "Moebius latent inpainting denoiser (q8_0; pair with sdxl-vae-inpaint-q8_0; weights MIT per HF card, Apache-2.0 "
       "per README; gated CRISPEMBED_MOEBIUS)",
-      "288 MB", "mit", "https://huggingface.co/hustvl/Moebius" },
+      "288 MB", "mit", "https://huggingface.co/hustvl/Moebius/tree/cd01f47fb648219d3fa605806c5ce00b713faa5e" },
     { "moebius-q4_k-mix", "moebius-q4_k-mix.gguf",
       "https://huggingface.co/cstr/Moebius-inpaint-GGUF/resolve/1b2d16923233a71d59b494d4a74b5d12067acfa5/"
       "moebius-q4_k-mix.gguf",
       "Moebius latent inpainting denoiser (q4_k-mix; pair with sdxl-vae-inpaint-q8_0; weights MIT per HF card, "
       "Apache-2.0 per README; gated CRISPEMBED_MOEBIUS)",
-      "247 MB", "mit", "https://huggingface.co/hustvl/Moebius" },
+      "247 MB", "mit", "https://huggingface.co/hustvl/Moebius/tree/cd01f47fb648219d3fa605806c5ce00b713faa5e" },
     { "pixelhacker-f32", "pixelhacker-f32.gguf",
       "https://huggingface.co/cstr/PixelHacker-GGUF/resolve/c93816db102ab6ee037ff7314a4b7be3474baadb/"
       "pixelhacker-f32.gguf",
       "PixelHacker latent inpainting denoiser (f32; pair with sdxl-vae-inpaint-f32; MIT weights; gated "
       "CRISPEMBED_PIXELHACKER)",
-      "3.45 GB", "mit", "https://huggingface.co/hustvl/PixelHacker" },
+      "3.45 GB", "mit", "https://huggingface.co/hustvl/PixelHacker/tree/012fd343158936a265b8a0ee38a791a7a2841f45" },
     { "pixelhacker-f16", "pixelhacker-f16.gguf",
       "https://huggingface.co/cstr/PixelHacker-GGUF/resolve/c93816db102ab6ee037ff7314a4b7be3474baadb/"
       "pixelhacker-f16.gguf",
       "PixelHacker latent inpainting denoiser (f16; pair with sdxl-vae-inpaint-f16; MIT weights; gated "
       "CRISPEMBED_PIXELHACKER)",
-      "1.73 GB", "mit", "https://huggingface.co/hustvl/PixelHacker" },
+      "1.73 GB", "mit", "https://huggingface.co/hustvl/PixelHacker/tree/012fd343158936a265b8a0ee38a791a7a2841f45" },
     { "pixelhacker-q8_0", "pixelhacker-q8_0.gguf",
       "https://huggingface.co/cstr/PixelHacker-GGUF/resolve/c93816db102ab6ee037ff7314a4b7be3474baadb/"
       "pixelhacker-q8_0.gguf",
       "PixelHacker latent inpainting denoiser (q8_0; pair with sdxl-vae-inpaint-q8_0; MIT weights; gated "
       "CRISPEMBED_PIXELHACKER)",
-      "918 MB", "mit", "https://huggingface.co/hustvl/PixelHacker" },
+      "918 MB", "mit", "https://huggingface.co/hustvl/PixelHacker/tree/012fd343158936a265b8a0ee38a791a7a2841f45" },
     { "pixelhacker-q4_k", "pixelhacker-q4_k.gguf",
       "https://huggingface.co/cstr/PixelHacker-GGUF/resolve/c93816db102ab6ee037ff7314a4b7be3474baadb/"
       "pixelhacker-q4_k.gguf",
       "PixelHacker latent inpainting denoiser (q4_k; pair with sdxl-vae-inpaint-q4_k; MIT weights; gated "
       "CRISPEMBED_PIXELHACKER)",
-      "487 MB", "mit", "https://huggingface.co/hustvl/PixelHacker" },
+      "487 MB", "mit", "https://huggingface.co/hustvl/PixelHacker/tree/012fd343158936a265b8a0ee38a791a7a2841f45" },
     { "sdxl-vae-inpaint-f32", "sdxl-vae-f32.gguf",
       "https://huggingface.co/cstr/SDXL-VAE-inpaint-GGUF/resolve/ea6a2363528798c1da19e549f7cdf2b93d9a9525/"
       "sdxl-vae-f32.gguf",
@@ -1986,23 +2259,23 @@ static const ModelEntry k_registry[] = {
     { "minicpm-ocr", "minicpm-ocr-1.0-f16.gguf",
       "https://huggingface.co/cstr/MiniCPM-OCR-1.0-GGUF/resolve/"
       "6705b0652744a880e79c8ec856fac73ce56e1105/minicpm-ocr-1.0-f16.gguf",
-      "MiniCPM-OCR-1.0 (OpenBMB; SigLIP + Qwen3.5 decoder, F16; gated CRISPEMBED_MINICPM_OCR + CRISPEMBED_QWEN35_OCR)",
+      "MiniCPM-OCR-1.0 F16 (experimental-only on degraded scans; gated CRISPEMBED_MINICPM_OCR + CRISPEMBED_QWEN35_OCR)",
       "2.6 GB", "apache-2.0", "https://huggingface.co/cstr/MiniCPM-OCR-1.0-GGUF" },
     { "minicpm-ocr-q8", "minicpm-ocr-1.0-q8_0.gguf",
       "https://huggingface.co/cstr/MiniCPM-OCR-1.0-GGUF/resolve/"
       "e7d49f3188e00d89b4058d0c0b12ef928a772aba/minicpm-ocr-1.0-q8_0.gguf",
-      "MiniCPM-OCR-1.0 (OpenBMB; Q8_0, token-exact on the 5-case panel; gated CRISPEMBED_MINICPM_OCR + "
-      "CRISPEMBED_QWEN35_OCR)",
+      "MiniCPM-OCR-1.0 Q8_0 (experimental-only on degraded scans; requires CRISPEMBED_MINICPM_OCR, "
+      "CRISPEMBED_QWEN35_OCR and CRISPEMBED_QWEN35_QUANT)",
       "1.5 GB", "apache-2.0", "https://huggingface.co/cstr/MiniCPM-OCR-1.0-GGUF" },
     { "unlimited-ocr2", "unlimited-ocr-2-f16.gguf",
       "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF/resolve/"
       "e3af0c0c4bfa241c161db64ca36f3c63d3ca8378/unlimited-ocr-2-f16.gguf",
-      "Unlimited-OCR-2 (Baidu; SAM + CLIP + MoE decoder, F16; gated CRISPEMBED_UNLIMITED_OCR2)", "6.7 GB", "mit",
+      "Unlimited-OCR-2 F16 (experimental-only for general page OCR; gated CRISPEMBED_UNLIMITED_OCR2)", "6.7 GB", "mit",
       "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF" },
     { "unlimited-ocr2-q8", "unlimited-ocr-2-q8_0.gguf",
       "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF/resolve/"
       "e3af0c0c4bfa241c161db64ca36f3c63d3ca8378/unlimited-ocr-2-q8_0.gguf",
-      "Unlimited-OCR-2 (Baidu; SAM + CLIP + MoE decoder, Q8_0; gated CRISPEMBED_UNLIMITED_OCR2)", "3.6 GB", "mit",
+      "Unlimited-OCR-2 Q8_0 (experimental-only for general page OCR; gated CRISPEMBED_UNLIMITED_OCR2)", "3.6 GB", "mit",
       "https://huggingface.co/cstr/Unlimited-OCR-2-GGUF" },
 
     // jina-ocr-v1 — DeepSeek-OCR fine-tune (same engine as Unlimited-OCR); the GGUF
@@ -2021,25 +2294,38 @@ static const ModelEntry k_registry[] = {
     // PaddleOCR-VL-0.9B — NaViT ViT + ERNIE-4.5 LLM, 109 languages
     // License: Apache-2.0
     { "paddleocr-vl", "paddleocr-vl-0.9b-q8_0.gguf",
-      "https://huggingface.co/cstr/paddleocr-vl-0.9b-GGUF/resolve/main/paddleocr-vl-0.9b-q8_0.gguf",
+      "https://huggingface.co/cstr/paddleocr-vl-0.9b-GGUF/resolve/b009ad150a651289c55c455bd10aa3767c93e949/"
+      "paddleocr-vl-0.9b-q8_0.gguf",
       "PaddleOCR-VL 0.9B NaViT+ERNIE-4.5 109-lang OCR", "1.4 GB", "apache-2.0",
       "https://huggingface.co/PaddlePaddle/PaddleOCR-VL" },
 
     { "paddleocr-vl-q4k", "paddleocr-vl-0.9b-q4_k.gguf",
-      "https://huggingface.co/cstr/paddleocr-vl-0.9b-GGUF/resolve/main/paddleocr-vl-0.9b-q4_k.gguf",
+      "https://huggingface.co/cstr/paddleocr-vl-0.9b-GGUF/resolve/b009ad150a651289c55c455bd10aa3767c93e949/"
+      "paddleocr-vl-0.9b-q4_k.gguf",
       "PaddleOCR-VL 0.9B NaViT+ERNIE-4.5 Q4_K 109-lang OCR", "1.3 GB", "apache-2.0",
       "https://huggingface.co/PaddlePaddle/PaddleOCR-VL" },
 
     // PaddleOCR-VL-1.6 — same arch as 0.9B, improved training (96.3% OmniDocBench)
     { "paddleocr-vl-1.6", "paddleocr-vl-1.6-q8_0.gguf",
-      "https://huggingface.co/cstr/paddleocr-vl-1.6-GGUF/resolve/main/paddleocr-vl-1.6-q8_0.gguf",
+      "https://huggingface.co/cstr/paddleocr-vl-1.6-GGUF/resolve/559be8dd7e4139ab1afe071a0ff24cadfc8e53a7/"
+      "paddleocr-vl-1.6-q8_0.gguf",
       "PaddleOCR-VL 1.6 NaViT+ERNIE-4.5 SOTA 109-lang OCR", "1.4 GB", "apache-2.0",
       "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6" },
 
     { "paddleocr-vl-1.6-q4k", "paddleocr-vl-1.6-q4_k.gguf",
-      "https://huggingface.co/cstr/paddleocr-vl-1.6-GGUF/resolve/main/paddleocr-vl-1.6-q4_k.gguf",
+      "https://huggingface.co/cstr/paddleocr-vl-1.6-GGUF/resolve/559be8dd7e4139ab1afe071a0ff24cadfc8e53a7/"
+      "paddleocr-vl-1.6-q4_k.gguf",
       "PaddleOCR-VL 1.6 NaViT+ERNIE-4.5 SOTA Q4_K 109-lang OCR", "1.3 GB", "apache-2.0",
       "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6" },
+
+    // PaddleOCR-VL-1.8 (same 0.9B recognizer, new weights). F16 converted with the
+    // upstream-1.5 runtime profile: token-ID exact vs the original remote code on all
+    // five suite cases (docs/paddleocr-vl.md). Immutable Hub commit.
+    { "paddleocr-vl-1.8", "paddleocr-vl-1.8-f16.gguf",
+      "https://huggingface.co/cstr/paddleocr-vl-1.8-GGUF/resolve/b922e8c1af97c449479d30786096c5d1362b0c13/"
+      "paddleocr-vl-1.8-f16.gguf",
+      "PaddleOCR-VL 1.8 F16 (recommended CPU page OCR; all six reference pages below 3% CER)", "2.39 GB", "apache-2.0",
+      "https://huggingface.co/cstr/paddleocr-vl-1.8-GGUF" },
 
     // General-purpose masked encoder; raw features + tied LM head, no trained
     // retrieval projection or query/document prefixes.
@@ -2160,7 +2446,7 @@ static const ModelEntry k_registry[] = {
 
     { "xlmr-ner-hrl", "xlmr-ner-hrl-iq4_xs.gguf",
       "https://huggingface.co/cstr/xlmr-ner-hrl-GGUF/resolve/main/xlmr-ner-hrl-iq4_xs.gguf",
-      "XLM-R multilingual NER 278M 10 langs 9 labels (IQ4_XS+imatrix, span-F1 1.0)", "256 MB", "other*",
+      "XLM-R multilingual NER 278M 10 langs 9 labels (IQ4_XS+imatrix, span-F1 1.0)", "256 MB", "afl-3.0",
       "https://huggingface.co/cstr/xlmr-ner-hrl-GGUF" },
 
     // Text language identification
@@ -2190,8 +2476,8 @@ static const ModelEntry k_registry[] = {
     // LightOnOCR-2-1B — Pixtral ViT + Qwen3 decoder (OCR Arena #2)
     { "lightonocr", "lightonocr-1b-q4_k.gguf",
       "https://huggingface.co/cstr/lightonocr-GGUF/resolve/main/lightonocr-1b-q4_k.gguf",
-      "LightOnOCR-2-1B (1B, Pixtral+Qwen3, Apache-2.0)", "622 MB", "apache-2.0",
-      "https://huggingface.co/cstr/lightonocr-GGUF" },
+      "LightOnOCR-2-1B Q4_K (clean pages and tables; experimental-only for degraded scans and form completion)",
+      "655 MB", "apache-2.0", "https://huggingface.co/cstr/lightonocr-GGUF" },
 
     // Tesseract LSTM line OCR — lightweight multilingual (from tessdata_best)
     { "tesseract-eng", "tesseract-eng-q8_0.gguf",
@@ -2308,6 +2594,13 @@ static const ModelEntry k_registry[] = {
       "PCS punct+caps+segmentation (XLM-R-base, q8_0 — exact ONNX parity)", "287 MB", "apache-2.0",
       "https://huggingface.co/cstr/pcs-xlmr-base-GGUF" },
 
+    // PageCleave: gradient-boosted trees that split a page stack into documents.
+    // Upstream's own file at an immutable commit; the engine reads this JSON directly.
+    { "pagecleave", "pagecleave-tiny.json",
+      "https://huggingface.co/arbazsiddiqui/pagecleave/resolve/3173beba45314580c3bce99f68b28a13c66bd455/tiny.json",
+      "PageCleave 1.0.2 document splitting (300 trees, page text + thumbnail)", "1.4 MB", "apache-2.0",
+      "https://huggingface.co/arbazsiddiqui/pagecleave" },
+
     // Uni-MuMER handwritten math OCR (Qwen3-VL / Qwen2.5-VL fine-tunes)
     { "uni-mumer-qwen3-vl-2b", "uni-mumer-qwen3-vl-2b-q4_k.gguf",
       "https://huggingface.co/cstr/uni-mumer-qwen3-vl-2b-GGUF/resolve/07f9ae65073bcee635c563d18c694ee4d7d4dfc6/"
@@ -2377,6 +2670,96 @@ static const ModelEntry k_registry[] = {
       "https://huggingface.co/cstr/transcoda-omr-GGUF/resolve/main/transcoda-q8_0.gguf",
       "Transcoda-59M zero-shot OMR: full-page score→Humdrum **kern (59M; non-commercial)", "69 MB", "cc-by-nc-4.0",
       "https://huggingface.co/btrkeks/transcoda-59M-zeroshot-v1" },
+
+    // Vowel points and signs for --diacritize. The letters stay as they are.
+    { "nakdimon", "nakdimon-f16.gguf",
+      "https://huggingface.co/cstr/nakdimon-GGUF/resolve/0d2ec27da3e5bf3d6d089677f47b925c7dcab85e/nakdimon-f16.gguf",
+      "Nakdimon 2.0.0: vowel points for modern Hebrew (--diacritize)", "16 MB", "mit",
+      "https://github.com/elazarg/nakdimon" },
+    { "crisp-tashkeel", "arabic-q8_0.gguf",
+      "https://huggingface.co/cstr/CrispTashkeel-GGUF/resolve/78e7ed684af9add2dd2b4f2e60e8e5fd0ca88d77/"
+      "arabic-q8_0.gguf",
+      "Crisp Tashkeel pilot for classical Arabic (--diacritize)", "3 MB", "cc-by-4.0",
+      "https://huggingface.co/cstr/CrispTashkeel-GGUF" },
+    { "ichkil", "ichkil-q8_0.gguf",
+      "https://huggingface.co/cstr/ichkil-GGUF/resolve/e34a516ccb4105939ac611bb1b665117f8563358/ichkil-q8_0.gguf",
+      "Ichkil 0.3.0: vowel signs for Arabic (--diacritize)", "8 MB", "mit", "https://huggingface.co/ichkil/ichkil" },
+    { "older-hebrew-points", "older-hebrew-points-q8_0.gguf",
+      "https://huggingface.co/cstr/older-hebrew-points-GGUF/resolve/f44e8a5d7c8bd292678ea368f148bf9b946cb379/"
+      "older-hebrew-points-q8_0.gguf",
+      "Vowel points for the Hebrew of the Bible and the Mishnah (--diacritize)", "12 MB", "mit",
+      "https://huggingface.co/cstr/older-hebrew-points-GGUF" },
+    { "rabbinic-hebrew-points", "rabbinic-hebrew-points-q8_0.gguf",
+      "https://huggingface.co/cstr/rabbinic-hebrew-points-GGUF/resolve/97ed83be54c3f01ae33c7033c04687f899fcc6aa/"
+      "rabbinic-hebrew-points-q8_0.gguf",
+      "Vowel points for the Talmud and rabbinic Hebrew (--diacritize)", "12 MB", "cc-by-4.0",
+      "https://huggingface.co/cstr/rabbinic-hebrew-points-GGUF" },
+    { "ancient-greek-accents", "ancient-greek-accents-q8_0.gguf",
+      "https://huggingface.co/cstr/ancient-greek-accents-GGUF/resolve/9a29d948430c5230a50f5dfeb956c0ff7f11bdea/"
+      "ancient-greek-accents-q8_0.gguf",
+      "Accents and breathings for Ancient Greek, every grave as an acute (--diacritize)", "12 MB", "cc-by-sa-4.0",
+      "https://huggingface.co/cstr/ancient-greek-accents-GGUF" },
+    { "awesome-align-co", "awesome-align-co-q8_0.gguf",
+      "https://huggingface.co/cstr/awesome-align-co-GGUF/resolve/6cba192511c60c3299235ea8767c23cc87efeb61/"
+      "awesome-align-co-q8_0.gguf",
+      "awesome-align: word alignment of German, French, Romanian and Chinese with English (--align)", "160 MB",
+      "bsd-3-clause", "https://huggingface.co/aneuraz/awesome-align-with-co" },
+    { "awesome-align-co-q4_k", "awesome-align-co-q4_k.gguf",
+      "https://huggingface.co/cstr/awesome-align-co-GGUF/resolve/6cba192511c60c3299235ea8767c23cc87efeb61/"
+      "awesome-align-co-q4_k.gguf",
+      "awesome-align: word alignment of German, French, Romanian and Chinese with English, Q4_K (--align)", "132 MB",
+      "bsd-3-clause", "https://huggingface.co/aneuraz/awesome-align-with-co" },
+    { "philberta-word-alignment", "philberta-word-alignment-q8_0.gguf",
+      "https://huggingface.co/cstr/philberta-word-alignment-GGUF/resolve/26539443cd8dd5b0129656a319282e1a05446668/"
+      "philberta-word-alignment-q8_0.gguf",
+      "PhilBerta: word alignment of Ancient Greek with English and Latin (--align)", "116 MB", "apache-2.0",
+      "https://huggingface.co/glaux-nlp/PhilBerta-WordAlignment" },
+    { "philberta-word-alignment-q4_k", "philberta-word-alignment-q4_k.gguf",
+      "https://huggingface.co/cstr/philberta-word-alignment-GGUF/resolve/26539443cd8dd5b0129656a319282e1a05446668/"
+      "philberta-word-alignment-q4_k.gguf",
+      "PhilBerta: word alignment of Ancient Greek with English and Latin, Q4_K (--align)", "87 MB", "apache-2.0",
+      "https://huggingface.co/glaux-nlp/PhilBerta-WordAlignment" },
+    { "ugarit-grc-alignment", "ugarit-grc-alignment-q8_0.gguf",
+      "https://huggingface.co/cstr/ugarit-grc-alignment-GGUF/resolve/e864213737ddabf964d75f20ede080ee8ef9ee5b/"
+      "ugarit-grc-alignment-q8_0.gguf",
+      "Ugarit: word alignment of Ancient Greek with many languages (--align)", "272 MB", "cc-by-4.0",
+      "https://huggingface.co/UGARIT/grc-alignment" },
+    { "ugarit-grc-alignment-q4_k", "ugarit-grc-alignment-q4_k.gguf",
+      "https://huggingface.co/cstr/ugarit-grc-alignment-GGUF/resolve/e864213737ddabf964d75f20ede080ee8ef9ee5b/"
+      "ugarit-grc-alignment-q4_k.gguf",
+      "Ugarit: word alignment of Ancient Greek with many languages, Q4_K (--align)", "242 MB", "cc-by-4.0",
+      "https://huggingface.co/UGARIT/grc-alignment" },
+
+    { "lector-2b-v1-f16", "lector-2b-v1-f16.gguf",
+      "https://huggingface.co/cstr/lector-2b-v1-GGUF/resolve/56f7ad470f46edc6b16382bdd7317a7f28df2129/"
+      "lector-2b-v1-f16.gguf",
+      "Lector 2B-V1 F16 Latin print (experimental, --ocr-engine lector)", "4.44 GB", "apache-2.0",
+      "https://huggingface.co/cstr/lector-2b-v1-GGUF" },
+    { "lector-2b-v1-q8_0", "lector-2b-v1-q8_0.gguf",
+      "https://huggingface.co/cstr/lector-2b-v1-GGUF/resolve/56f7ad470f46edc6b16382bdd7317a7f28df2129/"
+      "lector-2b-v1-q8_0.gguf",
+      "Lector 2B-V1 Q8_0 Latin print (experimental, --ocr-engine lector)", "2.39 GB", "apache-2.0",
+      "https://huggingface.co/cstr/lector-2b-v1-GGUF" },
+    { "lector-2b-v1-q4_k", "lector-2b-v1-q4_k.gguf",
+      "https://huggingface.co/cstr/lector-2b-v1-GGUF/resolve/56f7ad470f46edc6b16382bdd7317a7f28df2129/"
+      "lector-2b-v1-q4_k.gguf",
+      "Lector 2B-V1 Q4_K Latin print (experimental, --ocr-engine lector)", "1.45 GB", "apache-2.0",
+      "https://huggingface.co/cstr/lector-2b-v1-GGUF" },
+    { "lector-4b-v2-f16", "lector-4b-v2-f16.gguf",
+      "https://huggingface.co/cstr/lector-4b-v2-GGUF/resolve/581c2ec364a32b1a98cd2e459a415a77734e10cf/"
+      "lector-4b-v2-f16.gguf",
+      "Lector 4B-V2 F16 Latin print (experimental, --ocr-engine lector)", "9.09 GB", "apache-2.0",
+      "https://huggingface.co/cstr/lector-4b-v2-GGUF" },
+    { "lector-4b-v2-q8_0", "lector-4b-v2-q8_0.gguf",
+      "https://huggingface.co/cstr/lector-4b-v2-GGUF/resolve/581c2ec364a32b1a98cd2e459a415a77734e10cf/"
+      "lector-4b-v2-q8_0.gguf",
+      "Lector 4B-V2 Q8_0 Latin print (experimental, --ocr-engine lector)", "4.86 GB", "apache-2.0",
+      "https://huggingface.co/cstr/lector-4b-v2-GGUF" },
+    { "lector-4b-v2-q4_k", "lector-4b-v2-q4_k.gguf",
+      "https://huggingface.co/cstr/lector-4b-v2-GGUF/resolve/581c2ec364a32b1a98cd2e459a415a77734e10cf/"
+      "lector-4b-v2-q4_k.gguf",
+      "Lector 4B-V2 Q4_K Latin print (experimental, --ocr-engine lector)", "2.76 GB", "apache-2.0",
+      "https://huggingface.co/cstr/lector-4b-v2-GGUF" },
 
     { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr }
 };
@@ -2522,9 +2905,19 @@ static bool download_file(const std::string & source_url, const std::string & de
 #endif
     // Hash the .tmp before it is renamed into the cache, so a payload that
     // fails the pin never occupies the path a later run would treat as a
-    // valid cache hit. A mismatch deletes the .tmp rather than keeping it for
+    // valid cache hit. On a clean exit a mismatch deletes the .tmp rather than keeping it for
     // resume: resuming onto wrong bytes only produces more wrong bytes.
-    auto install_if_verified = [&]() -> bool {
+    // An embedding host (e.g. the Dart VM in CrispFolio) can reap the
+    // shell before system() waits for it. Only a pinned digest can prove
+    // completion in that case. Never override an observed nonzero exit.
+    auto install_if_verified = [&](int status) -> bool {
+        if (status != 0) {
+#ifdef _WIN32
+            return false;
+#else
+            if (status != -1 || errno != ECHILD || !expected_sha) return false;
+#endif
+        }
         if (!file_exists(tmp)) return false;
         if (!expected_sha) { // only reachable with CRISPEMBED_ALLOW_UNPINNED_MODEL=1
             fprintf(stderr, "crispembed: WARNING — installing UNVERIFIED model payload from %s\n", source_url.c_str());
@@ -2538,6 +2931,12 @@ static bool download_file(const std::string & source_url, const std::string & de
             return false;
         }
         if (actual != expected_sha) {
+            if (status != 0) {
+                // With no exit status the transfer may be partial. Keep it
+                // outside the cache entry for the usual resume path.
+                fprintf(stderr, "crispembed: missing child status and incomplete or invalid payload.\n");
+                return false;
+            }
             fprintf(stderr,
                     "crispembed: SHA-256 MISMATCH for\n  %s\n"
                     "  expected %s\n"
@@ -2549,20 +2948,19 @@ static bool download_file(const std::string & source_url, const std::string & de
             std::remove(tmp.c_str());
             return false;
         }
-        rename(tmp.c_str(), dest_path.c_str());
-        return true;
+        return rename(tmp.c_str(), dest_path.c_str()) == 0;
     };
 
     // NOLINTNEXTLINE(bugprone-command-processor)
     int ret = system(cmd.c_str());
-    if (ret == 0 && install_if_verified()) return true;
+    if (install_if_verified(ret)) return true;
 
 #ifndef _WIN32
     // wget fallback (Linux/macOS only). `-c` resumes the partial .tmp.
     cmd = "wget -c -q --show-progress -O \"" + tmp + "\" \"" + source_url + "\"";
     // NOLINTNEXTLINE(bugprone-command-processor)
     ret = system(cmd.c_str());
-    if (ret == 0 && install_if_verified()) return true;
+    if (install_if_verified(ret)) return true;
 #endif
 
     // Both attempts failed. Keep the .tmp so the next invocation can
@@ -2599,6 +2997,9 @@ bool license_requires_acceptance(const char * spdx) {
         // OXR License: Apache-2.0 plus USD 2M commercial thresholds, SoMark attribution
         // for online services, no competing hosted API (licenses/oxr-LICENSE).
         "oxr",
+        // Modified AI Pubs OpenRAIL-M of Datalab (Surya): no use by companies with more than
+        // USD 5M revenue or funding, nor for products that compete with theirs.
+        "openrail-m",
         "other",
         nullptr,
     };
@@ -2647,6 +3048,49 @@ bool accept_biometric_use(const char * model_label, bool accepted_flag) {
 
 static bool license_accepted(const char * spdx, const std::string & accepted_arg, bool allow_blanket_arg) {
     return core_license::accepted(spdx, accepted_arg, allow_blanket_arg, core_env::value("CRISPEMBED_ACCEPT_LICENSE"));
+}
+
+// ── Load-time licence check for embedders, rerankers and GLiNER ─────────────
+// Same acceptance rule as the restricted OCR engines (core/license_gate.h):
+// crispembed_accept_model_license(tag) or the per-licence variable. Download
+// acceptance (--accept-license, CRISPEMBED_ACCEPT_LICENSE) does not count.
+// These loaders refused nothing before, so for one release an unacknowledged
+// load only warns; CRISPEMBED_ENFORCE_LICENSE_GATE=1 refuses it already.
+
+static const char * license_notice(const std::string & spdx) {
+    if (spdx.rfind("cc-by-nc", 0) == 0) return "non-commercial use only";
+    if (spdx == "gemma") return "Gemma Terms of Use and Prohibited Use Policy";
+    if (spdx == "lfm1.0") return "LFM Open License v1.0";
+    return nullptr;
+}
+
+bool require_license_for_load(const char * path, const char * gguf_license, const char * what) {
+    if (!path || !*path) return true;
+    const std::string base = std::filesystem::path(path).filename().string();
+
+    // A registry entry, matched by file name, is authoritative; otherwise a
+    // restricted general.license in the file itself decides.
+    const ModelEntry * entry = nullptr;
+    for (const ModelEntry * e = k_registry; e->name; e++) {
+        if (base == e->filename) {
+            entry = e;
+            break;
+        }
+    }
+    std::string spdx;
+    if (entry) {
+        if (license_requires_acceptance(entry->license)) spdx = entry->license;
+    } else if (gguf_license && *gguf_license) {
+        for (const char * c = gguf_license; *c; ++c) spdx.push_back((char)std::tolower((unsigned char)*c));
+        // "other" is too vague to name a licence the caller could accept.
+        if (spdx == "other" || !license_requires_acceptance(spdx.c_str())) spdx.clear();
+    }
+    if (spdx.empty() || core_license::load_accepted(spdx.c_str())) return true;
+
+    std::string label = what && *what ? what : "this model";
+    if (entry) label += std::string(" (") + entry->name + ")";
+    const char * notice = license_notice(spdx);
+    return core_license::warn_or_require_load(spdx.c_str(), label.c_str(), notice);
 }
 
 // Install an entry's companion file (an mmproj vision tower, say) next to the

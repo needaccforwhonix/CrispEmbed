@@ -2,26 +2,23 @@
 
 [![Build](https://github.com/CrispStrobe/CrispEmbed/actions/workflows/build.yml/badge.svg)](https://github.com/CrispStrobe/CrispEmbed/actions/workflows/build.yml)
 
-**A single C++/ggml binary for retrieval and document understanding — no Python
-runtime, no ONNX.** Text/image/face embeddings, sparse & multi-vector retrieval,
-rerankers, a full OCR stack (general, scene-text, math, music), layout analysis,
-NER/KIE, and document preprocessing — all auto-detected from GGUF metadata and
-GPU-accelerated (CUDA / Vulkan / Metal), with Python, Rust, Dart, HTTP, and
-**WebAssembly** front-ends.
+**CrispEmbed runs retrieval and document models locally with C++ and ggml.**
+Use the CLI, HTTP server or library to embed text and images, rerank search
+results, read documents and extract structured information. Inference uses
+GGUF weights and runs without a Python or ONNX runtime.
 
-Where llama.cpp focuses on text *generation*, CrispEmbed covers the *retrieval,
-understanding, and document-processing* half of the ggml world. **9.5× faster
-than FastEmbed (ONNX)** on MiniLM-L6; runs on Linux, macOS, Windows, iOS,
-Android, and in the browser.
+Start with the [quick start](#quick-start), try [OCR in your browser](https://crispstrobe.github.io/CrispEmbed/)
+or open the [embedding and math OCR demo](https://huggingface.co/spaces/cstr/CrispEmbed).
+See [platform support](#platform-and-backend-status) for CPU, CUDA, Metal,
+Vulkan and WebAssembly coverage.
 
-> **Live demos:** [WASM OCR (client-side)](https://crispstrobe.github.io/CrispEmbed/)
-> · [HuggingFace Space](https://huggingface.co/spaces/cstr/CrispEmbed) (embeddings + math OCR)
+For a small Arabic vowel model, try `crispembed --diacritize crisp-tashkeel --skip-marked-words "قَال محمد"`. The [experimental GGUF](docs/validation/nlp/vowels/README.md) runs offline. Ichkil led on the paired sample.
 
-> **Experimental, default-off engines.** The newer document VLMs (Unlimited-OCR-2,
-> MiniCPM-OCR, TeleOCR, MinerU2.5-Pro, OXR-1.0, OvisOCR2), MoEdernColBERT, Josev-2B
-> SystemOne and the inpainting engines each need an environment gate (and some a
-> license acknowledgement). They are listed in the tables below; every gate is in
-> [docs/environment-variables.md](docs/environment-variables.md).
+The [v3 dependency parser](docs/validation/nlp/trees/README.md) now chooses the highest-scoring tree for each predicted root. Hebrew entity detection favors recall.
+
+For Latin charters and chronicles, try the optional [Latin editions model](docs/validation/nlp/latin-editions/README.md) with `crispembed --nlp la nlp-la-v3-editions "Fredericus rex Sicilie litteras misit."`
+
+Try the [CrispNLP sentence explorer](https://crispstrobe.github.io/CrispEmbed/nlp/) or [download it with all five models](https://github.com/CrispStrobe/CrispEmbed/releases/tag/crispnlp-wasm-v3) for Arabic, Ancient Greek, Hebrew, Persian and Latin. Select a word to inspect its part of speech, segments and grammatical head. The [CrispNLP C++ library and CLI](https://github.com/CrispStrobe/CrispNLP) use the same five model files. The [Crisp Diacritics playground](https://crispstrobe.github.io/crisp-diacritics/) adds Hebrew points, Ancient Greek accents and [Arabic vowels](https://crispstrobe.github.io/crisp-diacritics/arabic.html). Both demos run locally in your browser. [Crisp Diacritics source](https://github.com/CrispStrobe/crisp-diacritics).
 
 ---
 
@@ -32,9 +29,14 @@ Android, and in the browser.
 | **Text embeddings** | Dense vectors from 10 encoder/decoder architectures | BERT, XLM-R, MPNet, NomicBERT (+MoE), ModernBERT, GTE-v1.5, DeBERTa-v2, Qwen3, Gemma3. Matryoshka truncation, prompt prefixes. cos ≥ 0.965 vs HF |
 | **Retrieval** | Sparse + multi-vector + reranking | SPLADE / BGE-M3 sparse term weights, ColBERT per-token + MaxSim, cross-encoder & bi-encoder rerankers |
 | **Typed decisions** | State + question schemas → choices, integer scores or booleans | [EmbeddingGemma 2 fine-tune](docs/embeddinggemma2-typed-decision.md), complete encoder/head and fitted calibration; opt-in CPU. Python-reference parity checked; independent task accuracy unmeasured |
-| **OCR** | 15+ engines, image → text/LaTeX/notation | General (DBNet+TrOCR), scene-text (PARSeq), 7 math engines, 4 music (OMR) engines, 6 document VLMs, 12-language Tesseract-LSTM |
-| **Document AI** | Understand page structure | RT-DETRv2 layout (17 classes), Surya text detection, LiLT layout-aware KIE, hOCR/ALTO/searchable-PDF output; [native Marker-style PDF/image conversion](docs/marker.md) to Markdown/HTML/JSON/chunks (experimental, opt-in, TeleOCR backend) |
+| **OCR** | 15+ engines, image → text/LaTeX/notation | Printed pages, scene text, formulas, music scores, document VLMs and 12-language Tesseract-LSTM |
+| **Document AI** | Understand page structure | RT-DETRv2 layout (17 classes), Surya text detection, LiLT layout-aware KIE, hOCR/ALTO/searchable-PDF output; [native Marker-style PDF/image conversion](docs/marker.md) to Markdown/HTML/JSON/chunks (experimental, opt-in, TeleOCR backend); [splitting a scanned stack into documents](docs/doc-split.md) |
+| **[CrispNLP v3](docs/multilingual-corpora.md)** | Arabic, Ancient Greek, Hebrew, Persian, Latin | Enabled on desktop by default · Offline POS, clitic splitting, dependency trees and entities · [continued Arabic training](docs/validation/nlp/followup/README.md) · [GGUF downloads](https://huggingface.co/cstr/CrispNLP-GGUF) · [distilled taggers](docs/validation/nlp/distilled/README.md) · [experimental Greek and Hebrew variants](docs/validation/nlp/refinement/README.md) |
+| **[CrispArabic](docs/arabic-nlp.md)** | Arabic documents | Camel Morph, Ichkil, corpus-trained GGUF tagging, entity labeling and parsing |
+| **[Shared document pipeline](docs/multilingual-corpora.md)** | Latin, Hebrew, Ancient Greek, Persian | Local ggml checkpoints for POS, dependencies and token entities, with script-specific normalization and Latin enclitics |
 | **NER / KIE / LID** | Extract structured info | Zero-shot (GLiNER) + fixed-label (BERT/XLM-R) NER, receipt/form KIE, CLD3/GlotLID language ID |
+| **Diacritics** | Add vowel points, vowel signs or accents to text | Hebrew (modern, Bible and Mishnah), Arabic and Ancient Greek. The letters never change, and each word says how sure the model is; [guide](docs/diacritics.md) |
+| **Word alignment** | Link the words of a sentence to its translation | awesome-align and SimAlign on mBERT / XLM-R; [guide](docs/word-alignment.md). `awesome-align-co`, `philberta-word-alignment`, `ugarit-grc-alignment` |
 | **Vision & face** | Cross-modal + biometrics | CLIP/SigLIP text-image search, YuNet/SCRFD detect, ArcFace/SFace/AuraFace recognize |
 | **Preprocessing** | Clean & upscale before OCR | Classical deskew/binarize/dewarp, NAFNet denoise, TPS dewarp, 8 super-resolution engines, PDF-DPI auto-tuning |
 | **Inpainting** (experimental) | Remove masked regions, e.g. burned-in subtitles | MI-GAN256/512, Moebius and PixelHacker (+ SDXL VAE), DBNet text masks, `--inpaint-stream` video mode; default-off |
@@ -57,6 +59,7 @@ cmake -S . -B build && cmake --build build -j        # macOS: ./build-macos.sh (
 ./build/crispembed -m all-MiniLM-L6-v2 "Hello world"
 ./build/crispembed -m model.gguf -d 128 "Hello world"          # Matryoshka: 128 dims
 ./build/crispembed -m model.gguf --prefix "query: " "Hello"    # prompt prefix
+./build/crispembed -m multilingual-e5-small --role passage "Hello"  # the model's own passage prefix
 
 # Retrieval modalities (BGE-M3)
 ./build/crispembed -m bge-m3 --sparse  "Hello world"
@@ -66,6 +69,7 @@ cmake -S . -B build && cmake --build build -j        # macOS: ./build-macos.sh (
 
 # OCR / document AI (engine auto-detected from GGUF metadata)
 ./build/crispembed -m ppformulanet-l  --ocr formula.png       # math → LaTeX
+./build/crispembed -m paddleocr-vl-1.8 --ocr document.png     # general page VLM (published F16)
 ./build/crispembed -m flova           --ocr score.png         # music → LilyPond
 ./build/crispembed -m transcoda       --ocr page.png          # full-page score → **kern
 ./build/crispembed -m qwen3vl-2b      --ocr document.png      # VLM document OCR
@@ -77,6 +81,13 @@ CRISPEMBED_MINICPM_OCR=1 CRISPEMBED_QWEN35_OCR=1 \
   ./build/crispembed --ocr-pipeline page.png --ocr-engine minicpm-ocr
 CRISPEMBED_MINERU25_PRO=1 \
   ./build/crispembed --ocr-pipeline page.png --ocr-engine mineru25-pro --ocr-rec mineru25-pro-f16
+
+# Vowel points and accents: Hebrew, Arabic, Ancient Greek
+./build/crispembed --auto-download --diacritize nakdimon "שלום עולם"    # שְׁלוֹם עוֹלָם
+
+# Which word of a translation belongs to which word of the source
+./build/crispembed -m awesome-align-co --auto-download \
+    --align "Das ist ein gutes Haus . ||| This is a good house ."
 
 # Cross-modal & face
 ./build/crispembed -m clip-vit-base-patch16 --image photo.jpg
@@ -179,9 +190,13 @@ silently swallowed as input text.
   parts become the per-request prompt. Remote/file URLs, streaming, `n>1` and
   tools are rejected rather than ignored. `usage.completion_tokens` is the
   observed decode steps, and `prompt_tokens` is 0 because the OCR ABI doesn't
-  expose it. `finish_reason` is `length` only when the decode used the whole
-  active cap. Decoded images are limited to `CRISPEMBED_SERVER_MAX_IMAGE_BYTES`
-  (default 64 MiB).
+  expose it. The scalar route estimates `finish_reason` from the cap and
+  reports `crispembed.eos_verified=false`. Encoded image files are limited to
+  `CRISPEMBED_SERVER_MAX_IMAGE_BYTES` (default 64 MiB).
+- [PaddleOCR-VL continuous batching](docs/paddle-server.md) is opt-in. Set
+  `CRISPEMBED_SERVER_PADDLE_BATCH=1` and `CRISPEMBED_PADDLE_BATCH=1` with a
+  supported `--ocr` model for shared decoding, request-local prompts and
+  verified terminal IDs. The OpenAI-shaped endpoint stays separately gated.
 - Send `Content-Type: application/json`. Without it, curl's `-d` default
   (`application/x-www-form-urlencoded`) is capped at 8 KiB and returns 413,
   which a page image or a large batch will hit.
@@ -233,6 +248,8 @@ extension the build machine had:
 ```bash
 cmake -S . -B build -DGGML_NATIVE=OFF     # portable; CRISPEMBED_NATIVE follows it
 python scripts/check-cpu-baseline.py build   # fails the build if it isn't portable
+cmake --build build --config Release -j4
+python scripts/check-cpu-baseline.py build --built   # x86-64 Linux: also checks the VNNI kernels
 ```
 
 The prebuilt release archives and wheels are all built this way. Their floor is:
@@ -243,7 +260,8 @@ The prebuilt release archives and wheels are all built this way. Their floor is:
 | aarch64 (Linux) | `armv8.2-a+fp16+dotprod` | Neoverse N1/V1, Cortex-A76 and newer |
 | arm64 (macOS) | Apple clang default for arm64 | Apple Silicon (M1 and newer) |
 
-No release artifact uses AVX-512 or AMX: no current Intel consumer CPU has
+No release artifact requires AVX-512 or AMX: no current Intel consumer CPU has
+them. Encoders with quantized weights use VNNI instructions where the CPU has
 them. On a pre-AVX2 CPU, build from source with `-DGGML_NATIVE=OFF
 -DGGML_AVX2=OFF -DGGML_AVX=OFF` (much slower, but it runs).
 
@@ -271,6 +289,11 @@ archive never shipped, so `crispembed-server` died in the dynamic loader with
 |---------|------|-------------------|
 | `crispembed-linux-x86_64-cuda.tar.gz` | small | NVIDIA driver **and** the CUDA 12.x toolkit runtime (`libcudart`, `libcublas`) |
 | `crispembed-linux-x86_64-cuda-bundled.tar.gz` | large | NVIDIA driver only (`libcuda.so.1`) |
+
+From v0.17.22 there is also `crispembed-linux-x86_64-vulkan.tar.gz` (glibc ≥ 2.35 and the
+system Vulkan loader) and `crispembed-cuda-backend-<platform>`, a CUDA 13 module that adds
+CUDA to the CPU or Vulkan build of the same release through `CRISPEMBED_BACKEND_PATH`.
+It needs an NVIDIA driver R580 or newer.
 
 The slim archive is the original and keeps its name so existing pins stay
 valid — but note its requirement is the **toolkit**, not merely a driver. A
@@ -365,6 +388,14 @@ head in with `models/add-st-dense-to-gguf.py` for HF-compatible embeddings
 
 Gate details: [environment variables](docs/environment-variables.md).
 
+### Word alignment
+
+`crispembed -m awesome-align-co --align "der Hund schläft ||| the dog sleeps"` or
+`model.align_words(words_a, words_b)` links the words of two sentences with
+awesome-align, SimAlign, PhilBerta-WordAlignment or Ugarit's Greek model. Names and
+conversion are described in [word alignment](docs/word-alignment.md); on CPU they give
+the links of the original PyTorch models.
+
 ### Sparse, ColBERT & reranking (BGE-M3)
 
 ```python
@@ -412,6 +443,35 @@ currency) tokenized differently from the reference. Set
 
 ---
 
+## Diacritics
+
+`--diacritize` adds the marks that Hebrew, Arabic and Ancient Greek texts often leave
+out. A model only chooses marks for each letter, so the text itself cannot change. Marks
+that are there already stay.
+
+| Name | For | Size | License |
+|---|---|---:|---|
+| `nakdimon` | modern Hebrew | 16 MB | MIT |
+| `older-hebrew-points` | the Hebrew of the Bible and the Mishnah | 12 MB | MIT |
+| `rabbinic-hebrew-points` | the Hebrew and Aramaic of the Talmud and rabbinic texts | 12 MB | CC BY 4.0 |
+| `ichkil` | Arabic | 8 MB | MIT |
+| `ancient-greek-accents` | accents and breathings of Ancient Greek | 12 MB | CC BY-SA 4.0 |
+
+```bash
+./build/crispembed --auto-download --diacritize ichkil "ذهب الولد إلى المدرسة"
+# ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ
+./build/crispembed --auto-download --diacritize nakdimon -f text.txt --skip-marked-words
+```
+
+In our tests about nine of ten words were right in modern Hebrew (90.5–91.3 %), Arabic
+news (88.2–88.9 %) and Ancient Greek (91.0 % as printed); texts from the Bible and the
+Mishnah are harder. So check the result where it matters: `--json` gives each letter its
+probability, and the [library](docs/diacritizer-format.md) also the certainty of
+each word and other readings. The [guide](docs/diacritics.md) has the test texts, a
+comparison with a rule-based tool and the limits.
+
+---
+
 ## OCR & document AI
 
 15+ engines for image → text, most auto-detected from GGUF metadata via the
@@ -422,7 +482,7 @@ unified `crispembed_ocr_model_*` C API. Available through CLI (`--ocr`), server
 
 | Model | Architecture | Params | Use case | License |
 |-------|-------------|--------|----------|---------|
-| **PP-OCRv6** | PPLCNetV4 + light-SVTR + CTC | 5–63 MB | General doc pipeline, best measured CER (see below) | Apache-2.0 |
+| **PP-OCRv6** | PPLCNetV4 + light-SVTR + CTC | 5–63 MB | Text regions and line recognition. See the [synthetic corpus](#measured-against-the-engines-we-port) | Apache-2.0 |
 | **EasyOCR** | VGG/ResNet + BiLSTM + CTC | 16 MB | General doc pipeline, EasyOCR-compatible output | Apache-2.0 |
 | **PARSeq** | ViT + Transformer | 24M | Scene text (SOTA, ECCV'22) | Apache-2.0 |
 | **DBNet + TrOCR** | ResNet-18+FPNC → DeiT+Transformer | 7+63M | General doc pipeline (~200ms/region) | MIT / Apache-2.0 |
@@ -430,28 +490,215 @@ unified `crispembed_ocr_model_*` C API. Available through CLI (`--ocr`), server
 | **PP-FormulaNet-L** | SAM-ViT + MBart | 181M | Printed math (best) | Apache-2.0 |
 | **MixTeX** | Swin-Tiny + RoBERTa | 86M | CN+EN LaTeX | Apache-2.0 |
 | **Texo-Distill** | HGNetv2 + MBart | 20M | Printed math (small) | AGPL-3.0 |
-| **PosFormer / BTTR / HMER** | DenseNet + Transformer/GRU | 6–7M | Handwritten math (CROHME) | MIT / CC-BY-NC |
+| **PosFormer / BTTR / HMER** | DenseNet + Transformer/GRU | 6–7M | Handwritten math (CROHME) | CC-BY-NC-SA-3.0 |
 | **SMT** | ConvNext + Transformer | 21M | Printed music (systems) → bekern (96.3% GrandStaff) | MIT |
 | **SMT++ full-page** | ConvNext + Transformer | 11M | Whole pianoform *page* → bekern (no segmentation) | MIT |
 | **Polyphonic-TrOMR** | ResNetV2+ViT + 4-head decoder | ~22M | Printed music photos → symbolic | Apache-2.0 |
 | **Flova/omr_transformer** | DonutSwin + mBART-4L | 143M | Handwritten/whiteboard music → LilyPond | Apache-2.0 |
-| **Transcoda-59M** | ConvNeXt-V2 + 8L RoPE cross-attn | 59M | Zero-shot full-page score → Humdrum `**kern` (real-scan SOTA) | CC-BY-4.0 |
+| **Transcoda-59M** | ConvNeXt-V2 + 8L RoPE cross-attn | 59M | Zero-shot full-page score → Humdrum `**kern` | [CC BY-NC 4.0 for the GGUF](https://huggingface.co/cstr/transcoda-omr-GGUF/blob/5f4c34c2aff379de5c9121874c626a59598f948d/README.md) |
 | **GOT-OCR2** | SAM ViT-B + Qwen1.5-0.5B | 0.7B | Doc OCR (text+LaTeX+tables); `got-ocr2` / `got-ocr2-f16` (F16-r2, token-exact vs the original pipeline) / `got-ocr2-q8_0-experimental` / `got-ocr2-q8-q4k-mix-experimental` (gold-corpus CER on par with F16, not token-exact) / `got-ocr2-q4_k-experimental` (superseded); needs `CRISPEMBED_ACCEPT_TONGYI_QIANWEN_LICENSE=1` | Tongyi Qianwen Research (non-commercial) |
-| **GLM-OCR** | CogViT + GLM-0.5B | 0.9B | Doc OCR (OmniDocBench #1, 8 langs) | MIT |
-| **InternVL2 / 2.5** | InternViT + Qwen2/InternLM2.5 | 0.9–2.1B | Edge/WASM & EN+DE VLM OCR | MIT |
-| **Qwen2.5-VL / Qwen3-VL** | ViT (+DeepStack) + Qwen LLM | 2.4–3.6B | General/multilingual VLM OCR | Apache-2.0 |
+| **PaddleOCR-VL 1.8** | NaViT/SigLIP + ERNIE-4.5 | 0.9B | Full pages. The `paddleocr-vl-1.8` F16 download is 2.39 GB and matched the original on five fixtures | Apache-2.0 |
+| **GLM-OCR** | CogViT + GLM-0.5B | 0.9B | Clean-page doc OCR (8 langs); shared panel mean 1.85% CER, exact English prose/table; forms/degraded scans remain experimental-only | MIT |
+| **InternVL2 / 2.5** | InternViT + Qwen2/InternLM2.5 | 0.9–2.1B | Experimental page OCR. The 1B alias uses Q8_0 | MIT |
+| **Qwen2.5-VL / Qwen3-VL** | ViT (+DeepStack) + Qwen LLM | 2.4–3.6B | Prompt-driven OCR. Qwen3-VL-2B Q4_K exceeded 3% CER on forms, degraded scans and the table | [Varies by checkpoint](#model-licenses). The 2.5-VL-3B loader requires Qwen Research acceptance |
 | **[TeleOCR (experimental CPU)](docs/teleocr.md)** | Windowed ViT + QK-normalized Qwen decoder | 1.26B | Default-off (`CRISPEMBED_TELEOCR=1` + `CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE=1`); `teleocr-f16` / `-q8_0` / `-q4_k-m` / `-q4_k-mix` | Qwen Research (non-commercial, vision tower lineage); see [provenance](docs/teleocr-license.md) |
 | **[MinerU2.5-Pro-2604 (experimental)](docs/mineru25-pro.md)** | Qwen2-VL graph | 1.2B | Document parsing; `CRISPEMBED_MINERU25_PRO=1`; `mineru25-pro-f16` / `-q8_0` / `-q4_k-mix`; token-exact vs the original on the 8-case protocol | Apache-2.0 |
 | **[OXR-1.0 (experimental)](docs/oxr.md)** | SigLIP2-NaViT + Qwen3 | — | Document OCR + native D-FINE layout; `CRISPEMBED_OXR=1` + `CRISPEMBED_ACCEPT_OXR_LICENSE=1`, download with `--accept-license oxr`; `oxr-1.0-f16` / `-q8_0` / `-q4_k-head`, `oxr-1.0-dfine-layout` | OXR License (extra terms) |
-| **[OvisOCR2 (experimental)](docs/ovisocr2.md)** | Qwen3.5-OCR format 2 | 853M | CPU, ≤1024 patches, three gates; `ovisocr2-f16` (quantized candidates rejected) | Apache-2.0 |
+| **[OvisOCR2 (experimental)](docs/ovisocr2.md)** | Qwen3.5-OCR format 2 | 853M | F16 CPU crops up to 1,024 visual patches. Use the [tested settings](docs/ovisocr2.md#using-the-qualified-f16-alias) | Apache-2.0 |
+| **LightOnOCR-2 1B** | Pixtral ViT + Qwen3 | 1B | Compact clean-page OCR. The `lightonocr` Q4_K download is 622 MB. Long forms may exceed the token limit | Apache-2.0 |
 | **DeepSeek-OCR-2 / Unlimited-OCR** | dual ViT + DeepSeek-V2 MoE | 3–3.3B | Full-page doc OCR + layout grounding | Apache-2.0 / MIT |
 | **Unlimited-OCR-2 (experimental)** | SAM + CLIP + DeepSeek-V2 MoE, page-2D RoPE + DASH attention | 3B-class | Default-off (`CRISPEMBED_UNLIMITED_OCR2=1`); registry `unlimited-ocr2` (F16) / `unlimited-ocr2-q8` / `unlimited-ocr2-q8_0-experimental` (Q8_0 + F16 shared experts, ≥ 0.97 on CPU and CUDA); F32 vision products by default, automatic F16 fallback when RAM is short (`CRISPEMBED_UNLIMITED_OCR2_LOW_MEMORY`); [spec](docs/unlimited-ocr2-inference-spec.md) | MIT |
-| **MiniCPM-OCR 1.0 (experimental)** | SigLIP + MiniCPM resampler + Qwen3.5 decoder | 1.3B | Default-off (`CRISPEMBED_MINICPM_OCR=1` + `CRISPEMBED_QWEN35_OCR=1`); registry `minicpm-ocr` (F16) / `minicpm-ocr-q8` (Q8_0); engine 23; graph decoder + F32 vision by default (6.2x the old path, token-identical on 20 real pages), low-memory fallback `CRISPEMBED_MINICPM_OCR_LOW_MEMORY`; [spec](docs/minicpm-ocr-inference-spec.md) | Apache-2.0 |
+| **MiniCPM-OCR 1.0 (experimental)** | SigLIP + MiniCPM resampler + Qwen3.5 decoder | 1.3B | Default-off (`CRISPEMBED_MINICPM_OCR=1` + `CRISPEMBED_QWEN35_OCR=1`; Q8_0 also needs `CRISPEMBED_QWEN35_QUANT=1`); registry `minicpm-ocr` (F16) / `minicpm-ocr-q8` (Q8_0); engine 23; graph decoder + F32 vision by default (6.2x the old path, token-identical on 20 real pages), low-memory fallback `CRISPEMBED_MINICPM_OCR_LOW_MEMORY`; [spec](docs/minicpm-ocr-inference-spec.md) | Apache-2.0 |
 | **jina-ocr-v1** | SAM + CLIP-L + DeepSeek-V2 MoE (Unlimited-OCR engine) | 3.4B (570M active) | Doc OCR → Markdown; text exact vs transformers | CC BY-NC 4.0 |
 | **Qari-OCR** | Qwen2-VL-2B + LoRA | 2B | Arabic OCR with diacritics | Apache-2.0 |
+| **Medieval manuscripts (convert it yourself)** | Kraken PP-OCRv6 lines + BLLA line finding, or TrOCR for Latin | 2–640 MB | No download by name yet; output matches the originals, but only rendered text was read so far. See the [record](HISTORY.md#medieval-manuscript-htr--25-december-2026) | Apache-2.0 / MIT |
 | **LFM2.5-VL** | SigLIP2 NaFlex 400M + LFM2 hybrid conv/attn 3B | 3.4B | Doc OCR (VLM); needs `CRISPEMBED_ACCEPT_LFM_LICENSE=1` | LFM-1.0 (revenue-capped) |
 
-#### Measured against the engines we port
+<a id="document-vlm-qualification-status-20-december-2026"></a>
+
+### Document OCR quality
+
+**PaddleOCR-VL 1.8 F16** had the lowest mean character error rate (CER)
+and the lowest worst-page error on the [20 December CPU panel](tests/results/vlm-runtime-panel-20261220.json).
+For clean English prose and table text, **GLM-OCR Q8_0** also made no
+transcription errors. Check table cells and reading order separately.
+The scorer strips HTML, decodes entities and normalizes Unicode and whitespace.
+
+Lower CER is better. The mean includes three prose pages (rendered German
+and English and a scanned German novel), degraded Fraktur, a historical
+form and a synthetic invoice table.
+
+| Model | Mean CER | Worst page | Degraded Fraktur | Historical form | Invoice table |
+|---|---:|---:|---:|---:|---:|
+| PaddleOCR-VL 1.8 F16 | **0.82%** | **2.27%** | 2.27% | 1.93% | 0% |
+| MiniCPM-OCR Q8_0 | 1.29% | 5.15% | 5.15% | 1.74% | 0% |
+| MiniCPM-OCR F16 | 1.32% | 5.36% | 5.36% | 1.74% | 0% |
+| MinerU2.5-Pro F16 | 1.72% | 4.91% | 4.74% | 4.91% | 0% |
+| GLM-OCR Q8_0 | 1.85% | 6.39% | 6.39% | 3.54% | 0% |
+| LightOnOCR-2 Q4_K | 7.34% | 28.01% | 13.20% | 28.01% | 0.44% |
+| OvisOCR2 F16 | 18.28% | 72.50% | 28.25% | 72.50% | 2.63% |
+
+These are six development pages on a portable CPU build with four threads
+and a 1,024-token limit. PaddleOCR-VL 1.8 averaged 121.6 seconds per page.
+The [3% target](PLAN.md#compact-ocr-support-and-quality-gates) applies
+to each document class. A larger independent sample is needed to estimate
+accuracy on a new collection.
+
+#### Experimental models
+
+**For full-page OCR, try `paddleocr-vl-1.8` first.** Its F16 model was the
+only one below 3% character error on every page of our [six-page CPU comparison](#document-ocr-quality).
+For a smaller detector and recognizer that returns text regions, start with
+PP-OCRv6. For cropped regions, [OvisOCR2](docs/ovisocr2.md) has a tested
+F16 CPU configuration. Its accuracy drops sharply when fitting large pages
+into the same image budget. [OvisOCR3](docs/ovisocr3-parity.md) is a
+separate experiment. Its current patch limit excludes all five demo pages
+at their original size. A [larger test configuration](docs/ovisocr3-parity.md#native-replay-at-4032-patches)
+matched Python's text on two real pages and passed 79 of 80 layer checks.
+The [full-resolution paper test](docs/ovisocr3-parity.md#full-resolution-space-paper)
+also matched all 1,679 Python IDs through EOS at 14,628 patches.
+Final normalization was the only failed check out of 40. A
+[controlled replay](docs/ovisocr3-parity.md#isolating-the-last-normalization-on-22-december)
+traced the discrepancy to differences already present in its inputs.
+Replacing [only the image embeddings](docs/ovisocr3-parity.md#visual-rows-and-vision-block-11)
+with Python values cleared all 25 decoder checks. Replacing only the text
+embeddings left the failure in place. [Vision block 11 controls](docs/ovisocr3-parity.md#inside-vision-block-11)
+narrowed the discrepancy to the attention calculation on this page.
+
+The [CPU audit by model and precision](docs/ocr-portfolio-status.md)
+shows which outputs matched original Python runs, where quantization
+changed a result and which reference files need replacing. For example,
+Qwen3-VL 2B Q8 reproduced the entire short transcript despite missing
+55 of 58 strict stage checks. Q4 added ten tokens before the text.
+On a [Qwen3-VL 2B Q8 receipt](docs/ocr-portfolio-status.md#qwen3-vl-2b),
+the default repeated-trigram ban changed `48.04` to `36.04`. Setting
+`CRISPEMBED_QWEN2VL_NO_REPEAT_NGRAM=0` restored all ten amounts.
+Keep the ban for Q4_K, where it prevented a loop on a form.
+
+[FireRed-OCR](docs/ocr-portfolio-status.md#firered-ocr) now has a corrected
+Q8 file under `firered-ocr` and F16 under `firered-ocr-f16`. Both matched all 752 Python token choices on
+five synthetic inputs. Real scans still need testing. Avoid the legacy
+`firered-ocr-q4k` weights, which can print numeric IDs instead of text.
+
+The [additional six-page tests](docs/ocr-portfolio-status.md#additional-six-page-cpu-results)
+show where the short tests miss problems. olmOCR-2 7B Q4_K stayed below
+3% character error on four prose pages but reached 20.16% on a form and
+42.67% on a table. Granite Vision 3.3 2B struggled even on clean
+prose with the old single tile. With the new default image grid,
+F16 made just one edit across two prose pages, and the original Q8 and Q4_K read both
+exactly. The [Python replay](docs/ocr-portfolio-status.md#granite-multi-tile-python-replay)
+still found significant Q4_K drift. F16 averaged 7.33% across six pages,
+including 39.38% on degraded print. Allow several minutes per page on CPU.
+
+**Granite Vision 3.3 2B** now uses [Q8 with F16 vision and projector](https://huggingface.co/cstr/granite-vision-crispembed-GGUF/tree/1f751fe8a902bf6dd632ed967cfc80dd9114e7f5)
+under `granite-vision`. It passed [72/72 stage checks](docs/ocr-portfolio-status.md#granite-conversions-with-the-full-processor).
+On the [six-page CPU panel](docs/ocr-portfolio-status.md#published-granite-q8-page-replay)
+Q8 read both clean prose pages exactly but averaged 8.05% error, including
+43.92% on degraded German print. Check form numbers manually.
+The [original Python model](docs/ocr-portfolio-status.md#granite-full-page-python-replay)
+made the same census number mistakes as F16. For processor parity use
+`CRISPEMBED_GRANITE_TORCH_RESIZE=1`. It matches Python's normalized
+pixels but worsened Q8 form layout, so the default retains Pillow rounding.
+The smaller `granite-vision-q4k` passed 71/72, missed decoder block 39
+and averaged 5.15% error but grouped the form headings together. Both reproduced the
+33-token reference. Use `granite-vision-q8-legacy` or `granite-vision-q4k-legacy`
+to repeat the earlier comparisons.
+
+**For plain text from Unlimited OCR 2 Q8-sh16**, the
+[fast decoder with clean output](docs/ocr-portfolio-status.md#unlimited-ocr-2-fast-decoder)
+finished all six pages at 3.27% mean character error. The old reference decoder
+timed out on every page. Fast decoding is now the CPU Q8-sh16 default. Clean output removes coordinates. Check the
+[alias and file table](tests/results/ocr-portfolio/coverage.csv) for the
+exact weights and available measurements.
+
+**InternVL2.5 2B** averaged 8.21% error with Q8 and 23.26% with the
+original Q4_K file using the [same prompt, resize and greedy
+decoding settings](docs/ocr-portfolio-status.md#internvl25-2b-q8).
+The `internvl2-2b` alias now selects Q8. Use `internvl2-2b-q4k-legacy`
+for the old file, which repeated text on the form.
+The experimental [`internvl2-2b-q4k`](https://huggingface.co/cstr/internvl2.5-2b-crispembed-GGUF/tree/cb71d28e4f57b22468506ff99e11b5193b17891e)
+[conversion](docs/ocr-portfolio-status.md#internvl25-form-and-invoice-controls)
+restoring the vision matrices to F16 brought Q4_K down to 11.36% on
+average but worsened both historical German pages. On the invoice,
+Markdown separators accounted for 175 of the 177 Q4_K character edits.
+All 101 digits matched in order.
+For `internvl2-2b-f16` on CPU, exact GELU is now the default. It recovered [326 of 326 cosine checks](docs/ocr-portfolio-status.md#internvl25-2b-upstream-stage-replay)
+and matched the Python form completion and table prefix. The previous
+tanh approximation passed 176.
+
+**PaddleOCR-VL 0.9B and 1.6** now use interpolated positions by default.
+Set `CRISPEMBED_PADDLEOCR_VL_INTERP_POS=0` to restore the packing lookup. On the
+[same six pages](docs/ocr-portfolio-status.md#paddleocr-vl-position-interpolation),
+changing position interpolation alone reduced mean character error
+from 112.36% to 6.50% for 0.9B Q8 and from 153.44% to 8.61% for Q4_K.
+Newer files with the upstream runtime profile already use this setting.
+
+**Check the actual tensor types when choosing a quant.** The original
+Granite and TrOCR Q4_K files include Q4_0 vision matrices. Restoring
+original F16 weights recovered [the archived encoder or image checks](docs/ocr-portfolio-status.md#q4_k-file-contents-and-restoration).
+The [TrOCR replay](docs/ocr-portfolio-status.md#trocr-isolated-line-replay)
+traced two empty outputs to loader refusals. Keep the Q4_K guard enabled.
+The TrOCR restoration remains a diagnostic.
+
+Three details matter when choosing a model.
+
+- **Availability.** Some engines require an explicit [environment setting](docs/environment-variables.md).
+  These include MiniCPM-OCR, OvisOCR2, MinerU2.5-Pro, Unlimited-OCR-2,
+  TeleOCR, OXR, MoEdernColBERT, Josev SystemOne and the inpainting engines.
+  Check the [model license](#model-licenses) separately.
+- **Quality.** The same model can work well on clean prose and miss entire
+  fields on forms. Check the [results by document type](#document-ocr-quality)
+  and test your own inputs with the same weights and token limit.
+- **Precision and hardware.** A smaller GGUF can change the output.
+  Check [quantized variants](#quantized-and-experimental-variants) and
+  [backend measurements](#ocr-reference-and-gpu-checks) before switching.
+
+#### Choosing an experimental model
+
+- **Crops and small regions.** Use [OvisOCR2 F16](docs/ovisocr2.md) within
+  1,024 visual patches. Fitting the form reduced 22,320 patches to 912.
+  Crop before recognition or use a full-page model. The quantized Ovis
+  variants have yet to pass the same checks.
+- **Clean forms and tables.** MiniCPM-OCR performed well on both.
+  The Q8_0 alias `minicpm-ocr-q8` needs `CRISPEMBED_QWEN35_QUANT=1`
+  in addition to the two [engine settings](#quick-start).
+  [MinerU2.5-Pro](docs/mineru25-pro.md) matched the original on eight
+  inputs. Run full pages with `--ocr-pipeline --ocr-engine mineru25-pro`:
+  the six pages then averaged [0.85% CER, 2.68% at worst](tests/results/vlm-followup-20261220.json),
+  with a limit of 2,048 tokens.
+  Evaluate layout, merged cells and reading order on your documents.
+- **Long forms.** LightOnOCR-2 stopped at the token limit. An earlier
+  4,096-token run scored 2.85% on the form. Check the end of the output
+  for missing rows. On degraded scans try `CRISPEMBED_LIGHTONOCR2_HF_PARITY=1`,
+  which prepares the image as the original does: F16 fell
+  [from 16.29% to 4.33% CER](docs/vlm-gap-closure-20261220.md) on the one page tested. [Unlimited-OCR-2](docs/unlimited-ocr2-inference-spec.md)
+  also had severe errors on three receipts.
+- **Other VLMs.** On the [earlier six-page comparison](tests/results/ocr-shared-page-panel-20261217.json),
+  Qwen3-VL-2B Q4_K averaged 3.37% CER and [InternVL2-1B Q8_0](tests/results/vlm-runtime-defaults-20261217.json) averaged
+  11.43%. SmolDocling-256M Q8_0 can repeat text. [TeleOCR](docs/teleocr.md)
+  and [OXR](docs/oxr.md) have additional license conditions.
+
+### OCR reference and GPU checks
+
+We compare the native pipeline with the original Python processor and
+decoder, then compare the transcript with ground truth. These checks
+answer different questions. Both implementations can reproduce the
+same incorrect column order.
+
+| Check | Result and limit |
+|---|---|
+| [OvisOCR3 Markdown](https://github.com/CrispStrobe/CrispEmbed/actions/runs/50669847394) | Native F16 matched Transformers F32 on both inputs, all 190 generated IDs and both stops. Column order still caused 40.65% CER. A [layer comparison](docs/ovisocr3-parity.md#markdown-layer-comparison) passed 40/40 checks on columns and 31/40 on structure. |
+| [InternVL2-1B](https://github.com/CrispStrobe/CrispEmbed/actions/runs/50669433168) | All four configurations read the fox image exactly. Only F16 with `CRISPEMBED_INTERNVL2_GELU_ERF=1` cleared 0.995 cosine at all 163 stages. |
+| [Qwen2.5-VL-3B Q4_K](https://github.com/CrispStrobe/CrispEmbed/actions/runs/50669436634) | The fox transcript differed by a line break. 18 of 35 stages fell below 0.995 cosine. |
+| [PaddleOCR-VL 0.9B Q8_0](https://github.com/CrispStrobe/CrispEmbed/actions/runs/50669434820) | This older export dropped the final five digits on the fox image. [Opt-in settings](https://github.com/CrispStrobe/CrispEmbed/actions/runs/50731297668) restored exact inputs and text. F32 still missed 20 of 54 numerical checks. The 1.8 results use different weights. |
+| [Windows RTX A1000](HISTORY.md#windows-rtx-a1000-ocr-verification-20-21-december-2026) | CUDA and Vulkan both read the German PP-OCRv6 line and the LightOnOCR-2 fox image exactly. On the receipt, PP-OCRv6 candidate `b8ba93a0e` missed a header on both backends. Axis-aligned boxes recovered the region, but the model read Qty as 2ty. |
+
+See the [regression guide](tests/regression/README.md) for the
+[reference fixtures](https://huggingface.co/datasets/cstr/crispembed-regression-fixtures/tree/main),
+intermediate tensor comparisons and output checks. A skipped reference
+comparison leaves numerical accuracy unverified.
+
+### Measured against the engines we port
 
 `tests/ocr_synth_corpus.py` renders 20 fixtures that carry their own exact
 ground truth, and `tests/ocr_external_parity.py` runs the native lanes beside
@@ -501,7 +748,7 @@ Three permissively-licensed engines, all auto-detected via `--ocr`:
 - **Flova/omr_transformer** (Apache-2.0) — the only permissive *handwritten*
   music model; whiteboard "simple notes" → LilyPond, byte-exact incl. the native
   no-`transformers` preprocessing path.
-- **Transcoda-59M** (CC-BY-4.0, `transcoda`) — zero-shot *full-page* score →
+- **Transcoda-59M** (CC BY-NC 4.0, `transcoda`) — zero-shot *full-page* score →
   Humdrum `**kern` in one pass. ConvNeXt-V2-Tiny encoder + 8-layer RoPE
   cross-attention decoder; OMR-NED SOTA on real historical scans. Clean-room
   engine (per-stage cos = 1.0, byte-exact greedy decode vs the HF reference).
@@ -612,12 +859,29 @@ with DeepStack). Q4_K verified locally across all three modalities.
 Python, Rust, Dart, and the CLI expose the same core inference features from the
 shared C ABI (dense/batch encode, Matryoshka, prefix, sparse, ColBERT, rerank).
 
+| | Python | Rust | Dart | C |
+|---|---|---|---|---|
+| Word alignment | `CrispEmbed.align_words` | `CrispEmbed::align_words` | `CrispEmbed.alignWords` | `crispembed_word_align` |
+| Diacritics | `CrispDiacritizer` | `Diacritizer` | `CrispDiacritizer` | `crispembed_diacritizer_*` |
+| Splitting scans into documents | `CrispDocSplit` | `DocSplitter` | `CrispDocSplit` | `crispembed_doc_split_*` |
+
+These three are newer than the latest release (v0.17.21) and the published Rust and Dart
+packages (0.16.1): build them from this repository.
+
 ```python
 # Python  (needs the shared lib: --shared or -DCRISPEMBED_BUILD_SHARED=ON)
 from crispembed import CrispEmbed
 model = CrispEmbed("all-MiniLM-L6-v2.gguf")
 vecs = model.encode(["Hello world", "Goodbye world"])   # (2, 384), one batched GPU call
 model.set_dim(128); model.set_prefix("query: ")
+```
+
+The Python package is not on PyPI. Use it from a clone:
+
+```bash
+cmake -S . -B build -DCRISPEMBED_BUILD_SHARED=ON && cmake --build build -j
+pip install numpy
+export PYTHONPATH=$PWD/python        # finds the library in build/
 ```
 
 ```rust
@@ -646,7 +910,7 @@ wrappers yet. The HTTP server's routes are covered above: embeddings in four dia
 `/metrics` and `/v1/chat/completions`.
 
 Per-language parity scripts (`tests/feature_parity.py`, the Rust/Dart
-`feature_parity` examples) verify the wrappers against the CLI. All 45+ registry
+`feature_parity` examples) verify the wrappers against the CLI. Embedding
 models also export as **Ollama-compatible** GGUFs (`--ollama` converter flag).
 
 ### Rust crate
@@ -694,6 +958,9 @@ source build. Cross builds require a separately prepared target library.
 
 GPU backends are cargo features: `metal`, `cuda`, `vulkan`.
 
+For what is newer than 0.16.1, use a clone with the ggml submodule:
+`crispembed = { path = "../CrispEmbed/crispembed" }`.
+
 ---
 
 ## Converting & quantizing models
@@ -706,6 +973,7 @@ python models/convert-decoder-embed-to-gguf.py --model Octen/Octen-Embedding-0.6
 
 # Quantize (Q8_0 recommended; Q4_K for max compression)
 ./build/crispembed-quantize model.gguf model-q8_0.gguf q8_0
+./build/crispembed-quantize model.gguf model-q4_k.gguf q4_k --threads 8   # same file, sooner
 
 # Import a stock llama.cpp VL model (LLM GGUF + mmproj) byte-for-byte, no re-quant
 python models/merge-llamacpp-gguf.py --llm InternVL2_5-1B-Q8_0.gguf \
@@ -791,7 +1059,7 @@ Delete the archive to reclaim the disk — nothing depends on it.
 | CPU (x86-64, arm64) | Reference path for every engine | Hosted qualification receipts use the portable build (`GGML_NATIVE=OFF`); `-march=native` can move cosines by ~1e-2 on some VLMs |
 | CUDA | Encoders and many OCR/VLM graphs; audited on a T4 | Several engines are CPU-only graphs (UltraBERT, MoEdern, Josev, Ovis/MiniCPM decoders, PP-FormulaNet, …); some quantized VLM recipes qualify on CPU but not CUDA (e.g. Unlimited-OCR-2 Q8_0). See [GPU support matrix](docs/gpu-support-matrix.md) |
 | Metal | Encoders, OXR/D-FINE, TeleOCR/MinerU, MI-GAN and others audited on M1 | macOS desktop vectors differ from Linux by up to 2.6e-3 because the Metal backend is selected; `CRISPEMBED_FORCE_CPU=1` matches Linux arm64 within 5e-7 |
-| Vulkan | Builds; Android uses it | Few engines measured |
+| Vulkan | Android and Windows. [A1000 OCR checks](#ocr-reference-and-gpu-checks) cover PP-OCRv6 and LightOnOCR-2 | Other engines and devices need separate measurements |
 | WASM | Small OCR engines, SIMD / threads / WebGPU tiers | Large VLM engines excluded; packaged embedding vectors differ from native within a documented tolerance (max_abs ≤ 0.0101) |
 
 ## Documentation
@@ -802,9 +1070,13 @@ Delete the archive to reclaim the disk — nothing depends on it.
 - [Current state and next steps](docs/current-state-and-next-steps.md) and the latest
   [handoff](docs/handoff-2026-11-03.md); open work in [PLAN.md](PLAN.md), completed work in
   [HISTORY.md](HISTORY.md), numbers in [PERFORMANCE.md](PERFORMANCE.md).
+- Guides: [word alignment](docs/word-alignment.md), [diacritics](docs/diacritics.md),
+  [splitting scans into documents](docs/doc-split.md), [Marker-style conversion](docs/marker.md),
+  [inpainting](docs/inpainting-engines.md), [languages of the OCR models](docs/LANGUAGES.md).
 - [Environment variables](docs/environment-variables.md) — every `CRISPEMBED_*` gate.
 - [Wiring audit](docs/wiring-audit-20261102.md) — which engine is reachable from which surface.
-- [Contributing](docs/contributing.md) — how a model is added and qualified.
+- [Contributing](docs/contributing.md) — how a model is added and qualified; [CI selection](docs/ci-selection.md) —
+  which checks run for which change.
 - [Precision acceptance](docs/precision-acceptance.md) — the Q8_0/Q4_K bars.
 
 ## Where CrispEmbed fits
@@ -846,13 +1118,19 @@ and [LEARNINGS.md](LEARNINGS.md) (deep dives) for detail. Every runtime
 
 ## Quantized and experimental variants
 
-Quantized files whose output is measurably different from the original are published as
-**experimental** (aliases ending in `-experimental`): UltraBERT Q4_K, MoEdernColBERT 27M/115M
-Q4_K_MIX, Josev-2B Q8_0/Q4_K_MIX, MiniCPM-OCR and Unlimited-OCR-2 Q4_K_MIX, GOT-OCR2 Q4_K, plus
-OXR-1.0 Q8_0-large/Q4_K-head, TeleOCR and MinerU2.5-Pro Q4_K_MIX and MI-GAN512 Q4_K. Per-model
-quality tables (token agreement, cosine, retrieval/CER deltas, known divergences) are in
-[docs/quantized-models.md](docs/quantized-models.md). Do not mix quantized embedding vectors into an
-index built with F32.
+An alias ending in `-experimental` flags a variant with known differences
+from its reference. Other aliases can also lose accuracy on particular
+tasks. Use the [per-model comparisons](docs/quantized-models.md) to check
+token agreement, retrieval scores and OCR errors for the exact file.
+
+For retrieval, keep the same model and precision when building and querying
+an index. Rebuild the index when changing precision. For OCR, check
+numbers, line order and the end of long pages against known text.
+
+The OXR mixed variant `f16layers_q8head_lmhead_f16` and the Unlimited-OCR-2
+variant `unlimited_ocr2_q8_shared16_vision16_v1` are unpublished experiments.
+The [quantization notes](docs/quantized-models.md) describe their results
+and the limitations of the published Q4_K_MIX weights.
 
 ## Model licenses
 
@@ -862,8 +1140,9 @@ is governed by its **upstream** license. Check the **License** column in
 
 | License class | Examples | What you can do |
 |---|---|---|
-| **Permissive** (Apache-2.0 / MIT / CC-BY-4.0) | most BERT/XLM-R/MPNet, BGE, E5, Granite, MXBai, Nomic, Qwen3, Harrier, GTE-v1.5, SMT, TrOMR, Flova, Transcoda (CC-BY-4.0), LiLT | commercial use OK with normal attribution |
-| **CC BY-NC 4.0** (non-commercial) | `jina-v5-*`, `jina-reranker-v2`, `jina-ocr-v1`, PosFormer (ours) | research/eval only; commercial needs a vendor license |
+| **Permissive** (Apache-2.0 / MIT / CC-BY-4.0) | most BERT/XLM-R/MPNet, BGE, E5, Granite, MXBai, Nomic, Qwen3, Harrier, GTE-v1.5, SMT, TrOMR, Flova, LiLT | commercial use OK with normal attribution |
+| **CC BY-NC 4.0** (non-commercial) | `jina-v5-*`, `jina-reranker-v2`, `jina-ocr-v1`, Transcoda | research/eval only; commercial needs a vendor license |
+| **CC BY-NC-SA 3.0** | PosFormer | non-commercial, share alike |
 | **LFM Open License v1.0** | `lfm2-embed*`, `lfm2-colbert`, `gliner-lfm` | free under $10M annual revenue |
 | **Gemma Terms** | `embeddinggemma-300m` | commercial OK, subject to Google's Prohibited Use Policy |
 | **Research-only** | `got-ocr2*`, `teleocr-*`, `nanonets-ocr-s`, `qwen2vl-3b` (see the table below) | non-commercial; engine gates require an explicit acknowledgement |
@@ -886,6 +1165,39 @@ instead of the process-wide variable:
 Rust: `CrispEmbed::model_license_info(name)` / `CrispEmbed::resolve_model_accepting(name, auto_download, spdx)`;
 Python: `CrispEmbed.model_license_info(name)` / `CrispEmbed.resolve_model_accepting(...)`;
 Dart: `CrispEmbed.modelLicenseInfo(name)` / `CrispEmbed.resolveModelAccepting(...)`.
+
+**Loading is gated too, for restricted OCR engines.** Whatever the file's
+origin (registry, cache, local path, pipeline stage, CLI), these engines refuse
+to load their weights until the licence is accepted: TeleOCR and Qwen2.5-VL-3B
+derivatives (`qwen-research`), GOT-OCR2 (`tongyi-qianwen-research`), LFM2-VL
+(`lfm1.0`), OXR-1.0 OCR / D-FINE layout / document route (`oxr`), Jina OCR v1
+and Transcoda (`cc-by-nc-4.0`), PosFormer (`cc-by-nc-sa-3.0`). Acceptance is
+one rule keyed on the same tag: `crispembed_accept_model_license(spdx)` (the
+app's consent for this process; Rust `accept_model_license`, Python
+`CrispEmbed.accept_model_license`), or the per-licence acknowledgement
+variables (`CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE=1`, `_TONGYI_QIANWEN_`,
+`_LFM_`, `_OXR_`, `_CC_BY_NC_LICENSE=1`). Download acceptance
+(`--accept-license`, `CRISPEMBED_ACCEPT_LICENSE`) does not cover loading. A refused OCR pipeline stage reports the
+licence through `crispembed_ocr_pipeline_last_error`;
+`crispembed_model_license_last_refusal()` returns the last refusal on the
+calling thread. Engine feature gates (`CRISPEMBED_TELEOCR=1`, `CRISPEMBED_OXR=1`,
+...) still apply separately.
+
+**Restricted embedders, rerankers, GLiNER models, HMER, BTTR and Surya detection
+warn at load, for now.**
+`crispembed_init` and `crispembed_ner_init` serve permissive and restricted
+weights alike, so they take the licence from the registry entry matching the
+file name, or else from the file's own `general.license` (for example
+`jina-v5-*` and `cc-by-nc-*` rerankers, EmbeddingGemma's `gemma`, the LFM2
+embedders and `gliner-lfm` under `lfm1.0`). HMER and BTTR are always
+`cc-by-nc-sa-3.0`, and Surya detection `openrail-m`
+(`CRISPEMBED_ACCEPT_OPENRAIL_M_LICENSE=1`). The acceptance rule is the one
+above; download acceptance does not count. In this release an unacknowledged
+load prints one warning per licence and continues. A later release will refuse
+it; set `CRISPEMBED_ENFORCE_LICENSE_GATE=1` to refuse it now. Applications
+that ask for consent themselves should call `crispembed_accept_model_license`
+with the tag once the user agrees. `gemma` has no per-licence variable, so the
+API call is its only acknowledgement.
 
 **Check the base model, not just the fine-tune's tag.** A fine-tune cannot
 relicense what it was built on, and the declared tag is sometimes the author's

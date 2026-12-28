@@ -1,5 +1,12 @@
 # Agent handoff notes
 
+For OCR use the [current lanes](PLAN.md#ocr-work-lanes),
+[claim table](PLAN.md#ocr-claims) and [shared replay protocol](docs/ocr-agent-protocol.md).
+Reserve the model, variant and write scope before dispatch. Check active jobs
+before resuming. Keep upstream tensor parity, decoded quality, distribution
+and consumer qualification separate. Move completed outcomes to HISTORY
+and leave the next bounded action with its dependency in PLAN.
+
 Start with the [current cross-repository state](docs/current-state-and-next-steps.md),
 [executable next-agent handoff](docs/next-agent-handoff.md), and [PLAN](PLAN.md).
 The 3 December entry records published CrispEmbed v0.17.21, the repaired PCS
@@ -317,7 +324,11 @@ exact commit whose checks you watched:
 ```bash
 python3 tools/ci/wait_required_checks.py --pr <N> [--repo owner/name] [--sha <reviewed head>]
 gh pr merge <N> --merge --match-head-commit <that sha>
+python3 tools/ci/cancel_merged_runs.py --pr <N> [--repo owner/name]
 ```
+
+The last line cancels what is still queued for the pull request and what `main` runs again
+anyway. It leaves alone the workflows that `main` does not run.
 
 The helper pins the head SHA, re-reads the PR head on every poll and before it
 exits (exit 3 if it moved), reads check runs, statuses and Actions workflow runs

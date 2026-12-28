@@ -12,11 +12,18 @@
 #include "core/clean_exit.h"
 #include "core/gguf_loader.h"
 #include "core/env_gate.h"
+#include "core/license_gate.h"
 #include "core/json.h"
 #include "core/image_out.h"
 #include "core/provenance.h"
 #include "model_mgr.h"
 #include "inpaint_cli.h"
+#include "diacritize_cli.h"
+#ifdef CRISP_AR_FULL
+#include "nlp/pipeline.h"
+#include <iostream>
+#endif
+#include "doc_split_cli.h"
 #include "vit_embed.h"
 #include "clip_text_embed.h"
 #include "cnn_embed.h"
@@ -36,6 +43,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <sstream>
 #include <string>
@@ -105,11 +113,20 @@ static void print_usage(const char * prog) {
     fprintf(stderr, "                   Unavailable backend warns and falls back to auto\n");
     fprintf(stderr, "  -d N             output dimension (Matryoshka truncation)\n");
     fprintf(stderr, "  --prefix TEXT    prepend a prefix to all inputs before tokenization\n");
+    fprintf(stderr, "  --role ROLE      what the texts are: query (default) or passage. Picks the prefix\n"
+                    "                   the model expects for it; not together with --prefix\n");
     fprintf(stderr, "  --json           output as JSON array\n");
     fprintf(stderr, "  --dim            print embedding dimension and exit\n");
     fprintf(stderr, "  --capabilities   print model capability flags and exit\n");
     fprintf(stderr, "  --sparse         encode sparse term-weight vectors\n");
     fprintf(stderr, "  --colbert        encode ColBERT per-token vectors\n");
+    fprintf(stderr, "  --align          word-align \"source ||| target\" pairs of space-separated words;\n"
+                    "                   prints i-j links (Pharaoh format), or scored links with --json\n");
+    fprintf(stderr, "  --align-method M awesome or simalign (default: what the model was converted for)\n");
+    fprintf(stderr, "  --align-matching M  simalign: inter, itermax (default), mwmf, fwd or rev\n");
+    fprintf(stderr, "  --align-layer N  hidden state to align on (default: the model's, else 8 or the last)\n");
+    fprintf(stderr, "  --align-window N for paragraphs: divide them at sentence ends, looked for in windows\n"
+                    "                   of N subwords, and align the parts (128 is good; default: 0, as a whole)\n");
     fprintf(stderr, "  --tokens-raw     encode unnormalized per-token encoder features\n");
     fprintf(stderr, "  --decide JSON    typed choices/scores/booleans: {state,questions,workflow?}\n");
     fprintf(stderr, "  --systemone JSON full joint-schema request: {model,state,questions,id?}\n");
@@ -181,7 +198,7 @@ static void print_usage(const char * prog) {
     fprintf(stderr, "       --output-format review-json  versioned geometry/confidence/layout review snapshot\n");
     fprintf(stderr, "       --ocr-engine N  primary engine "
                     "(dbnet_trocr|ppocrv6|easyocr|surya|tesseract|got|glm|qwen2vl|internvl2|lightonocr|qwen35-ocr|"
-                    "ovisocr2|ovisocr3|minicpm-ocr|teleocr|mineru25-pro|oxr|qwen3vl|"
+                    "ovisocr2|ovisocr3|lector|minicpm-ocr|teleocr|mineru25-pro|oxr|qwen3vl|"
                     "unlimited_ocr|unlimited-ocr2|olmocr|lfm2-vl)\n");
     fprintf(stderr, "       --denoise       NAFNet pre-processor; --punct-model M  post-OCR punctuation/spacing\n");
     fprintf(stderr, "       --lid-model M   text LID for language detection + Tesseract auto-select\n");
@@ -251,6 +268,12 @@ static void print_usage(const char * prog) {
     fprintf(stderr, "  uni-mumer-qwen3-vl-2b, uni-mumer-qwen2.5-vl-3b (handwritten math OCR)\n");
     fprintf(stderr, "  texteller-3 (printed+handwritten math OCR, 310M)\n");
     inpaint_cli::print_help(stderr);
+    doc_split_cli::print_help(stderr);
+#ifdef CRISP_AR_FULL
+    fprintf(stderr, "  --nlp LANG MODEL  Analyze ar, he, grc, la or fa as JSON (experimental)\n");
+    fprintf(stderr, "  --arabic-nlp MODEL  Analyze Arabic text as JSON (experimental)\n");
+#endif
+    diacritize_cli::print_help(stderr);
     fprintf(stderr, "\n");
 }
 
@@ -264,6 +287,7 @@ static int cli_main(int argc, char ** argv) {
     std::string file_path;
     std::string prefix;
     bool prefix_set = false; // true if --prefix was explicitly provided
+    std::string role;        // --role query|passage: which of the model's own prefixes to apply
     std::string rerank_query;
     std::string biencoder_query;
     std::vector<std::string> texts;
@@ -279,6 +303,8 @@ static int cli_main(int argc, char ** argv) {
     bool sparse_mode = false;
     bool colbert_mode = false;
     bool tokens_raw_mode = false;
+    bool align_mode = false;
+    crispembed_word_align_params align_params = crispembed_word_align_default_params();
     bool fill_mask_mode = false;
     std::string decision_request;
     bool systemone_mode = false;
@@ -320,6 +346,11 @@ static int cli_main(int argc, char ** argv) {
     std::string detect_split_path;          // --detect-split FILE: report two-up page split
     std::string detect_content_path;        // --detect-content FILE: report content bbox
     std::string ocr_pipeline_path;          // --ocr-pipeline FILE: full orchestrator
+#ifdef CRISP_AR_FULL
+    std::string arabic_model, nlp_language = "ar";
+#endif
+    diacritize_cli::options diacritize;     // --diacritize MODEL
+    doc_split_cli::options doc_split;       // --doc-split MODEL and its page inputs
     bool pipeline_denoise = false;          // --denoise: NAFNet tier-2 in the pipeline
     std::string sr_model;                   // --sr-model: text super-resolution GGUF
     std::string pan_model;                  // --pan-model: PAN super-resolution GGUF
@@ -399,6 +430,8 @@ static int cli_main(int argc, char ** argv) {
         } else if (strcmp(argv[i], "--prefix") == 0 && i + 1 < argc) {
             prefix = argv[++i];
             prefix_set = true;
+        } else if (strcmp(argv[i], "--role") == 0 && i + 1 < argc) {
+            role = argv[++i];
         } else if (strcmp(argv[i], "--json") == 0) {
             json_output = true;
         } else if (strcmp(argv[i], "--dim") == 0) {
@@ -409,6 +442,32 @@ static int cli_main(int argc, char ** argv) {
             sparse_mode = true;
         } else if (strcmp(argv[i], "--colbert") == 0) {
             colbert_mode = true;
+        } else if (strcmp(argv[i], "--align") == 0) {
+            align_mode = true;
+        } else if (strcmp(argv[i], "--align-method") == 0 && i + 1 < argc) {
+            const std::string v = argv[++i];
+            if (v != "awesome" && v != "simalign") {
+                fprintf(stderr, "error: --align-method must be awesome or simalign\n");
+                return 1;
+            }
+            align_params.method = v == "awesome" ? CRISPEMBED_WORD_ALIGN_AWESOME : CRISPEMBED_WORD_ALIGN_SIMALIGN;
+        } else if (strcmp(argv[i], "--align-matching") == 0 && i + 1 < argc) {
+            static const char * const names[] = { "inter", "itermax", "mwmf", "fwd", "rev" }; // enum order
+            const auto it = std::find(std::begin(names), std::end(names), std::string(argv[++i]));
+            if (it == std::end(names)) {
+                fprintf(stderr, "error: --align-matching must be inter, itermax, mwmf, fwd or rev\n");
+                return 1;
+            }
+            align_params.matching = (int)(it - std::begin(names));
+        } else if ((strcmp(argv[i], "--align-layer") == 0 || strcmp(argv[i], "--align-window") == 0) && i + 1 < argc) {
+            const char * const name = argv[i];
+            char * end = nullptr;
+            const long value = std::strtol(argv[++i], &end, 10);
+            if (end == argv[i] || *end || value < 0 || value > 1000000) {
+                fprintf(stderr, "error: %s must be a number from 0\n", name);
+                return 1;
+            }
+            (strcmp(name, "--align-layer") == 0 ? align_params.layer : align_params.window) = (int)value;
         } else if (strcmp(argv[i], "--tokens-raw") == 0) {
             tokens_raw_mode = true;
         } else if (strcmp(argv[i], "--systemone") == 0 && i + 1 < argc) {
@@ -517,7 +576,18 @@ static int cli_main(int argc, char ** argv) {
             handled = false;
         }
         // MSVC caps nested blocks (C1061); the option chain is split in two.
-        if (handled) continue;
+#ifdef CRISP_AR_FULL
+        if (!handled && (strcmp(argv[i], "--arabic-nlp") == 0 || strcmp(argv[i], "--nlp") == 0)) {
+            const bool generic = strcmp(argv[i], "--nlp") == 0;
+            if (!arabic_model.empty() || i + (generic ? 2 : 1) >= argc) return 1;
+            if (generic) nlp_language = argv[++i];
+            arabic_model = argv[++i];
+            continue;
+        }
+#endif
+        if (handled || doc_split_cli::parse(argc, argv, i, doc_split) ||
+            diacritize_cli::parse(argc, argv, i, diacritize))
+            continue;
         if (strcmp(argv[i], "--output-format") == 0 && i + 1 < argc) {
             output_format = argv[++i];
         } else if (strcmp(argv[i], "--cleanup-only") == 0 && i + 1 < argc) {
@@ -528,6 +598,7 @@ static int cli_main(int argc, char ** argv) {
             detect_content_path = argv[++i];
         } else if (strcmp(argv[i], "--ocr-pipeline") == 0 && i + 1 < argc) {
             ocr_pipeline_path = argv[++i];
+            doc_split.ocr.push_back(ocr_pipeline_path);
         } else if (strcmp(argv[i], "--ocr-engine") == 0 && i + 1 < argc) {
             pipeline_engine = argv[++i];
         } else if (strcmp(argv[i], "--lid-model") == 0 && i + 1 < argc) {
@@ -1307,11 +1378,53 @@ static int cli_main(int argc, char ** argv) {
         return 0;
     }
 
+#ifdef CRISP_AR_FULL
+    if (!arabic_model.empty()) {
+        if (texts.empty() || !file_path.empty()) {
+            fprintf(stderr, "NLP expects one or more text arguments\n");
+            return 1;
+        }
+        try {
+            crispnlp::Options options;
+            options.language = nlp_language;
+            options.model = crispembed_mgr::resolve_model(arabic_model, true, accepted_license);
+            if (options.model.empty()) return 1;
+            options.threads = threads_set ? n_threads : 1;
+            crispnlp::Pipeline pipeline(options);
+            for (const auto & text : texts) std::cout << pipeline.process(text).json() << std::endl;
+            return 0;
+        } catch (const std::exception & e) {
+            fprintf(stderr, "NLP: %s\n", e.what());
+            return 1;
+        }
+    }
+#endif
+    if (!diacritize.model.empty()) {
+        diacritize.model = crispembed_mgr::resolve_model(diacritize.model, true, accepted_license);
+        if (diacritize.model.empty()) return 1;
+        // One thread by default: more are hardly faster, and much slower on a busy computer.
+        return diacritize_cli::run(diacritize, texts, file_path, threads_set ? n_threads : 1, json_output);
+    }
+
     if (model_arg.empty() && cleanup_only_path.empty() && ocr_pipeline_path.empty() && detect_split_path.empty() &&
-        detect_content_path.empty()) {
+        detect_content_path.empty() && doc_split.model.empty()) {
         fprintf(stderr, "error: no model specified (-m)\n");
         print_usage(argv[0]);
         return 1;
+    }
+
+    // Document splitting (--doc-split MODEL); with --ocr-pipeline it runs after the OCR below.
+    if (!doc_split.model.empty()) {
+        doc_split.model = crispembed_mgr::resolve_model(doc_split.model, true, accepted_license);
+        if (doc_split.model.empty()) return 1;
+        if (ocr_pipeline_path.empty()) return doc_split_cli::run(doc_split, json_output);
+        if (!output_format.empty() && output_format != "text") {
+            fprintf(stderr, "error: --doc-split writes text or --json, not --output-format %s\n",
+                    output_format.c_str());
+            return 1;
+        }
+    } else if (doc_split.ocr.size() > 1) {
+        fprintf(stderr, "warning: only the last --ocr-pipeline page is read; use --doc-split for a page stack\n");
     }
 
     // Two-up page-split detection (--detect-split FILE): prints JSON to stdout.
@@ -1355,6 +1468,7 @@ static int cli_main(int argc, char ** argv) {
     mode_count += sparse_mode ? 1 : 0;
     mode_count += colbert_mode ? 1 : 0;
     mode_count += tokens_raw_mode ? 1 : 0;
+    mode_count += align_mode ? 1 : 0;
     mode_count += fill_mask_mode ? 1 : 0;
     mode_count += !rerank_query.empty() ? 1 : 0;
     mode_count += !biencoder_query.empty() ? 1 : 0;
@@ -1365,8 +1479,20 @@ static int cli_main(int argc, char ** argv) {
         fprintf(stderr,
                 "error: choose only one encoding mode "
                 "(--sparse/--colbert/--tokens-raw/--fill-mask/--decide/--systemone/--moedern/--moedern-score/--rerank/"
-                "--biencoder/--audio/--image/--image-raw)\n");
+                "--align/--biencoder/--audio/--image/--image-raw)\n");
         return 1;
+    }
+
+    if (!role.empty()) {
+        if (role != "query" && role != "passage") {
+            fprintf(stderr, "error: --role must be query or passage\n");
+            return 1;
+        }
+        if (prefix_set || !biencoder_query.empty()) {
+            fprintf(stderr, "error: --role cannot be combined with %s\n",
+                    prefix_set ? "--prefix" : "--biencoder, which applies both roles itself");
+            return 1;
+        }
     }
 
     // Standalone scan cleanup (--cleanup-only FILE)
@@ -1404,7 +1530,7 @@ static int cli_main(int argc, char ** argv) {
 
     // Full OCR pipeline orchestrator (--ocr-pipeline FILE): source-type
     // routing + per-stage cleanup (classical + optional NAFNet denoise) +
-    // accept-gate escalation. Models default to surya-det + qwen2vl-ocr.
+    // accept-gate escalation. The detector defaults to dbnet-det.
     if (!ocr_pipeline_path.empty()) {
         auto resolve = [&](const std::string & n) { return crispembed_mgr::resolve_model(n, true, accepted_license); };
         // T11: every ocr_orchestrator::engine value must have a CLI name —
@@ -1438,6 +1564,7 @@ static int cli_main(int argc, char ** argv) {
             if (n == "olmocr") return 18;
             if (n == "mineru25-pro" || n == "mineru25_pro") return 25;
             if (n == "oxr" || n == "oxr-1.0") return 26;
+            if (n == "lector") return 27;
             if (n == "lfm2-vl" || n == "lfm2_vl") return 19;
             return 0; // dbnet_trocr
         };
@@ -1468,7 +1595,7 @@ static int cli_main(int argc, char ** argv) {
             // graph rather than at load.
             const bool is_vlm = (eid >= 2 && eid <= 5) || (eid >= 8 && eid <= 13) || eid == 14 || eid == 18 ||
                                 eid == 19 || eid == 20 || eid == 21 || eid == 22 || eid == 23 || eid == 24 ||
-                                eid == 25 || eid == 26;
+                                eid == 25 || eid == 26 || eid == 27;
             // Engines whose orchestrator stage forwards vlm_prompt: qwen2vl,
             // internvl2, granite-vision, qwen3vl, unified (model-dependent),
             // olmocr, lfm2-vl. Everywhere else the prompt cannot take effect.
@@ -1480,15 +1607,18 @@ static int cli_main(int argc, char ** argv) {
                         "(custom prompts: qwen2vl, qwen3vl, olmocr, teleocr, internvl2, lfm2-vl, granite-vision)\n",
                         pipeline_engine.c_str());
             }
+            if (eid == 27 && (ocr_rec_path.empty() || !ocr_prompt.empty() || !core_env::on("CRISPEMBED_QWEN35_OCR") ||
+                              !core_env::on("CRISPEMBED_LECTOR_OCR"))) {
+                fprintf(stderr, "error: lector needs --ocr-rec FILE, its fixed prompt and both OCR gates\n");
+                return 1;
+            }
             if (eid == 24) {
                 if (ocr_rec_path.empty() || !core_env::on("CRISPEMBED_TELEOCR")) {
                     fprintf(stderr, "error: teleocr needs --ocr-rec FILE and CRISPEMBED_TELEOCR=1\n");
                     return 1;
                 }
-                if (!core_env::on("CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE")) {
-                    fprintf(stderr,
-                            "error: teleocr's vision tower is under the Qwen RESEARCH LICENSE (non-commercial);\n"
-                            "       set CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE=1 to acknowledge\n");
+                if (!core_license::require_load("qwen-research", "teleocr's vision tower",
+                                                "Qwen RESEARCH LICENSE, non-commercial use only")) {
                     return 1;
                 }
                 auto * meta = core_gguf::open_metadata(ocr_rec_path.c_str());
@@ -1543,14 +1673,16 @@ static int cli_main(int argc, char ** argv) {
                 return 1;
             }
             // Resolve the qualified Ovis alias before checking its exact profile.
-            if (eid == 21 || eid == 22) {
+            if (eid == 21 || eid == 22 || eid == 27) {
                 ocr_rec_path = resolve(ocr_rec_path);
                 if (ocr_rec_path.empty()) return 1;
             }
-            if (eid == 20 || eid == 21 || eid == 22) {
+            if (eid == 20 || eid == 21 || eid == 22 || eid == 27) {
                 auto * meta = core_gguf::open_metadata(ocr_rec_path.c_str());
                 const bool profile =
-                    meta && ((eid == 20 && core_gguf::kv_u32(meta, "qwen35_ocr.format_version", 0) == 1) ||
+                    meta && ((eid == 27 && (core_gguf::kv_u32(meta, "qwen35_ocr.format_version", 0) == 8 ||
+                                            core_gguf::kv_u32(meta, "qwen35_ocr.format_version", 0) == 9)) ||
+                             (eid == 20 && core_gguf::kv_u32(meta, "qwen35_ocr.format_version", 0) == 1) ||
                              (eid == 21 && core_gguf::kv_u32(meta, "qwen35_ocr.format_version", 0) == 2 &&
                               core_gguf::kv_str(meta, "qwen35_ocr.profile", "") == "ovisocr2") ||
                              (eid == 22 && core_gguf::kv_u32(meta, "qwen35_ocr.format_version", 0) == 3 &&
@@ -1601,6 +1733,10 @@ static int cli_main(int argc, char ** argv) {
                                      : (eid == 17) ? "easyocr-english-g2"
                                                    : "qwen2vl-ocr";
                 mb = resolve(ocr_rec_path.empty() ? rdflt : ocr_rec_path);
+                if ((eid == 0 || eid == 1) && (ma.empty() || mb.empty())) {
+                    fprintf(stderr, "error: OCR pipeline could not resolve detector or recognizer\n");
+                    return 1;
+                }
                 // Optional PP-LCNet 0/180 line-orientation classifier. Without
                 // it the ppocrv6 stage falls back to its heuristic orientation
                 // check, which is a different (weaker) decision, not a no-op.
@@ -1707,6 +1843,11 @@ static int cli_main(int argc, char ** argv) {
         if (!pctx) {
             fprintf(stderr, "error: cannot init OCR pipeline\n");
             return 1;
+        }
+        if (!doc_split.model.empty()) {
+            const int status = doc_split_cli::run_pipeline(pctx, doc_split, json_output);
+            crispembed_ocr_pipeline_free(pctx);
+            return status;
         }
         int n_res = 0;
         const char * full_text = nullptr;
@@ -2300,7 +2441,7 @@ static int cli_main(int argc, char ** argv) {
             return 1;
         }
         int w, h, ch;
-        unsigned char * data = stbi_load(pix2struct_path.c_str(), &w, &h, &ch, 0);
+        unsigned char * data = stbi_load(pix2struct_path.c_str(), &w, &h, &ch, STBI_rgb);
         if (!data) {
             fprintf(stderr, "error: cannot load %s\n", pix2struct_path.c_str());
             crispembed_pix2struct_free(p2s);
@@ -2401,7 +2542,8 @@ static int cli_main(int argc, char ** argv) {
             scan_cleanup_free_image(cleaned);
         else
             stbi_image_free(data);
-        if (latex && out_len > 0) {
+        const bool recognition_failed = !latex || out_len < 0;
+        if (!recognition_failed && out_len > 0) {
             // Apply punctuation restoration if --punct-model is set
             std::string output_text = latex;
             void * pctx = nullptr;
@@ -2419,11 +2561,11 @@ static int cli_main(int argc, char ** argv) {
                 printf("%s\n", output_text.c_str());
             }
             if (pctx) crispembed_punct_free(pctx);
-        } else {
+        } else if (recognition_failed) {
             fprintf(stderr, "error: OCR recognition failed\n");
         }
         crispembed_ocr_model_free(octx);
-        return 0;
+        return recognition_failed ? 1 : 0;
     }
 
     // Handwritten math OCR (HMER)
@@ -2685,13 +2827,18 @@ static int cli_main(int argc, char ** argv) {
     if (output_dim > 0) {
         crispembed_set_dim(ctx, output_dim);
     }
+    // The model's own prefixes: GGUF metadata if it names any, else the name table. A model
+    // whose metadata has only a query prefix wants its passages bare.
+    const char * query_pfx = crispembed_ctx_query_prefix(ctx);
+    const char * passage_pfx = crispembed_ctx_passage_prefix(ctx);
+    if (!query_pfx && !passage_pfx) passage_pfx = crispembed_mgr::get_passage_prefix(model_arg.c_str());
+    if (!query_pfx) query_pfx = crispembed_mgr::get_query_prefix(model_arg.c_str());
     if (prefix_set) {
         // Explicit --prefix (even empty "" disables auto-prefix)
         if (!prefix.empty()) crispembed_set_prefix(ctx, prefix.c_str());
     } else {
-        // Auto-apply query prefix if model needs one (GGUF metadata first, name-table fallback)
-        const char * auto_pfx = crispembed_ctx_query_prefix(ctx);
-        if (!auto_pfx) auto_pfx = crispembed_mgr::get_query_prefix(model_arg.c_str());
+        // Texts are queries unless --role says otherwise.
+        const char * auto_pfx = role == "passage" ? passage_pfx : query_pfx;
         if (auto_pfx) {
             crispembed_set_prefix(ctx, auto_pfx);
             fprintf(stderr, "crispembed: auto-prefix \"%s\" (use --prefix \"\" to disable)\n", auto_pfx);
@@ -2906,6 +3053,49 @@ static int cli_main(int argc, char ** argv) {
         fprintf(stderr, "error: no texts provided\n");
         crispembed_free(ctx);
         return 1;
+    }
+
+    if (align_mode) {
+        auto split = [](const std::string & s) {
+            std::istringstream in(s);
+            return std::vector<std::string>(std::istream_iterator<std::string>(in), {});
+        };
+        auto pointers = [](const std::vector<std::string> & words) {
+            std::vector<const char *> out;
+            for (const auto & w : words) out.push_back(w.c_str());
+            return out;
+        };
+        if (json_output) printf("[\n");
+        for (size_t i = 0; i < texts.size(); ++i) {
+            const size_t bar = texts[i].find(" ||| ");
+            if (bar == std::string::npos) {
+                fprintf(stderr, "error: text %zu is not \"source ||| target\"\n", i);
+                crispembed_free(ctx);
+                return 1;
+            }
+            const auto src = split(texts[i].substr(0, bar)), tgt = split(texts[i].substr(bar + 5));
+            const crispembed_word_link * links = nullptr;
+            const int n = crispembed_word_align(ctx, pointers(src).data(), (int)src.size(), pointers(tgt).data(),
+                                                (int)tgt.size(), &align_params, &links);
+            if (n < 0) {
+                fprintf(stderr, "error: word alignment failed for text %zu: %s\n", i, crispembed_word_align_error(ctx));
+                crispembed_free(ctx);
+                return 1;
+            }
+            if (json_output) printf("  {\"text\": \"%s\", \"links\": [", json_escape(texts[i]).c_str());
+            for (int k = 0; k < n; ++k) {
+                if (json_output)
+                    printf("%s{\"src\": %d, \"tgt\": %d, \"score\": %.6f}", k ? ", " : "", links[k].src, links[k].tgt,
+                           links[k].score);
+                else
+                    printf("%s%d-%d", k ? " " : "", links[k].src, links[k].tgt);
+            }
+            if (json_output) printf("]}%s", i + 1 < texts.size() ? "," : "");
+            printf("\n");
+        }
+        if (json_output) printf("]\n");
+        crispembed_free(ctx);
+        return 0;
     }
 
     if (tokens_raw_mode || fill_mask_mode) {
@@ -3123,8 +3313,39 @@ static int cli_main(int argc, char ** argv) {
             batch_ptrs.push_back(text.c_str());
         }
 
+        // The query and the documents each get the prefix the model expects for them. An explicit
+        // --prefix, or CRISPEMBED_BIENCODER_ROLES=0, puts one prefix in front of everything.
+        const std::string doc_pfx = passage_pfx ? passage_pfx : "";
+        const bool by_role = !prefix_set && doc_pfx != crispembed_get_prefix(ctx) &&
+                             !core_env::explicitly_off("CRISPEMBED_BIENCODER_ROLES");
+
         int dim = 0;
-        const float * vecs = crispembed_encode_batch(ctx, batch_ptrs.data(), (int)batch_ptrs.size(), &dim);
+        const float * vecs = nullptr;
+        std::vector<float> by_role_vecs; // the query, then the documents
+        if (by_role) {
+            // The encoder reuses its output buffer, so keep the query's vector.
+            vecs = crispembed_encode_batch(ctx, batch_ptrs.data(), 1, &dim);
+            if (vecs && dim > 0) {
+                by_role_vecs.assign(vecs, vecs + dim);
+                vecs = by_role_vecs.data();
+                if (!texts.empty()) {
+                    const std::string query_prefix = crispembed_get_prefix(ctx);
+                    crispembed_set_prefix(ctx, doc_pfx.c_str());
+                    int doc_dim = 0;
+                    const float * docs =
+                        crispembed_encode_batch(ctx, batch_ptrs.data() + 1, (int)texts.size(), &doc_dim);
+                    if (docs && doc_dim == dim) {
+                        by_role_vecs.insert(by_role_vecs.end(), docs, docs + texts.size() * (size_t)dim);
+                        vecs = by_role_vecs.data();
+                    } else {
+                        vecs = nullptr;
+                    }
+                    crispembed_set_prefix(ctx, query_prefix.c_str());
+                }
+            }
+        } else {
+            vecs = crispembed_encode_batch(ctx, batch_ptrs.data(), (int)batch_ptrs.size(), &dim);
+        }
         if (!vecs || dim <= 0) {
             fprintf(stderr, "error: bi-encoder batch encoding failed\n");
             crispembed_free(ctx);
@@ -3197,5 +3418,7 @@ static int cli_main(int argc, char ** argv) {
 }
 
 int main(int argc, char ** argv) {
+    // Optional out-of-tree backend modules (e.g. the CUDA backend archive).
+    if (const char * extra = getenv("CRISPEMBED_BACKEND_PATH")) crispembed_load_backends(extra);
     core_util::clean_exit(cli_main(argc, argv));
 }

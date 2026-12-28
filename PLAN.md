@@ -1,53 +1,333 @@
-# CrispEmbed plan — open work (updated 3 December 2026)
+# CrispEmbed plan — open work
 
+[Corpus OCR throughput programme](OCR-THROUGHPUT-PLAN.md): scoped native batching, layout, fidelity, adaptive scheduling and quality-constrained GPU benchmark tasks (2026-12-19).
 
-## Independent Paddle tiny reference — checkpoint blocked, 3 December 2026
+## Shorter waits for ordinary CI — 26 December 2026
 
-Current verified main is `88a82054c329e786a2c9713aea6d8216511a2c44`; completed
-PCS/model-identity and PP-OCR confidence integration below remain closed. The next
-bounded lane is `qual/ppocr-paddle-reference-20261203`: independently execute the
-official Paddle tiny deployment on hosted CPU for the unchanged German line,
-using the existing retained native vectors and immutable weights/input. This is
-new framework evidence, not replacement of the accepted Torch reference or
-replay of completed native inference. No production change or default promotion
-is proposed before an actual earliest-stage comparison.
+- Verify [#365](https://github.com/CrispStrobe/CrispEmbed/pull/365) on
+  the hosted runners. Check the selected Rust and both WASM builds,
+  shallow PR comparison, pinned submodules and the slim runner scan.
+  Keep all build targets and full validation on uncertainty.
+- Separate queue delay from job duration. Measure the effect of one
+  checkout, a single comparison fetch and reuse of compiled test globs.
+  Compare several runs before generalizing. Preserve release, publication
+  and research runs. Keep [Lector](https://github.com/CrispStrobe/CrispEmbed/pull/363)
+  and [alignment](https://github.com/CrispStrobe/CrispEmbed/pull/362) separate.
 
-| Boundary | Required evidence |
-| --- | --- |
-| Original source/model | Official deployment revision `0736086f72f666350ebcdc0c3a504eeac89cdfad`, parameters/graph/YAML content hashes; complete parameter/folding/layout ledger before any same-weights claim. Configuration equality alone is insufficient. |
-| Input | Keep original Paddle OpenCV uint8 resize/normalization separate from explicit archived-native-input feeding; measure input shape/values before attributing backbone differences. |
-| Output | Official graph emits softmax probabilities. Capture actual pre-softmax output explicitly; never relabel probabilities or log-probabilities as logits. |
-| Comparison | Reuse frozen ef14 scalar/accepted-graph native arrays; retain existing stage/logit budgets and exact decoded gate, report absolute errors/magnitudes and earliest divergence. Preserve source/observer neutrality before trace use. |
-| Execution | Fixed hosted CPU/Python/Paddle dependency profile and immutable payload hashes before forward; no local numeric imports, builds or models. Review the concrete closed recipe before one hosted execution. |
-| Preservation | No existing gold/reference regeneration, native build/forward replay for reporting, model publication, quantization, runtime release, app/model default or tolerance change. Broader corpus/platform calibration remains separate. |
+## OCR work lanes
 
-Actual [constructor bootstrap47107806750](docs/validation/ppocrv6-paddle-reference-20261203/README.md#actual-constructorcensus-result)
-passes on source `1f966aa32eb100f99b1959fc789128873adec09b`: Paddle 3.3.1
-CPU2 loads all 90 finite F32 parameters (4,417,976 raw bytes), with raw/probability
-Values accessible and zero forwards. PR285 merged normally as
-`2a898f38f3fc243f2ca4467602c0d476a236d69b` after all 36 exact-head states
-passed; its main push passes all 30 states across seven workflows. Receipt-only
-PR286 merged as `36420e0ca3a08ce245089dd797760efa100ba794`; its two push states
-also pass after settling.
+**22 December 2026.** Claim one ID and one model/precision where a row
+lists several. Use **PUB-01** for distribution, **DET-01** for
+missing text regions, or **QNT-01** for quantization. Those three can run
+concurrently with separate model files, reports and workers. A row is
+open unless claimed, parked or marked as waiting. Priority orders the work,
+not the strength of the evidence.
 
-The [actual numerical admission attempt](docs/validation/ppocrv6-paddle-reference-20261203/CHECKPOINT_BLOCKER.md)
-at source `daf3bf35e539a4978215df5c41f61dbe70bcf909`, run47115427744, remains
-**failed**: all 24 source controls pass, but exact checkpoint correspondence is
-0/90 official-to-safetensors rows, including 0/50 non-folded rows. All 84/84
-safetensors-converter-to-GGUF rows match in values and bytes; coverage is complete.
-The worker stops with zero trained/synthetic/native forwards and propagates
-exit1. [PR287](https://github.com/CrispStrobe/CrispEmbed/pull/287) stays open with
-its failed model gate on `qual/ppocr-paddle-reference-execution-20261203`.
-No waiver, unchanged model replay or source-head change hides that failure.
+Read the [OCR protocol](docs/ocr-agent-protocol.md) before dispatch.
+Use the [portfolio report](docs/ocr-portfolio-status.md), [alias hashes](tests/results/ocr-portfolio/registry-pins.json),
+[reference index](tests/results/ocr-portfolio/reference-index.json) and
+[dated results](HISTORY.md#ocr-evidence-through-22-december-2026) to select
+a control. The historical 96-alias coverage table predates registry changes.
+Verify the actual current file behind an alias. The [compact gates](#compact-ocr-support-and-quality-gates)
+below still apply. Prefer hosted CPU. Coordinate any Colab GPU use in the claims table. Local A1000 and Kaggle GPU
+runs are deferred. Keep model transfers off the local connection.
 
-Remaining dependency: obtain a matching immutable original Paddle checkpoint or
-hash-linked export/conversion provenance before rerunning a ledger. The bounded
-metadata review found no supported candidate within ten commits per repository.
-The divergence's exact training/export/conversion history remains unknown.
-Ownership/neutrality, the two-input 15/11-stage comparison and decoded quality
-are still unqualified. Existing stage/logit floors and native/Torch originals
-remain unchanged. The same GPU request is provider-queued at13:26:41 UTC with
-no device/operator evidence; do not duplicate it.
+### OCR claims
+
+Use this table for OCR in place of dated activity tables lower down.
+Publish a small claim on main before starting implementation or dispatch.
+Recheck main and active jobs after claiming. Reserve exact shared paths or
+symbols here, including dataset paths. Keep unrelated work on separate branches.
+Record the commit tested in the receipt even if the branch moves.
+
+| ID and variant | State | Branch and base SHA | Files, symbols and artifact prefix | Job or dependency | UTC checkpoint and next action |
+|---|---|---|---|---|---|
+| NUQ-08 | Active | `feat/nuqta-08b-20261227` at `74972e7f5` | Nuqta Arabic OCR 0.8B and 4B Q4_K_M + F16 projectors. `models/qwen35_nuqta_profile.py`, `tools/nuqta_ocr*`, `src/nuqta_ocr*`, `tests/test_nuqta_ocr*`, `tests/results/ocr-portfolio/nuqta/` | Paired GGUF `65f1372ac` and `4b464825e`, llama.cpp b13729 | 2026-12-27 UTC. Compare the isolated native decoder to reference outputs on both sizes and varied document pages. Stop before shared loader or registry changes pending parity and coordination. |
+| HTR-Lector | Next comparison | `feat/lector-fraktur-review` at `4564030b` | [Scan comparison](docs/lector-precision.md#mannheim-fraktur-scans) | [Nine native readings](https://github.com/CrispStrobe/CrispEmbed/actions/runs/51942593411) | Compare separate line crops with the five-line crops and a Fraktur line model. Check Latin and earlier types on independent pages. Investigate 2B step 6 and BF16 differences across workers. Keep gates, pins and published recipes unchanged. |
+| DET-01 | Active | `audit/ocr-dbnet-20261222` at `ada385480` | DBNet tests and INT-01 OCR score gate in `src/ocr_pipeline.cpp` | Layout follow-up | 2026-12-22 20:26 UTC. Preserve registered and corrected scores separately under `dbnet/20261222/layout/`. Replay fixed coordinates on the pinned pages in `layout-replay/`. Keep ordering unchanged. |
+| INT-01 Heron | Active | `audit/a1000-ocr-replay-20261220` at `73f7d3367` | `src/layout_detect.cpp` Heron RGB coordinates, `tests/test_layout_detect.cpp` | DET-01 | 2026-12-22 20:31 UTC. Verify `c7beb95f6` on rectangular RGB vs CHW and frozen pages. Compare with upstream coordinates and check routed crops separately. |
+| QNT-01 dot leaders | Active | `audit/ocr-qwen3vl-20261222` at `1d02d7aec` | `qwen3vl/20261222/leaders/` | Upstream attribution | 2026-12-22 21:54 UTC. Compare both loop pages and one receipt in original Transformers with the same pixels, prompts and token budgets. Record the first divergent token and repeated-dot behavior. No production changes. |
+| FIX-01 FireRed | Active | `audit/ocr-firered-holdout-20261222` at `d76f567c6` | `firered/20261222/realpages/` | Private CPU | 2026-12-22 21:48 UTC. Freeze independent scans and handwritten samples with labels. Measure upstream and corrected Q8/F16 against truth and each other with matched budgets. |
+| MIN-2604 | Conditional, unstarted | `feat/mineru2604-decoder-attribution-20261219`, verify base | `docs/qwen2vl-q4k-recipes.md` and new `tests/results/qwen2vl-q4k/` receipts | Respect existing reservation | Confirm ownership before dispatch |
+
+At a checkpoint update only your claim. Move finished evidence to HISTORY,
+remove the claim and retire the completed scope. Leave any unresolved work
+with an explicit next test. Keep blocked work visible with its unblock condition.
+See the [claim and handoff example](docs/ocr-agent-protocol.md#claim-and-handoff).
+
+### P0 - Correct user-visible failures
+
+| ID | Scope and first comparison | Deliverable and exit test |
+|---|---|---|
+| DET-01 Heron crops | Compare best-class and upstream multi-label handling against the [repaired decoder](tests/results/ocr-portfolio/dbnet/20261222/heron-reference/README.md#decoder-repair-on-all-18-pages). | Measure label conflicts, reading order and downstream OCR on real tables without duplicating crops. Replay the combined fixes separately from the coordinate-only baseline. |
+| QNT-01 FireRed | Test a smaller mixed recipe protecting selected feed-forward projections. See the [paired controls](tests/results/ocr-portfolio/firered/20261222/README.md#decoder-projection-trial). | Keep the 752-position gate including holdout index 152. Require exact decoded controls, EOS, independent scans and a size advantage over Q8 before publication. |
+| FIX-01 | FireRed-OCR real-page holdouts. Use the verified `firered-ocr` and `firered-ocr-f16` aliases. | Freeze independent scans and handwriting. Verify decoded tables, formulas, EOS, long outputs and sibling behavior. See the [synthetic controls](tests/results/ocr-portfolio/firered/20261222/README.md). |
+| DET-01 | DBNet detection, crop geometry and reading order. Label the small form and receipt before comparing 1x and 2x scaling, thresholds and filtering. | Report candidates, rejected boxes, matched recall/precision, order and downstream edits with a fixed recognizer. Freeze matched crops for REC-01 and REC-02. Include zero-region failures. |
+| REC-01 | TrOCR small printed. Isolate Pillow preprocessing on original lines, then F16 encoder with Q8/Q4_K decoder. Inspect [loader and encoder controls](docs/ocr-portfolio-status.md#trocr-isolated-line-replay). | Reproduce 14 encoder taps and score exact and case-folded lines separately. Retain the Q4_K refusal test. Require held-out line and DET-01 page wins before promotion. |
+| REC-02 | PARSeq full/tiny and EasyOCR English/Latin G2. Use fixed word or line crops from Python first. Test alphabet masks and confidence on identical crops. | Resolve the outstanding English and Latin disagreements. Check German punctuation, confidence and allowlist rollback. Repeat on DET-01 boxes and report detection losses separately. |
+| QNT-01 | Qwen3-VL 2B. Use the [corrected 58-tap prefill](docs/ocr-portfolio-status.md#qwen3-vl-2b). Separate position tables, vision blocks, merger, decoder and KV precision. | Explain the common Q8/Q4_K vision loss and Q4_K preamble with matched logits. Recheck all six pages and independent forms before choosing a protected tensor set. Replay the two dot-leader failures upstream and complete the skipped `fr-old-tachard-siam-102` pair separately. Share Qwen code changes with FIX-01 via INT-01. |
+| ARA-01 | Qari 2B. Start with Arabic source text, script direction, image crop and prompt at F16. Compare Q8/Q4_K and restored vision only after matching inputs. | Report original vs native Arabic words, digits and first divergent token on independent lines and receipts. Require a decoded gain to justify the extra vision memory. |
+
+### P1 - Repair remaining pipeline and precision gaps
+
+| ID | Bounded scope | Exit evidence |
+|---|---|---|
+| PAD-01 | PaddleOCR-VL 0.9 and 1.6. Isolate position interpolation, image processor, tokenizer prefix and decoding. Keep source revisions explicit. | Resolve the 1.6 Q4_K table regression and three form digit regressions against the [paired controls](docs/ocr-portfolio-status.md#paddleocr-vl-position-interpolation). Preserve legacy metadata behavior. Separate any 1.6 republication decision. |
+| PP-01 | PP-OCRv6 tiny/small/medium. Compare the same probability maps, axis and rotated boxes, deskew, orientation and CTC crops. | Account for the lost quantity header, Qty/2ty, confidence, kana coverage and receipt regression. Verify the tilt and recovery controls, then independent receipts. Keep exact Paddle checkpoint correspondence separate from the mirror replay. |
+| IV-01 | InternVL2-1B. Reproduce current Pillow, Hermes and greedy settings before comparing exact GELU, Q8 head and mixed down projections. | Compare the matched form/table plus six pages, report width-related K-quant fallbacks, resource costs and source-relative errors. Avoid repeating the archived seven-mode sweep. |
+| IV-02 | InternVL2.5 2B. Check exact GELU on current Q8 and corrected Q4_K, with legacy as a control. | Capture logits at first repetition, preserve valid repeated rows and score invoice cells and form digits with independent labels. Coordinate shared InternVL writes with IV-01. |
+| H2O-01 | H2OVL 800M and 2B. Match each checkpoint to its own prompt, tiling and reference. Trace missing receipt content in F16 before attention restoration. | Determine whether the original omits the middle. Require a decoded gain and memory comparison for the larger Q8 candidate. |
+| SMOL-01 | SmolDocling. Pin Transformers 4.51.3 and 4.55.4 separately. Compare Pillow and bucket boundaries on F16, Q8 and Q4. | Verify DocTags coordinates, structure, token divergence and degraded-page loops. Keep processor-specific settings scoped to matching sources. |
+| TESS-01 | Tesseract LSTM. Split Arabic direction, Japanese recoder and Latin punctuation into separate claims. Match fast/best networks first. | Compare with Tesseract CLI and NumPy separately. Test mixed scripts, digits, marks, unknown classes and Japanese beams with the Italian regression as a negative control. |
+| GRN-01 | Granite Vision. Compare protected Q8, mixed Q4_K and F16 at decoder block 39. Preserve the [JPEG and resize controls](docs/ocr-portfolio-status.md#granite-full-page-python-replay). | Test census heading placement, numbers and additional degraded pages. Separate source errors from precision losses. Keep Torch resizing opt-in pending evidence. |
+| UCR-01 | Unlimited OCR 2. Compare fast and reference decoding beyond 16 IDs with identical caches, raw markup and clean text. | Verify long-page IDs through EOS, coordinates, repetition, peak memory and latency. Recheck Q4_K against both failed device floors. Keep existing publication restrictions. |
+| DOC-01 | Claim one of olmOCR-2 7B, DeepSeek-OCR2 split/stacked, Unlimited v1, German-OCR 3.1 or LightOnOCR-2. | Compare original formatting, tiling, stop reason and ordered text. Test forms/tables and degraded print. Isolate the LightOn 1,024 vs 4,096 cap and German historical-page timeout with bounded resource logs. |
+| OVIS-02 | OvisOCR2 F16. Compare cutouts and full forms at matched budgets. | Quantify lost detail, loops and ordering against the original. Quantization waits for fresh development data. Keep the 2,048-patch path experimental. |
+| OVIS-03 | OvisOCR3 production geometry and memory. Numerical tuning is **parked** for the [full paper](docs/ovisocr3-parity.md#inside-vision-block-11). | Test remaining Space examples, labeled independent pages, Markdown vs plain, peak RAM and bounded cache/position limits. Preserve the strict failure. Reopen rotary, score, softmax and value tracing if a decoded regression or new target warrants it. Keep the test-only cache out of production. |
+
+### Qualification and specialist lanes
+
+A candidate may be evaluated independently of P0. Use a distinct ID suffix
+for each checkpoint. Wait for the specified data or eligibility before a
+blocked step. Release routing always goes through PUB-01 and INT-01.
+
+| ID | Scope | Deliverable and limit |
+|---|---|---|
+| QUAL-01 | PaddleOCR-VL 1.8. Retain the F16 control and frozen F32 references. | Compare Q8 and Q4_K on every final position, pages and labeled layout. Resolve long-page no-repeat policy separately from conversion. Keep the 0.9/1.6 experiments isolated. |
+| QUAL-02 | MiniCPM-OCR and MinerU2.5-Pro, one checkpoint per claim. | Compare F16/Q8/mixed Q4 on the same six pages and new holdouts. Audit critical tensors, digits, layout and complete deployment size. MinerU 2605 repair waits for a separate licensed corpus. |
+| MIN-2604 | Conditional MinerU2.5-Pro 2604 decoder attribution on `german@7` and `layout-page`. | Same-input decoder stages and first differing logits only. Preserve the frozen receipts and skip further vision recipe sweeps. |
+| QUAL-03 | GLM-OCR. Extend independent text and vision probes to one matched multimodal page prefill. | Compare F16, Q8 and Q4 from vision layer 14 through EOS. Retain clean prose and Japanese controls and score forms and degraded pages separately. |
+| QUAL-04 | GOT-OCR2. Use F16-r2 as control for Q8-r2, Q4 and mixed. | Attribute strict misses, then check every final position and long-page output. Apply research terms to the exact run. |
+| REF-01 | Jina OCR, Nanonets-OCR-s, Nanonets-OCR2, TeleOCR, LFM2.5-VL and Qwen2.5-VL-3B, one source per claim. | Capture original multimodal prefill, generation and EOS. Use both LFM processor pairs. Localize Qwen vision layer 14. Separate licensed research replays from supported distribution. |
+| OXR-01 | OXR-1.0 and D-FINE. Keep the [exact candidate](docs/oxr-mixed-quality.md) separate from public F16/Q8/Q4-head files. | Require licensed held-out scans, region order and EOS. Metal evidence and publication decision remain outstanding. Keep candidate unpublished pending those gates. |
+| LAY-01 | Surya, PP-LCNet, D-FINE and PP-DocLayoutV4. Claim one detector/classifier and label set. | Match upstream boxes, scores, angles, classes and page order. Include tilted, missed and overlapping regions, heading roles and figure coordinates. Share D-FINE labels with OXR-01. |
+| STRUCT-01 | Pix2Struct base/TextCaps. Preserve RGB, RGBA and grayscale load/graph regression tests. | Score extraction and captions against task-specific labels. Check omitted digits separately. Do not rank caption output as page OCR. |
+| MATH-01 | HMER and Texo-Distill Q8/Q4 first. Then PP-FormulaNet-L, BTTR, PosFormer, MixTex, pix2tex and TexTeller by model. | Score handwritten and printed expressions separately. Trace the radical and partial-derivative substitutions using teacher-forced logits. Compare normalized math meaning and literal output. |
+| MUSIC-01 | Flova, SMT GrandStaff, SMT-FP, TrOMR and Transcoda. | Pin an independent SMT-FP answer. Compare notation, event order and EOS on harder scores. Test encoder restoration for Flova and decoder/head splits for SMT. Record size cost and failures even when a short score matches. |
+| NEW-01 | One additional checkpoint from the [compact work order](#compact-ocr-support-and-quality-gates) per claim. Start Uzhi with the [source audit](HISTORY.md#uzhi-luma-31-compact-candidate--source-audit). | Verify actual checkpoint bytes, eligibility and companions before port work. Compare the original task and controlled Markdown run, native F16 and compact variant on labeled pages. Keep distinct checkpoint and architecture claims separate. |
+
+### Shared evidence and delivery
+
+| ID | Owned surface | Dependencies and exit test |
+|---|---|---|
+| DATA-01 | Frozen labels, splits and scorers. Use the [document evaluation contract](docs/ocr-document-evaluation.md). | Preserve development negatives. Freeze independent scans, cells, numeric fields and reading order before selecting recipes. Publish only redistributable examples. |
+| BAKE-01 | [Reference inventory](tests/results/ocr-portfolio/reference-index.json), fixture repository and regression manifest. One model per path. | Reconcile PP-OCRv6 and Qwen3-VL stale captures first. Check InternVL2-1B, Qwen2.5-VL and Paddle 0.9 missing or stale manifest entries. Verify every expected tap on readback. Keep old negative controls. |
+| INT-01 | Integrate shared source, quantizer, bindings, manifest and registry edits. One writer per overlapping change. | Merge model-specific patches against fresh main. Re-run affected sibling models and model-free negative tests. Update gates, listing status and rollback docs. Keep consumer pins independent. |
+| PUB-01 | Eligible HF artifacts and corrected CLI aliases. Follow-up candidates after precision checks. | Check licensing, publication scope, source, digest, tensor inventory and independent outputs. Verify immutable Hub readback, empty-cache download and offline CLI. Keep old revisions reproducible. Metadata alone cannot close this lane. |
+| PERF-01 | [Throughput programme](OCR-THROUGHPUT-PLAN.md), Paddle scheduler, document API and server. | Check hosted CI, per-device placement, sampler, fairness, memory hysteresis, FIFO rollback, mixed-load curves and holdout quality before release. |
+| HW-01 | **Deferred** physical CUDA, Vulkan and Metal qualification by device and artifact. Use the [previous GPU evidence](HISTORY.md#windows-rtx-a1000-ocr-verification-20-21-december-2026). | Verify real placement, memory, cache types, stages and text. Include GLM Vulkan, LightOn, PP receipts and Qwen KV fallback. Keep software Vulkan labeled. |
+| PACK-01 | Desktop and release packs, Windows loader fallback and CrispSorter consumption. | Verify exact digests, loader-absent startup, slim and bundled dependency scans, device inference, release manifest and resident text-worker recovery. Consumer replay waits for the selected pack. No automatic app upgrade. |
+
+### Existing reservations and dependencies
+
+The conditional 2604 reservation above carries forward from 19 December.
+Josev final-pair calibration still needs a hosted provider with 14 GiB RAM
+and 64 GiB disk. Preserve the separate non-OCR work and older source-bound
+qualification records below. Check live job and branch state before resuming
+any dated dispatch.
+
+### Release v0.17.22
+
+Prepared 24 December 2026: versions, [notes](RELEASE_NOTES_v0.17.22.md) and Dart changelog.
+Remaining, in order:
+
+1. Done: [dry run 51517054950](https://github.com/CrispStrobe/CrispEmbed/actions/runs/51517054950)
+   built every archive from `424d19687`, including Linux Vulkan, both CUDA backend packs,
+   Android and iOS.
+   Since then the bundled ggml has changed: x86-64 Linux builds contain VNNI kernels that are
+   chosen at run time, and `scripts/check-cpu-baseline.py build --built` checks them.
+2. Push tag `v0.17.22` on the merge commit of #348 or a later one, not on `875bd88db`, which has
+   wrong MPNet embeddings. The tag publishes the GitHub release and its files. It does not
+   publish to pub.dev, crates.io or PyPI.
+3. Verify the published files, then move the CrispSorter pin. The app must pass its stored
+   PosFormer consent to `crispembed_accept_model_license` first, accept `libggml*.so.1`, and
+   can then enable `doc-split` in release builds.
+
+## Document-VLM gap closure — 20 December 2026
+
+The 20 December follow-up lane is extended by
+[docs/vlm-gap-closure-20261220.md](docs/vlm-gap-closure-20261220.md) and
+[`tests/results/vlm-gap-closure-20261220/`](tests/results/vlm-gap-closure-20261220/README.md)
+to close the remaining backend, upstream-parity, stage-intermediate,
+quantization-loss and performance-evidence gaps. Acceptance gates: native CER within
+2 percentage points of matched upstream, quantized CER within 5 percentage points
+(and 5% relative where meaningful) of F16 with `crispembed-diff` attribution, and
+all captured stages at cosine >= 0.97. Compact receipts stay in
+`tests/results/vlm-gap-closure-20261220/`; full raw dumps remain in hosted
+Kaggle/Colab/GitHub artifacts with hashes in the receipts. Completed in this pass: a Hub-verified 25-entry
+`tools/vlm_gap_closure/` manifest and panel runner; complete CUDA-T4 and Vulkan-T4
+six-page panels for GLM-OCR, PaddleOCR-VL, OvisOCR2 and LightOnOCR-2 (all 24 runs
+rc 0, CER matching CPU except one PaddleOCR Kafka char on CUDA); Qwen3-VL
+fine-stage diff (398 stages/image: fox control all stages >=0.97, strict 92
+failures; alpha/omega pre-resize mismatch explained separately); and the real
+Transformers-hooked LightOnOCR-2 degraded-page diff with opt-in
+`CRISPEMBED_LIGHTONOCR2_HF_PARITY=1` (legacy 16.29% CER -> parity 4.33% vs
+upstream 3.51%; Q4_K parity 5.77%, relative loss 33.26% rejected; final
+norm/logits stage parity remains open). Raw LightOnOCR-2 reference/F16 dumps are
+retained in a private Kaggle dataset with SHA-256 manifests. Remaining work:
+other models' six-page backend panels and all-stage/quant receipts, warm timing
+and peak-memory capture, MiniCPM/GLM/Unlimited stage and GPU paths, and local
+Metal-M1/RTX-A1000 measurements. No default, alias, published artifact, quantizer
+policy or app pin changed.
+
+## Document-VLM pipeline follow-ups and stage-diff audit — 20 December 2026
+
+Lane `feat/vlm-pipeline-diff-audit-20261220` (completed; claim released) audited
+why the 20 December non-qualifying document-VLM panel entries failed, extended
+missing stage capture opt-in, and separated fixable pipeline setup from model
+limits. Evidence: [follow-up receipt](tests/results/vlm-followup-20261220.json),
+[matched upstream runtime receipt](tests/results/vlm-upstream-matched-20261220.json),
+[stage-diff coverage audit](docs/vlm-stage-diff-audit.md), and
+[MinerU fine-stage receipt](tests/results/mineru25/fine-stage-validation-20261220.json).
+The matched upstream receipt records OvisOCR2 through vLLM 0.22.1 README code,
+LightOnOCR-2 through the Transformers README (`bf16`/`sdpa`/default sampling),
+and Qwen3-VL through the Transformers quickstart (`dtype=auto`→bf16/`sdpa`);
+the earlier initial upstream arms in the follow-up receipt were not runtime-matched
+and are superseded for those comparisons.
+No runtime default, alias, published artifact, quantizer policy or app pin changed.
+
+- **Opt-in fine stages (source `313997405`):** `src/qwen2vl_ocr.h`/`src/qwen2vl_ocr.cpp`
+  emit per-block vision `norm1/qkv/attn/post_attn/norm2/mlp` and per-layer decoder
+  `attn_norm/attn/post_attn/ffn_norm/ffn_gate/ffn_up/ffn` only when requested.
+  `tools/mineru25_validate.py reference --fine-stages` writes 360 extra real-HF
+  stages (424 total) with `mineru25.fine_stages=1`; `tests/mineru25_diff.cpp`
+  automatically requires all 424 for new references and keeps old 64-stage
+  references unchanged. `tools/ci-heavy/qwen3vl_stage_diff.py --fine-stages` adds
+  340 stages plus `llm_logits_last`; the default-off `CRISPEMBED_QWEN2VL_FINE_STAGES=1`
+  flag is documented in `docs/environment-variables.md`. On the hosted formula
+  case all 424 stages were observed once and finite; strict v1 failed 89 stages
+  with first `vis_layer_19`, and v2 failed `vis_layer_18.mlp` and `vis_layer_24.mlp`
+  that the coarse 64-stage v2 gate passed. Existing gates/receipts are unchanged.
+- **MinerU pipeline vs model:** the six-page panel used generic single-image
+  recognition at 1024 cap, not MinerU's native full-document layout/crop route.
+  The native route at 2048 cap measures 0.85% mean / 2.68% max text CER (form
+  1.88%, degraded 2.68%; all six under 3%). Independent layout/table/reading-order
+  gold remains open, so document parsing is still not promotion-ready.
+- **LightOnOCR-2 cap vs degraded gap:** form 28.01% at 1024 cap was truncation;
+  Q4_K 4096 scored 2.85% and F16 4096 scored 1.84%, normalized-equal to matched
+  upstream. The matched Transformers README run (pinned revision, bf16 CUDA,
+  default `sdpa`, processor `longest_edge=1540`, official sampling `do_sample=true,
+  T=0.2, top_p=0.9`) at 4096 scored 1.12% mean / 3.30% max (seed 0), 1.08% / 3.09%
+  (seed 1) and 1.15% / 3.51% greedy; degraded 3.09–3.51% still misses 3% upstream,
+  while native degraded is materially worse (Q4_K 13.20%, F16 16.29%). Seeded form
+  at 1024 cap was 30.76% truncated. Clean/table pages are strong. A real pinned
+  all-stage LightOnOCR-2 trace is still required (legacy dumper warns it is partial
+  vision-only).
+- **OvisOCR2 full-page fit:** the native panel forced-fit 22,320→912 patches and
+  capped at 1024. The matched vLLM 0.22.1 README path (verified source/prompt,
+  full-grid T4, FP16 auto-fallback and TRITON_ATTN compatibility fallback because
+  unmodified default FLASHINFER fails head_dim-256 warmup on T4) scored 2.83%
+  mean / 12.58% max at the official 16,384 cap, and 4.53% / 12.58% at panel 1024
+  cap; table 0%, English 0.37%, Kafka 0.79%, German 1.36%, form 1.88%, degraded
+  12.58%. Degraded remains 12.58% at full resolution (native fitted 28.25%), so
+  the bounded ≤1024-patch crop profile stays the only qualified profile. An opt-in
+  larger-page/tiled path and its numerical/gate/memory evidence remain open;
+  2048-patch numerical gate still fails and Q8/Q4 stay rejected.
+- **Qwen3-VL current-source gap:** fresh F16 (4.79% mean; form 8.08%, degraded
+  6.80%, table 10.72%) and Q8_0 (table 10.72%, same text as F16) fail much worse
+  than the matched Transformers quickstart/bf16 1 MP run (1.61% mean / 6.80% max
+  greedy, 1.50% / 6.19% official sample seed 0; table 0.0%, form 1.84–1.88%,
+  degraded 6.19–6.80%). F16 and Q8_0 diverge from upstream identically at table
+  token 53 (and earlier on form/degraded/German/Kafka), so weight precision is not
+  the explanation; degraded matches upstream at 6.80% and misses 3% upstream too.
+  Run the opt-in fine-stage trace on the current source and freeze a receipt
+  before any parity or promotion claim; the processor-default 16M cap OOMed on T4
+  form (29.70 GiB allocation), leaving a larger-GPU default-resolution reference
+  open.
+- **Unchanged limits:** InternVL2 and Unlimited-OCR-2 upstream-model/receipt
+  failures remain model/document-quality limits as recorded; #287 remains blocked
+  on Paddle checkpoint identity; #297 awaits owner review; no blocked/failing PR is
+  merged. All hosted follow-ups cover only the frozen six development pages.
+
+## Diacritic restoration — 24 December 2026
+
+Add vowel points and accents to Hebrew, Arabic and Ancient Greek as character
+labelling, so that no letter can change. CrispFolio is the first consumer
+([its lanes](https://github.com/CrispStrobe/CrispFolio/blob/main/docs/PLAN.md)),
+CrispOffice follows. [Measurements, corrections and rules](docs/diacritics.md)
+apply to every lane. Claim one ID in the state column before starting.
+
+| ID | State | Bounded scope | Files | Exit evidence |
+|---|---|---|---|---|
+| DIA-01 | Done ([record](HISTORY.md)) | Committed scorer and frozen panels: held-out biblical books, Mishnah, Arabic news, classical prose and Qur'an, Greek by unseen authors. | `tools/diacritics/{panels,score}.py`, `tests/results/diacritics/` | [Tables](docs/diacritics.md#measurements). |
+| DIA-02 | Merged; full parity on Linux, contract test also on Windows ([record](HISTORY.md)). Open: the contract test on macOS, which runs on `main` only | Shared ggml engine for character taggers: embedding, bidirectional LSTM or GRU, attention, experts, label heads. Converters for Nakdimon v2 and Ichkil 0.3. C ABI with labels and probabilities. | `src/diacritizer.{h,cpp}`, `models/convert-diacritizer-to-gguf.py`, `tests/test_diacritizer.cpp`, `tools/diacritics/` | Same labels as ONNX Runtime on frozen inputs at F32, largest logit difference reported. Contract test without weights on Linux, macOS and Windows. |
+| DIA-03 | Done: [Nakdimon](https://huggingface.co/cstr/nakdimon-GGUF) and [Ichkil](https://huggingface.co/cstr/ichkil-GGUF) are published and in the registry ([record](HISTORY.md)) | Q8 and F16 files, CLI, Python, Rust and Dart wrappers, registry entries with hashes, publication with cards that name the training data. | Registry, wrappers, `hf_readmes/` | Panel scores per precision from DIA-01. Published files read back and hashed. |
+| DIA-04 | Bible alone: goal missed, 69.9 against 69.8 % ([record](docs/diacritics.md#measurements)). Next with the Mishnah: DIA-06 | Train a Biblical Hebrew and Aramaic model on the Leningrad Codex in the public domain, with the Nakdimon layout so that DIA-02 runs it. Whole books held out. | `tools/diacritics/train/` | Clear win over lookup plus Nakdimon (69.8 % of words) on held-out books. Otherwise record the result and publish nothing. |
+| DIA-05 | Tagger trained and measured ([record](docs/diacritics.md#measurements)): 92.7 % alone against 91.4 %, and 96.9 % in CrispFolio against 84.8 %. [Published](https://huggingface.co/cstr/ancient-greek-accents-GGUF) and in the registry. The engine writes graves and reads letters that have marks ([measured](docs/diacritics.md#greek-as-it-is-printed)). Stoicheia was not compared | Ancient Greek. Compare Stoicheia (Apache-2.0, 405M) with only the diacritic plane masked, a small tagger in the DIA-02 layout, and lookup by the previous word (91.4 %). Use a Stoicheia fold that has not read the test texts. | `tools/diacritics/greek/` | Words right on the same unseen authors, with size and time. Decides whether Stoicheia is ported (new lane). |
+| DIA-06 | Trained and measured ([record](docs/diacritics.md#measurements)): 76.0 % of the Bible words in CrispFolio, 72.0 % without a model. [Published](https://huggingface.co/cstr/older-hebrew-points-GGUF) (Q8, 12 MB) and in the registry. On Rashi and the Jerusalem Talmud, [rules are better](docs/diacritics.md#measurements) by 12 to 14 points. Trained on Rashi and the Jerusalem Talmud as well: 76.5 and 76.8 % alone, against 83.4 and 68.5 % of the rules, and better than the rules alone when both are used. [Published](https://huggingface.co/cstr/rabbinic-hebrew-points-GGUF) beside the older one and in the registry; CrispFolio uses both (FD-22 there). Sifrei Devarim (82,158 words, CC0 at Sefaria) is not used: it is one of the "Sefaria Vocalized Editions", and what its notes ascribe to Dan Beeri is the punctuation, so nobody says who or what pointed it. Second version, also trained on 628,118 words of pointed legends from Project Ben-Yehuda ([a dataset](https://huggingface.co/datasets/NHLOCAL/project-ben-yehuda), CC0): 79.6 % of Rashi, 77.6 % of the Jerusalem Talmud, 81.4 % of the Mishnah and 70.9 % of the Bible alone, better than both earlier models on all four. Open: more of the 10.8 million pointed words there, by authors who died by 1955. Medieval poetry there needs a look at who pointed each edition, and when they died. A third version, trained on 382,774 more words (editions of Metsudah Publications under CC BY and more prose of Project Ben-Yehuda), is better on all panels: Rashi 80.8 %, Jerusalem Talmud 78.4 %, Mishnah 81.7 %, Bible 72.0 %; [published](https://huggingface.co/cstr/rabbinic-hebrew-points-GGUF) under the same name and in the registry | Rabbinic and medieval Hebrew. The Mishnah after the Kaufmann manuscript is in the public domain and frozen as a panel in DIA-01. Train on it with DIA-04 and look for more texts with a clear licence. | `tools/diacritics/train/` | Licence table, then scores on held-out tractates. |
+| DIA-07 | Panel frozen: five books of Van Dyck's Bible (1865, public domain, 20,419 words). Ichkil has 87.3 % of the words right, CATT 82.0 %, its encoder alone 81.8 % ([record](docs/diacritics.md#measurements)), so nothing is ported. Open: poetry, and older prose than this | A panel of pointed classical poetry or prose that is not in Tashkeela and has a clear licence. Looked at on 26 December: [hadith-data](https://huggingface.co/datasets/fawazahmed0/hadith-data) (CC0, seven collections, 2.6 million words, over 80 % of them pointed) names nobody for the points and is no test for Ichkil, which learnt from hadith; [SadeedDiac-25](https://huggingface.co/datasets/Misraj/SadeedDiac-25) is CC BY-NC-SA, so at most for measuring, once its overlap with Tashkeela is known; [Arabic-Poetry-Scansion](https://huggingface.co/datasets/nizarun/Arabic-Poetry-Scansion) is CC BY-NC-SA too; [arabic-poetry-diacritized](https://huggingface.co/datasets/fuaf24/arabic-poetry-diacritized) names no licence; [hadith-kg](https://huggingface.co/datasets/emadjumaah/hadith-kg) (CC BY) describes its text as plain Arabic. Pointed works on Arabic Wikisource are still to be looked at. | Receipts only | A port follows only if one beats Ichkil on unseen classical text. |
+| DIA-08 | How sure Ichkil and Nakdimon are is measured and fitted ([record](docs/diacritics.md#how-sure-a-model-is)); CrispFolio shows it, and its readers choose among the readings. The engine gives doubtful words [other readings](docs/diacritics.md#other-readings-of-doubtful-words). The Arabic analyser does [not help](docs/diacritics.md#does-an-arabic-word-analyser-help-to-choose) to choose among them. Open: one reading by the words around it | Top readings per word with calibrated probabilities. Arabic candidates restricted by the Camel Morph analyser in `src/arabic_morph.*`, which knows MSA only. | `src/diacritizer.*` | Calibration on the DIA-01 panels. Default off until words improve. |
+| DIA-09 | After 03 | DictaBERT-large-char-menaked (CC BY 4.0, 1.2 GB) on the existing BERT encoder, for modern Hebrew only, keeping all vowel letters. | Converter and heads | Parity with the original, win over Nakdimon v2 on its test set. |
+| DIA-10 | Done ([CrispOffice PR 585](https://github.com/CrispStrobe/CrispOffice/pull/585)): Ichkil and Nakdimon in Studio, selection or document as one undo step that keeps formatting, in pure Dart (`packages/crisp_marker`). Older Hebrew stays with the rules there, which are [as good](docs/diacritics.md#measurements). It lists the words where the model is not sure, with up to two other readings: 9 to 18 % of the words hold 59 to 77 % of all wrong ones ([measured](https://github.com/CrispStrobe/CrispOffice/blob/claude/amazing-darwin-j4gmep/packages/crisp_marker/README.md#doubtful-words)). Also for Greek, where the model is only as good as the rules but shows its doubts: 8.9 % of the words with 59.6 % of its errors, and the second or third reading is right for 77 % of those. (An earlier figure here, 83 % of the errors, came from a sample that cut words at consonants.) Which acutes are graves is a rule in Dart there. Open: the Mishnah | For Arabic and modern Hebrew the model's own doubt finds more wrong words than its disagreement with the rules. For Greek and the Mishnah, agreement of both tells which words are right: 94.5 to 95.8 %. | CrispOffice | Share of wrong words among those shown, and of all wrong words that are shown, on the Mishnah and Greek panels. |
+
+Not planned: seq2seq or general language models as the engine, ONNX Runtime in
+an app, training on Tashkeela, predicted cantillation or recitation marks.
+
+## Medieval manuscript HTR — 25 December 2026
+
+Handwritten text recognition and layout segmentation for medieval manuscripts
+(targeting diplomatic transcription of sources such as `manuscripta.at`).
+CrispFolio is the first consumer ([its lanes](https://github.com/CrispStrobe/CrispFolio/blob/main/docs/PLAN.md)).
+Only permissive/redistributable weights (Apache-2.0, MIT, CC-BY-4.0) are
+eligible; non-commercial research weights (such as `stanford-oval/churro-3B`,
+Qwen Research License) are excluded.
+
+| ID | State | Bounded scope | Files | Exit evidence |
+|---|---|---|---|---|
+| HTR-01 | Done ([record](HISTORY.md#medieval-manuscript-htr--25-december-2026)) | Kraken PP-OCRv6 recognizers (`small-models-for-glam/kraken-ppocrv6-{tiny,small,medium}`, Apache-2.0): extend converter (`RepDWConv` algebraic fusion, UUID-prefixed safetensors, `kraken_meta` codec/height) and `src/ppocrv6_ocr.cpp` (`input_height` from metadata, `invert_rgb` normalization, right-context padding, masked SE/SVTR attention, NFD CTC decode). Preserve Paddle `H=48` BGR path bit-identically. | `models/convert-ppocrv6-to-gguf.py`, `src/ppocrv6_ocr.cpp`, `tests/test_ppocrv6_kraken.py` | Exact Python↔C++ numerical parity (logit max abs < `1e-4`, cosine `1.000000`, identical decoded text) on synthetic and real `tiny`/`small` checkpoints; Paddle `H=48` BGR path untouched. |
+| HTR-02 | Done ([record](HISTORY.md#medieval-manuscript-htr--25-december-2026)) | Medieval TrOCR recognizers (`LaMOP/TrOCR_Manicule_2026_Latin_Medieval`, `magistermilitum/tridis_v2_HTR_historical_manuscripts`, MIT): extend `models/convert-trocr-to-gguf.py` (zero-PyTorch safetensors loader, HF `VisionEncoderDecoderModel` special-token precedence, `decoder.scale_embedding`/`activation_function`/`layer_norm_eps`, `encoder.rgb_input`/`layer_norm_eps`, `trocr.byte_level_bpe`, dual `embed_tokens` collision resolution, tied `lm_head` deduplication, 1D F32 under `--fp16`) and `src/math_ocr.cpp` (GPT-2/RoBERTa Byte-Level BPE UTF-8 detokenizer, ViT RGB PIL-resize path, ViT single-CLS batch offset fix, per-stage `layer_norm_eps`, `CRISPEMBED_TROCR_BYTE_LEVEL_BPE=0` & `CRISPEMBED_TROCR_RGB=0` gates). | `models/convert-trocr-to-gguf.py`, `src/math_ocr.cpp`, `docs/environment-variables.md`, `tests/test_trocr_medieval.py` | Synthetic `Manicule` (asymmetric cross-attn, tied head) & `tridis_v2` (stale embed table, explicit head) F32 encoder parity `cos>=0.9999999`, `max_abs=1.67e-6`, exact medieval UTF-8 (`In p̃ncipio ſcriptū æternū ꝑ`), RGB preservation & kill-switches; real `LaMOP/TrOCR_Manicule_2026_Latin_Medieval` F16 (638.3 MB) 12L ViT parity `cos=0.9999997` and verbatim Latin/accented UTF-8 decode. |
+| HTR-03 | Done ([record](HISTORY.md#medieval-manuscript-htr--25-december-2026)) | Kraken BLLA baseline/region layout segmenter (`small-models-for-glam/kraken-blla-base`, Apache-2.0, ~1.3M VGSL CNN+BiLSTM): converter (`blla.mlmodel` protobuf → GGUF `kraken_blla`), native runtime (`5×Conv+ReLU+GN(32)` + separable horizontal/vertical `BiLSTM(32)` + `1×1` sigmoid head + baseline/region vectorization + column reading order), C ABI (`crispembed_blla_*`). | `models/convert-kraken-blla-to-gguf.py`, `src/kraken_blla.{h,cpp}`, `src/crispembed.{h,cpp}`, `CMakeLists.txt`, `tests/test_kraken_blla.cpp`, `tests/test_kraken_blla_parity.py` | Exact forward-pass parity against Python VGSL (`cos=1.0000000`, `max_abs=8.345e-7` at F32; `cos=0.9999937` at F16), model-free two-column/marginalia/separator unit tests, and end-to-end BLLA → Kraken PP-OCRv6 two-column folio smoke test. |
+| HTR-04 | Done ([record](HISTORY.md#medieval-manuscript-htr--25-december-2026)) | `ENC-PSL/Medusa0.2Line-4B` (CC-BY-4.0, Qwen3.5-4B line-level medieval HTR): zero-PyTorch streaming BF16/F16/F32 converter (`models/qwen35_medusa02_profile.py`, `models/convert-qwen35-ocr-to-gguf.py --profile medusa02-4b`, format 7), grouped-GDN (`key_heads=16, value_heads=32`) support across `decoder_cpu`, `graph_kv_decoder`, and `ggml_pipeline`, Medusa text-before-image chat template + `\p{M}` pretokenizer + `CRISPEMBED_MEDUSA_HTR=1` gate. | `models/qwen35_medusa02_profile.py`, `models/convert-qwen35-ocr-to-gguf.py`, `src/qwen35_{frontend.h,tokenizer.cpp,delta.cpp,linear.cpp,decoder.cpp,graph_kv_decoder.cpp,ocr_gpu.cpp,ocr.h,ocr.cpp}`, `tests/test_qwen35_medusa.{cpp,py}` | Grouped-GDN prefill + multi-step cached decode parity `cos=1.000000000`, `max_abs<=3.28e-7` across `decoder_cpu`, `graph_kv_decoder`, and `ggml_pipeline`; real `ENC-PSL/Medusa0.2Line-4B` F16 (8.5 GiB) and sub-3 GB Q4_K (`2.6 GiB` / `2.728 GB`, `v.*=Q8_0`, decoder+embed=`Q4_K`) both achieve 0.00% CER verbatim medieval Latin & Old French transcription (`mean_conf=0.9752`/`0.9576`, `12.0s`/`13.7s` on 4 CPU threads). |
+
+## Compact OCR support and quality gates
+
+This plan governs new OCR adoption and promotion of existing models and
+precisions. Keep historical test results and model cards available as evidence.
+
+- **License eligibility.** Require the exact weights, inherited components and
+  any required helper code to permit the intended use and distribution in the
+  EU. Exclude research-only weights, including TeleOCR and its existing
+  quantizations, and geographically incompatible weights, including HunyuanOCR.
+  Remove excluded models from supported/default selection and new publication
+  work. Retain their prior research receipts. Check OXR, Surya 2/2.5 and both
+  NVIDIA models against their exact terms before promotion. Indra remains
+  source-analysis only until its weight terms permit the intended use.
+- **Artifact budget.** Require less than 3,000,000,000 bytes for the complete
+  Q4_K package, including required vision weights, projectors, companion models
+  and task-specific weights. F16 or Q8_0 can serve as references and can qualify
+  when the complete package also fits. Record exact byte counts and measure peak
+  RAM and VRAM separately. Defer Qianfan-OCR from this compact lane. Its full
+  BF16 checkpoint is 9.48 GB and we have no verified sub-3 GB Q4_K conversion.
+- **Quality.** Treat a model, precision and task profile as **experimental-only**
+  for any document class where it exceeds 3% character error rate (CER) on a
+  held-out page or returns an incomplete result. A mixed-page average cannot
+  hide a failing class. Untested classes and unmeasured variants are
+  **unqualified** for default selection. Mark the status in the registry, CLI
+  and server model listings, and consumer/default routing. Preserve explicitly
+  qualified scopes. For document parsing, also score reading order and table
+  structure on independently annotated pages.
+- **Attribution.** Compare pinned upstream and native output on identical page
+  pixels, prompts, resize budgets and stop settings. Separate upstream quality,
+  native port fidelity and quantization loss. Use original dumper tensors and
+  `crispembed-diff` for the first differing stage and decision logits. Report
+  raw completion and per-page scores alongside aggregate scores. Execute builds
+  and inference on Kaggle CPU or GitHub CI, with authorized hosted GPU runs where
+  needed. Keep heavy inference off the Windows notebook.
+
+| Work order | Models and deliverable |
+|---|---|
+| 1. Qualify existing native work | Finish **MinerU2.5-Pro-2605** and **LightOnOCR-3-0.8B**, then **LightOnOCR-3-1B**. MinerU 2605 F32/F16 matched 8/8 decoded cases and Q8/mixed Q4 matched 6/8 with layout changes. Resolve the current precision, document-completion and consumer gaps before registering another default. Replay **OvisOCR3** on the official document Markdown task with separately frozen gold. Its existing plain OCR two-column failure remains experimental-only. |
+| 2. Add compact candidates | Start with **Uzhi-OCR-Luma-3.1** on degraded scans. Its upstream BF16 weights are 1.71 GB and it is based on the OvisOCR3 architecture. Next evaluate [**Soma-1X-lite**](docs/soma-1x-lite-qualification.md), [**Granite Docling V2 500M and 2B**](docs/granite-docling-v2-qualification.md) for DocLang, and **Infinity-Parser2-Flash** for structured parsing. The Granite V2 2B third-party Q4_K_M pair is 2.064 GB including its projector and still needs quality and native checks. Verify each complete package and compare against PaddleOCR-VL 1.8 and GLM-OCR before promotion. |
+| 3. Cover distinct compact workflows | Complete **Nemotron 3.5 Parse** from its native frontend through C-RADIO and the decoder. Evaluate **Nemotron OCR v2** as a PP-OCR alternative for region-level text and reading order, counting all three model components. Include **Surya 2 and 2.5** only after license eligibility is established, and distinguish them from the existing Surya detector. |
+| 4. Cover remaining exact checkpoints | Assess **Falcon-OCR**, **LightOnOCR-1B-1025**, **PaddleOCR-VL 1.5**, **MinerU2.5-2509** and **MinerU2.0-2505** for an eligible sub-3 GB artifact and a distinct benchmark or compatibility need. Keep already registered **Unlimited-OCR**, **PaddleOCR-VL 1.6/1.8**, **MiniCPM-OCR**, **LightOnOCR-2**, **MinerU Pro 2604**, **GLM-OCR** and **OvisOCR2** as pinned controls. Include **OXR-1.0** where its terms allow. |
+
+Use the [document evaluation contract](docs/ocr-document-evaluation.md) and
+[existing qualification evidence](docs/ocr-benchmark-expansion.md) to freeze the
+page splits, task settings and scorers. Use
+[Real5-OmniDocBench](https://huggingface.co/datasets/PaddlePaddle/Real5-OmniDocBench),
+[olmOCR-bench](https://huggingface.co/datasets/allenai/olmOCR-bench) and
+[OmniParseBench](https://huggingface.co/datasets/datalab-to/omni_parse_bench) as
+separate benchmark tracks. The 3% CER gate uses the paired held-out OCR results.
 
 ## Active qualification continuation — 3 December 2026
 
@@ -173,6 +453,56 @@ activation archive and bounded CTC probability evidence are already retained
 above; do not regenerate consumed references. Independent Paddle-backbone,
 broader corpus/backend quality and calibration remain separate.
 
+## Fewer CI jobs — 25 December 2026
+
+A job waited 60 to 110 minutes for a machine and then ran for 0 to 5. The two WASM
+workflows and Rust crates now have one job each ([guide](docs/ci-selection.md)), 3
+instead of 10 for a change of the library, and none of them waits for another. Next:
+
+- Build and inpainting have no job before the builds and none after them any more. A
+  pull request waits once for Linux and Windows instead of two or three times in a
+  row. macOS and mobile still wait after Linux; look at the times after some days.
+- Lint (documented variables), Secret scan, Model-free controls and Model download
+  metadata are jobs of seconds on Linux. Run them as steps of one job, each reported.
+- The five ordinary workflows check `main` once a day. The other workflows still repeat
+  on a push to `main` what the pull request ran; look at which of them can do the same.
+
+## Fewer jobs in the GitHub queue — 26 December 2026
+
+Jobs of about a minute wait 10 to 35 minutes for a machine, so what counts is how many
+there are ([rules](docs/ci-selection.md)). One job now builds all three Android ABIs, one
+runs the small OCR regression checks, and changes to Python tests that no lane runs start
+none of the ordinary workflows. Open:
+
+- Leaving out all Python tests and tools for WASM and Rust would save their runs for only 4
+  of the last 150 merges, too few for a second set of rules.
+- Compare the waits over a week before and after, not single runs.
+- The workflow path filters cannot follow the lanes more closely: they apply to the
+  `ci:full` label as well, which has to start everything.
+- 11 of the last 25 merges had the same tree as the tested pull request. Their runs on
+  main stay, since they fill the caches and main must be checked completely.
+
+## Word alignment follow-ups — 24 December 2026
+
+awesome-align and SimAlign are ported ([guide](docs/word-alignment.md)). Open:
+
+- Run `tests/word_align_backends.py` on CUDA and Vulkan. Metal has the CPU's error
+  rate, but took 4 to 8 times as long on GitHub's virtual Mac: time it on a real one.
+- `CRISPEMBED_ENCODER_REPACK` on Arm: ggml has kernels there too. Measure speed and
+  cosine to F32 as in PERFORMANCE.md, then decide the default.
+- Encode many sentence pairs per graph; every sentence is one graph now, and threads
+  waiting for each other take about 16 % of the CPU time at 4 threads.
+- `window` compares sentences, or pieces of four words where a text has no `.`, `!` or
+  `?`. On long ja-en texts with marks, MiniLM is better by pieces (74.2 to 61.7), at 400
+  words hardly (64.9 to 63.0), and the other pairs are better by sentences. Neither the
+  number of links nor their scores show which way is better, so both would need another
+  sign, such as how well the sentences match.
+- Without marks, awesome-align is up to two points worse by pieces than by links on zh-en
+  and ja-en.
+- Vectors that applications stored with `all-mpnet-base-v2` before the MPNet fix
+  ([record](HISTORY.md)) do not match new ones and have to be computed again. Say
+  so in the notes of the release that contains the fix.
+
 ## MoGe-3 native geometry runtime — 20 November 2026
 
 Bounded M0 complete-model execution now passes on actual Apple MPS at the
@@ -265,7 +595,13 @@ pre-merge tasks have moved to [the historical record](docs/closed-worksheet-chec
 with evidence intact. Do not treat those queued checks or merge steps as
 current work. Model/platform/consumer qualification remains separately scoped.
 
-## Arabic language support — 19 November 2026
+## Arabic language support
+
+Follow the [CrispFolio source priorities](docs/nlp-source-priorities.md) for compact v3. Close the POS gap on Arabic, Ancient Greek, Hebrew and Persian with disjoint, reviewed work-level tests. Review ambiguous titles and adjectives in disjoint Latin prose before promoting the [Latin editions candidate](docs/validation/nlp/latin-editions/README.md). Collect independent Arabic POS labels with explicit guidance for PROPN, X and NOUN. The [IAHLT calibration](docs/validation/nlp/arabic-registers/README.md) improved entity recall while lowering precision. Check multiword entity boundaries on independent documents. Test literal clitic splits against reviewed component boundaries. Extend the equal-update Greek comparison with separately annotated narrative and particle usage from disjoint authors. Extend the [three-seed Hebrew comparisons](docs/validation/nlp/replay/README.md) with equal update budgets and independently annotated historical genres before changing defaults.
+
+The [five-language pipeline](docs/nlp-tasklist.md) is enabled in desktop builds. Before a stable release, expand independent Classical Arabic evaluation and review low attachment scores on PADT. Obtain adjudicated multiword entity spans for Greek, Latin and Persian. Qualify Biblical and Rabbinic Hebrew separately. The original Arabic v1 small Q4_K tag change on case 22 remains open.
+
+### Data constraints from 19 November 2026
 
 Product constraints (owner): the Quds app binary carries only MIT/MPL-compatible
 code; language resources are published by us on Hugging Face/GitHub under their
@@ -2353,11 +2689,11 @@ necessary before any quality comparison or model qualification.
 | CUDA / Metal audit follow-ups | Matrices in `docs/gpu-support-matrix.md` | One gated GPU path or A/B at a time | Measured A/B before any default flip |
 | Ovis, Josev, MoEdern, UltraBERT, LFM2.5, EmbeddingGemma precision | See the 29 October table below | One bounded protocol at a time | Per-row gates in that table |
 | Releases / pub.dev / app pin | v0.17.15 published, pub.dev unqualified; CrispSorter 0.17.15 pin proposed in [CrispSorter27](https://github.com/CrispStrobe/CrispSorter/pull/27). Kaggle CPU consumer receipt (9 Nov 2026): fresh hash-verified install, library load, embedding, `posformer-crohme` OCR refused without consent and succeeding with it, all passing on both pins; embeddings and OCR text identical to 0.17.12. Pre-existing gap: app consent does not satisfy the native `CRISPEMBED_ACCEPT_LICENSE` gate | Awaiting owner merge of CrispSorter PR 27; app CI re-run after GitHub download 504s | Release procedure in the pub.dev section |
-| OXR-1.0 quantized + GPU | German divergence attributed ([A/B receipt](tests/results/oxr/kaggle-cpu-act-ab/report.json), Kaggle CPU, `012f1e11`): with opt-in `CRISPEMBED_OXR_DECODE_F32_ACT=1` both `oxr-1.0-q8_0` and `oxr-1.0-q4_k-head` move the German first divergence vs F16 from token 55 to 209 (identical IDs for both recipes); the remainder is the shared Q8_0 LLM weights. Other four cases token-exact both ways; prefill logits cos >= 0.9975 off, >= 0.9995 on | Owner decision only: keep the default (gate is 3-4x slower on long pages); CUDA analogue optional | Done: divergence attributed (activation quantization -> token 55; Q8_0 weights -> token 209) |
+| OXR-1.0 quantized + GPU | German divergence attributed ([A/B receipt](tests/results/oxr/kaggle-cpu-act-ab/report.json), Kaggle CPU, `012f1e11`): with opt-in `CRISPEMBED_OXR_DECODE_F32_ACT=1` both published Q8_0 and Q4_K-head moved the German first divergence vs F16 from 55 to 209 (identical IDs), remainder shared Q8_0 LLM weights. 19 Dec portable mixed-recipe follow-up on main `6759193f3` + ggml `772cf744` ([receipt](tests/results/oxr/mixed-quality-20261219.json), [details](docs/oxr-mixed-quality.md)): published Q8_0 first diverges at 55, published Q4_K-head at 98; six Q8_0/Q4_K-sized mixed recipes stayed non-exact (LM-head/last-layer protection insufficient). An unpublished `f16layers_q8head_lmhead_f16` recipe (all LLM layers F16, LM head F16, Q8_0 embed/vte/visual head, 2,468.3 MiB, SHA-256 `f87eccfae509461028ae51fd80d1c8bf0276b2b597cff2f14f980b48173486b7`) is 5/5 token/text/EOS exact vs original IDs; stage prefill logits cos min 0.9999389 vs F16. Direct F32-source repeat at `97f07dd78` authenticated the pinned checkpoint, converted it to F32 and reproduced all 752 tensor payloads byte-identically (tensor-data SHA-256 `e0422173a5715397dcd01fe5a921edc3003b11bd055180fb7d885da4e4f24119`; whole-file SHA differs only by source metadata), with 5/5 exact token/text/EOS and prefill cosines >= 0.999939 vs F16 ([report](tests/results/oxr/f32-source-97f07dd7.json), [conversion](tests/results/oxr/f32-conversion-20261219.json)). Round-3 screen at `54af5a0ff` tested eight partial F16-layer subsets and Q6_K/Q5_K/IQ4_NL visual heads on German; all diverged (35/55; IQ4_NL 214), so no smaller exact recipe was found ([report](tests/results/oxr/mixed-quality-round3-54af5a0ff.json)). Q4_K visual head still flips German token 55 even with F16 LLM layers | Owner decision only; keep INT8/Q4_K defaults unchanged (F32-act gate remains 3-4x slower). Next bounded follow-up: full precision-acceptance scoring, CUDA/Metal parity and latency; targeted minimal-layer search only if a smaller exact recipe is needed | Done: divergence attributed, exact smaller-than-F16 mixed recipe found (5/5), F32 payload equality confirmed, and partial-layer/visual-head screens negative; Q8_0/Q4_K-sized recipes remain 4/5, no publication/default change |
 | OXR native document route / D-FINE | [Run 42359526030](tests/results/oxr/native-doc-42359526030-v2.json) passes all five cases with 0.01 px bbox tolerance; strict bbox equality remains false | Profile the encoder; preserve comparator-v2 and strict results | Profile receipt and any performance action independently validated |
 | MinerU2.5-Pro full native doc route | Owner decision 7 Nov 2026: default-on for F16/F32 (8/8 identical, 41251475795), opt-in only for quantized GGUFs (Q8/Q4 6/8); default-gate rerun 42370991098 8/8 identical | Image-bearing-table fixture with the real model | Fixture receipt |
 | Marker-style pipeline / TeleOCR / real-page benchmarks | Gold corpus frozen: [`docs/ocr-gold-corpus-v1.json`](docs/ocr-gold-corpus-v1.json) (57 licensed pages, blocks/types/order/tables, derived vs manual provenance; [guide](docs/ocr-gold-corpus.md)); scorer `tools/ocr-gold-corpus/layout_score.py` | See "OCR gold corpus lanes" below | Per-engine CER/WER + block F1/IoU/type/tau/table-F1 receipts on the corpus |
-| Model-weight licences in apps | Registry/cards/gates corrected; CrispSorter PR20 at0af4c34 adds fail-closed OCR consent, typed Gemma terms, real0.17.12 pin and image backfill. Its reported Metal-feature cargo check passes; PR18 remains draft | Review/integrate [CrispSorter20](https://github.com/CrispStrobe/CrispSorter/pull/20) alongside18; retain Windows-helper/live-OCR gaps. Check CrispCalc consent separately. No vendor/app pin upgrade | Downstream acknowledgement PRs merged and actual consumer checks recorded |
+| Model-weight licences in apps | Registry/cards/gates corrected; CrispSorter PR20 at0af4c34 adds fail-closed OCR consent, typed Gemma terms, real0.17.12 pin and image backfill. Its reported Metal-feature cargo check passes; PR18 remains draft | Review/integrate [CrispSorter20](https://github.com/CrispStrobe/CrispSorter/pull/20) alongside18; retain Windows-helper/live-OCR gaps. Check CrispCalc consent separately. No vendor/app pin upgrade | Downstream acknowledgement PRs merged and actual consumer checks recorded. Before the load check refuses by default: the browser build needs a way to accept (it exports no `crispembed_accept_model_license`), and the browser demo has to ask |
 | **Release v0.17.15** | **Published 5 November 2026** from `d28ca2ea4`; full candidate gates and all 16 native/WASM assets verified | Fresh downstream consumer checks and owner-controlled pin updates; package publication separate | Consumer upgrades reviewed against immutable 0.17.15 artifacts |
 | CI selection after PR #134 | Merged; docs/evidence-only pushes run nothing, so the main head may have no Build run | Before tagging: `gh workflow run build.yml --ref main` (and build-wasm, build-wasm-embed, rust-crates, inpaint-cli); confirm the dynamic desktop matrix in build.yml evaluates on hosted runners | One full green Build on the main head |
 | Failing main workflows owned by the integration session | Recorded as non-release-blocking on 4 November 2026 (HISTORY): `MoEdern real padded Q4_K diagnostic` stops at authenticated input preparation (run 41587641989), and `Layer0 attention op-by-op same-input replay v1` is a manual experiment with no main run | Re-run only if the authenticated inputs are authorized; otherwise no release action | Recorded; re-run or leave closed |
@@ -2696,8 +3032,9 @@ Source: `docs/unlimited-ocr2-q4k-recipes.md`. Both named policies clear the Q4_K
 hosted CPU (portable) and CUDA T4. `Q4_K_MIX` (`unlimited_ocr2_q4k_shared8_v1`) was
 [published and re-verified](tests/results/unlimited-ocr2/publication-42371027698.json)
 in run 42371027698; review alias and consumer coverage separately.
-- TODO: Q8_0 is 0.9555 on CUDA (< 0.97; CPU 0.9739). Find a CUDA-qualifying Q8_0 recipe
-  (F16 shared experts / attention) and re-score the published F32-sourced Q8_0.
+- Resolved 19 December 2026: current-runtime recipe `q8sh16_vall16`
+  (`unlimited_ocr2_q8_shared16_vision16_v1`) clears 0.9853 CPU / 0.9766 CUDA; the published
+  F32-sourced Q8_0 was not re-scored or republished (see the 19 December sweep section).
 - Metal arm not measured.
 
 ## Josev Q4_K sweep — 3 November 2026 (perf/q4k-josev-20261103)
@@ -2731,6 +3068,12 @@ CUDA; `Q4_K_MIX` variants were published and registered in PR116 with
   three times: 0.952109 / 0.970185, byte-identical cosine reports
   ([receipt](tests/results/portable-build/SUMMARY.md)). Open: TeleOCR winner in portable mode
   before its `Q4_K_MIX` publication; an Intel-runner portable run (all three landed on EPYC 9V45).
+- 19 December hosted portable CPU screen (`8bcd5b40b`) of MinerU vision-higher Q4
+  candidates plus `r4`: all clear 0.94 but decode 5-6/8 with `german@7` unchanged;
+  `v6` adds `table@59`, and all move `layout-page` to @180. Vision precision is not
+  the remaining divergence cause; no policy, alias, default or published file changed
+  ([receipt](tests/results/qwen2vl-q4k/mineru-cpu-vision-higher-20261219/summary.md),
+  [details](docs/qwen2vl-q4k-recipes.md)).
 
 ## Metal GPU audit follow-ups — 1 November 2026
 

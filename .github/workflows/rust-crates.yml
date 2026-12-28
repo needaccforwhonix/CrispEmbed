@@ -11,60 +11,18 @@
 name: Rust crates
 
 on:
-  push:
-    branches: [main]
-    # Pure documentation/evidence changes start no run at all. Everything
-    # else reaches the selector job, which routes it (tools/ci_selection.py);
-    # tests/test_ci_selection.py proves every file excluded here selects no
-    # lane. Identical in all five ordinary workflows, for push and PR.
-    paths:
-      - '**'
-      - '!**.md'
-      - '!docs/**'
-      - '!tests/results/**'
-      - '!handover-prompts/**'
-      - '!hf_readmes/**'
-      - '!.github/workflows/**'
-      - '!tools/ci-heavy/**'
-      - '!tools/kaggle/**'
-      - '!tools/colab/**'
-      - '!models/**'
-      - 'docs/*inpaint*'
-      - 'docs/migan*'
-      - 'docs/teleocr-publication-v1.json'
-      - 'tests/results/migan/**'
-      - 'tests/results/ultrabert/**'
-      - 'tools/ci-heavy/*ultrabert*'
-      - 'tools/ci-heavy/migan_native.py'
-      - 'tools/ci-heavy/inpaint_gguf_publish.py'
-      - 'tools/kaggle/*/kaggle_harness.py'
-      - 'models/convert-migan-to-gguf.py'
-      - 'models/convert-latent-inpaint-to-gguf.py'
-      - 'models/convert-ultrabert-to-gguf.py'
-      - 'models/licenses/apache-2.0/LICENSE'
-      - 'tests/results/**.c'
-      - 'tests/results/**.cc'
-      - 'tests/results/**.cpp'
-      - 'tests/results/**.h'
-      - 'tests/results/**.hpp'
-      - 'tools/**.c'
-      - 'tools/**.cc'
-      - 'tools/**.cpp'
-      - 'tools/**.h'
-      - 'tools/**.hpp'
-      - '.github/workflows/build.yml'
-      - '.github/workflows/build-wasm.yml'
-      - '.github/workflows/build-wasm-embed.yml'
-      - '.github/workflows/rust-crates.yml'
-      - '.github/workflows/inpaint-cli.yml'
-      # Re-included contract globs must not re-enable Markdown-only runs.
-      - '!**.md'
+  # Once a day instead of after each merge: machines are shared by all repositories of
+  # the account, and a merge has been checked as a pull request. Every lane runs.
+  schedule:
+    - cron: '34 2 * * *'
   pull_request:
+    # labeled: adding the ci:full label reruns this with every lane selected.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     branches: [main]
-    # Pure documentation/evidence changes start no run at all. Everything
+    # Documentation, evidence and Python tests of no lane start no run. Everything
     # else reaches the selector job, which routes it (tools/ci_selection.py);
     # tests/test_ci_selection.py proves every file excluded here selects no
-    # lane. Identical in all five ordinary workflows, for push and PR.
+    # lane. Identical in all five ordinary workflows.
     paths:
       - '**'
       - '!**.md'
@@ -77,6 +35,20 @@ on:
       - '!tools/kaggle/**'
       - '!tools/colab/**'
       - '!models/**'
+      - '!tests/*.py'
+      - '!tools/diacritics/**.py'
+      - '!tools/arabic_morph/**.py'
+      - 'tests/*inpaint*.py'
+      - 'tests/*migan*.py'
+      - 'tests/*marker*.py'
+      - 'tests/test_ultrabert_*.py'
+      - 'tests/test_ci_selection.py'
+      - 'tests/test_diacritizer_clients.py'
+      - 'tests/test_doc_split.py'
+      - 'tests/test_flutter_pod_resources.py'
+      - 'tests/test_teleocr_loader.py'
+      - 'tests/test_unlimited_ocr_license.py'
+      - 'tests/test_vendored_kaggle_harness.py'
       - 'docs/*inpaint*'
       - 'docs/migan*'
       - 'docs/teleocr-publication-v1.json'
@@ -114,76 +86,55 @@ permissions:
 
 # Superseded pushes/PR updates on a branch cancel its older runs. Main pushes and
 # manual dispatches get one group per run, so they are never cancelled or dropped.
+# Any other label event gets a group of its own (and its jobs skip), so it
+# can never cancel the PR's real run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:full' && format('-label-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+# One job selects, builds and reports: as three jobs in a row, each waited for a
+# machine of its own, often an hour for seconds of work. Steps run unless the
+# selector says exactly 'false', so a lost output builds instead of passing.
 jobs:
-  changes:
-    name: Select necessary CI
+  package:
+    name: Rust crates result
+    if: github.event.pull_request.draft != true && (github.event.action != 'labeled' || github.event.label.name == 'ci:full')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      native: ${{ steps.select.outputs.native }}
-      native_windows: ${{ steps.select.outputs.native_windows }}
-      native_macos: ${{ steps.select.outputs.native_macos }}
-      native_tests: ${{ steps.select.outputs.native_tests }}
-      mobile: ${{ steps.select.outputs.mobile }}
-      sibling: ${{ steps.select.outputs.sibling }}
-      wasm_ocr: ${{ steps.select.outputs.wasm_ocr }}
-      wasm_embed: ${{ steps.select.outputs.wasm_embed }}
-      rust: ${{ steps.select.outputs.rust }}
-      inpaint_python: ${{ steps.select.outputs.inpaint_python }}
-      inpaint_native: ${{ steps.select.outputs.inpaint_native }}
-      bundle: ${{ steps.select.outputs.bundle }}
-      desktop: ${{ steps.select.outputs.desktop }}
-      full: ${{ steps.select.outputs.full }}
+    timeout-minutes: 90
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
     steps:
       - uses: actions/checkout@v4
       - name: Selection and aggregate-gate controls
         run: python3 tests/test_ci_selection.py -v
       - id: select
         uses: ./.github/actions/ci-select
+      - name: Fetch pinned submodules in the selected checkout
+        if: steps.select.outputs.rust != 'false'
+        run: git submodule update --init --depth 1
 
-  arm-types:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    name: ARM64 wrapper C ABI types
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.select.outputs.rust != 'false'
         with:
           toolchain: 1.95.0
+          targets: aarch64-unknown-linux-gnu
+
       # cargo check needs no linkable model runtime. Mark the prebuilt path so
       # build.rs emits metadata without starting an unrelated native build.
       # Linux ARM64 c_char is unsigned; signed i8 annotations compile on x64
-      # but fail here, preventing every model from loading through Rust.
-      - name: Check platform C-char signatures without a native source build
+      # but fail here, preventing every model from loading through Rust. The
+      # type depends on the target, not on the machine that checks.
+      - name: Check ARM64 C-char signatures without a native source build
+        if: steps.select.outputs.rust != 'false'
         run: |
           mkdir -p "$RUNNER_TEMP/typecheck-lib"
           touch "$RUNNER_TEMP/typecheck-lib/libcrispembed.so"
-          CRISPEMBED_SYS_LIB_DIR="$RUNNER_TEMP/typecheck-lib" cargo check --workspace
-
-  package:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90   # compiles ggml + crispembed from the vendored sources
-    env:
-      CMAKE_BUILD_PARALLEL_LEVEL: '4'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.95.0
+          CRISPEMBED_SYS_LIB_DIR="$RUNNER_TEMP/typecheck-lib" CARGO_TARGET_DIR="$RUNNER_TEMP/typecheck-target" \
+            cargo check --workspace --target aarch64-unknown-linux-gnu
 
       # Cache compiler objects, not target/ or a previously verified package.
       # Both fresh source configurations and the standalone link still happen.
       - uses: ./.github/actions/compiler-cache
+        if: steps.select.outputs.rust != 'false'
         with:
           namespace: rust-source-release-cpu
           rust: 'true'
@@ -194,7 +145,16 @@ jobs:
       # (018b6c77 added OcrResult::orientation_corrected and missed one
       # initializer). Checked first — it is fast and fails loudly.
       - name: Build the wrapper and the -sys crate
+        if: steps.select.outputs.rust != 'false'
         run: cargo build --workspace --release
+
+      # The examples in the API docs are compiled (and linked) here, so they
+      # cannot drift from the signatures again: eight of them had, unnoticed,
+      # because no workflow ran `cargo test --doc`. Examples that need a model
+      # file are `no_run`; they are still type-checked and linked.
+      - name: Compile the documentation examples
+        if: steps.select.outputs.rust != 'false'
+        run: cargo test --workspace --release --doc
 
       # The prebuilt-library path must work with NO C/C++ sources present —
       # that is the whole point of CRISPEMBED_SYS_LIB_DIR, and the README
@@ -208,6 +168,7 @@ jobs:
       # costs a second — a full `cargo build` would drag in the crate's deps
       # and, on the failure path, an actual cmake run.
       - name: build.rs honours a prebuilt without any sources
+        if: steps.select.outputs.rust != 'false'
         run: |
           set -euo pipefail
           work=$(mktemp -d)
@@ -234,25 +195,12 @@ jobs:
           echo "OK: prebuilt paths work with no sources present"
 
       - name: Vendor the C/C++ sources
+        if: steps.select.outputs.rust != 'false'
         run: scripts/vendor_rust_sources.sh
 
       # --allow-dirty: the vendored tree is gitignored yet packaged (`include`
       # overrides .gitignore), which cargo reports as uncommitted changes.
       - name: Verify the packaged crate builds standalone
+        if: steps.select.outputs.rust != 'false'
         working-directory: crispembed-sys
         run: cargo package --allow-dirty
-
-  result:
-    name: Rust crates result
-    if: always()
-    needs: [changes, arm-types, package]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - name: Require selected jobs and reject unexpected skips
-        env:
-          CI_NEEDS: ${{ toJSON(needs) }}
-        run: >-
-          python3 tools/ci_selection.py check --selector changes
-          arm-types=rust package=rust

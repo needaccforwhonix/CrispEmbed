@@ -3,6 +3,7 @@
 
 use std::ffi::{c_char, c_float, c_int};
 use std::os::raw::c_void;
+pub mod paddle_batch;
 
 /// Immutable borrowed registry file metadata; NULL sha256 means unpinned.
 #[repr(C)]
@@ -33,6 +34,29 @@ extern "C" {
         exact_name: *const c_char,
         out: *mut CrispembedModelDownloadInfoV1,
     ) -> c_int;
+}
+
+/// Mirror of crispembed_word_align_params; obtain defaults from C.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrispembedWordAlignParams {
+    pub method: c_int,
+    pub layer: c_int,
+    pub extraction: c_int,
+    pub softmax_threshold: c_float,
+    pub matching: c_int,
+    pub average_words: c_int,
+    pub distortion: c_float,
+    pub window: c_int,
+}
+
+/// Mirror of crispembed_word_link.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrispembedWordLink {
+    pub src: i32,
+    pub tgt: i32,
+    pub score: c_float,
 }
 
 #[repr(C)]
@@ -77,6 +101,8 @@ extern "C" {
     pub fn crispembed_marker_progress(ctx: *mut CrispembedMarkerContext) -> *const c_char;
     pub fn crispembed_marker_render(ctx: *mut CrispembedMarkerContext, format: *const c_char) -> *const c_char;
     pub fn crispembed_marker_metadata(ctx: *mut CrispembedMarkerContext) -> *const c_char;
+    pub fn crispembed_marker_split_documents(ctx: *mut CrispembedMarkerContext, model_path: *const c_char,
+        cut: f64, out_n: *mut c_int) -> *const CrispembedDocSplitDocument;
     pub fn crispembed_marker_error(ctx: *const CrispembedMarkerContext) -> *const c_char;
     pub fn crispembed_marker_asset_count(ctx: *const CrispembedMarkerContext) -> c_int;
     pub fn crispembed_marker_asset_name(ctx: *const CrispembedMarkerContext, index: c_int) -> *const c_char;
@@ -222,6 +248,72 @@ pub struct CrispembedOcrResult {
     pub orientation_confidence: c_float,
 }
 
+/// Opaque diacritizer (Nakdimon, Ichkil); see src/diacritizer.h.
+#[repr(C)]
+pub struct CrispembedDiacritizer {
+    _private: [u8; 0],
+}
+
+/// One labelled letter; offsets and lengths count bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrispembedDiacritizerLetter {
+    pub input_offset: u32,
+    pub input_length: u32,
+    pub output_offset: u32,
+    pub output_length: u32,
+    pub probability: c_float,
+    pub added: u32,
+}
+
+#[repr(C)]
+pub struct CrispembedDiacritizerResult {
+    pub text: *mut c_char,
+    pub text_length: usize,
+    pub letters: *mut CrispembedDiacritizerLetter,
+    pub letter_count: usize,
+}
+
+/// One word; its other readings are NUL-terminated and follow each other.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrispembedDiacritizerWord {
+    pub input_offset: u32,
+    pub input_length: u32,
+    pub output_offset: u32,
+    pub output_length: u32,
+    pub certainty: c_float,
+    pub reading_offset: u32,
+    pub reading_count: u32,
+}
+
+#[repr(C)]
+pub struct CrispembedDiacritizerWords {
+    pub marked: CrispembedDiacritizerResult,
+    pub words: *mut CrispembedDiacritizerWord,
+    pub word_count: usize,
+    pub readings: *mut c_char,
+    pub readings_length: usize,
+}
+
+/// Opaque document splitter (PageCleave).
+#[repr(C)]
+pub struct CrispembedDocSplitContext {
+    _private: [u8; 0],
+}
+
+/// Side of the grey page square used by document splitting, in pixels.
+pub const CRISPEMBED_DOC_SPLIT_PAGE_SIZE: usize = 224;
+
+/// One split document; page numbers start at 1 and both ends are included.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrispembedDocSplitDocument {
+    pub first_page: c_int,
+    pub last_page: c_int,
+    pub start_probability: f64,
+}
+
 /// Flat config for the OCR pipeline orchestrator (slice A: DBNet+TrOCR).
 #[repr(C)]
 pub struct CrispembedOcrPipelineParams {
@@ -247,14 +339,42 @@ pub struct CrispembedOcrPipelineParams {
     pub image_text_fallback: c_int,
 }
 
+// Stage selectors for `CrispembedOcrStage::engine` (append-only; values match
+// map_engine() and the CRISPEMBED_OCR_ENGINE_* defines in crispembed.h).
+pub const CRISPEMBED_OCR_ENGINE_DBNET_TROCR: c_int = 0;
+pub const CRISPEMBED_OCR_ENGINE_SURYA: c_int = 1;
+pub const CRISPEMBED_OCR_ENGINE_GOT: c_int = 2;
+pub const CRISPEMBED_OCR_ENGINE_GLM: c_int = 3;
+pub const CRISPEMBED_OCR_ENGINE_QWEN2VL: c_int = 4;
+pub const CRISPEMBED_OCR_ENGINE_INTERNVL2: c_int = 5;
+pub const CRISPEMBED_OCR_ENGINE_TESSERACT: c_int = 6;
+pub const CRISPEMBED_OCR_ENGINE_PARSEQ: c_int = 7;
+pub const CRISPEMBED_OCR_ENGINE_DEEPSEEK_OCR2: c_int = 8;
+pub const CRISPEMBED_OCR_ENGINE_PIX2STRUCT: c_int = 9;
+pub const CRISPEMBED_OCR_ENGINE_GRANITE_VISION: c_int = 10;
+pub const CRISPEMBED_OCR_ENGINE_LIGHTONOCR: c_int = 11;
+pub const CRISPEMBED_OCR_ENGINE_QWEN3VL: c_int = 12;
 /// Unlimited-OCR / Unlimited-OCR-2 stage selector (variant 2 needs `CRISPEMBED_UNLIMITED_OCR2=1`).
 pub const CRISPEMBED_OCR_ENGINE_UNLIMITED_OCR: c_int = 13;
+pub const CRISPEMBED_OCR_ENGINE_UNIFIED: c_int = 14;
+pub const CRISPEMBED_OCR_ENGINE_TESSERACT_FRAKTUR: c_int = 15;
+pub const CRISPEMBED_OCR_ENGINE_PPOCRV6: c_int = 16;
+pub const CRISPEMBED_OCR_ENGINE_EASYOCR: c_int = 17;
+pub const CRISPEMBED_OCR_ENGINE_OLMOCR: c_int = 18;
+pub const CRISPEMBED_OCR_ENGINE_LFM2_VL: c_int = 19;
+/// Qwen3.5 OCR family (LightOnOCR-3-0.8B format 1); needs `CRISPEMBED_QWEN35_OCR=1`.
+pub const CRISPEMBED_OCR_ENGINE_QWEN35_OCR: c_int = 20;
+pub const CRISPEMBED_OCR_ENGINE_OVISOCR2: c_int = 21;
+pub const CRISPEMBED_OCR_ENGINE_OVISOCR3: c_int = 22;
 /// MiniCPM-OCR stage selector (needs `CRISPEMBED_MINICPM_OCR=1` and `CRISPEMBED_QWEN35_OCR=1`).
 pub const CRISPEMBED_OCR_ENGINE_MINICPM_OCR: c_int = 23;
 /// TeleOCR stage selector. Requires `CRISPEMBED_TELEOCR=1` and a local TeleOCR GGUF.
 pub const CRISPEMBED_OCR_ENGINE_TELEOCR: c_int = 24;
 pub const CRISPEMBED_OCR_ENGINE_MINERU25_PRO: c_int = 25;
 pub const CRISPEMBED_OCR_ENGINE_OXR: c_int = 26;
+pub const CRISPEMBED_OCR_ENGINE_LECTOR: c_int = 27;
+/// One past the highest assigned selector.
+pub const CRISPEMBED_OCR_ENGINE_COUNT: c_int = 28;
 
 /// One fully-specified OCR pipeline stage (full per-stage builder). Field order
 /// must match `crispembed_ocr_stage` in crispembed.h exactly.
@@ -299,6 +419,27 @@ pub struct CrispembedOcrStage {
     pub min_confidence: c_float,
     pub page_segmentation: c_int, // tesseract: 0 = DBNet, 1 = classical
 }
+
+// Compile-time layout pins for the two OCR input mirrors, computed from the C
+// declaration order with C alignment rules (ints/floats 4 bytes, pointers
+// pointer-sized). A field added to, removed from or reordered in the C header
+// without this mirror changes these numbers; `crispembed_ocr_stage_abi` checks
+// the same thing against the compiled library at test time.
+const _: () = {
+    use std::mem::{offset_of, size_of};
+    const P: usize = size_of::<*const c_char>();
+    assert!(size_of::<ScanCleanupParams>() == 15 * 4);
+    // source_type, engine, then three pointers.
+    assert!(offset_of!(CrispembedOcrStage, model_a) == 8);
+    assert!(offset_of!(CrispembedOcrStage, model_c) == 8 + 2 * P);
+    assert!(offset_of!(CrispembedOcrStage, cleanup_enabled) == 8 + 3 * P);
+    assert!(offset_of!(CrispembedOcrStage, cleanup) == 8 + 3 * P + 8);
+    assert!(offset_of!(CrispembedOcrStage, det_prob_threshold) == 8 + 3 * P + 8 + 60);
+    assert!(offset_of!(CrispembedOcrStage, vlm_max_tokens) == 8 + 3 * P + 8 + 60 + 9 * 4);
+    // vlm_prompt is pointer-aligned after vlm_max_tokens.
+    assert!(offset_of!(CrispembedOcrStage, vlm_prompt) % P == 0);
+    assert!(offset_of!(CrispembedOcrStage, page_segmentation) == offset_of!(CrispembedOcrStage, vlm_prompt) + P + 8);
+};
 
 /// Opaque handle to a standalone ViT image embedding context (SigLIP, CLIP).
 #[repr(C)]
@@ -406,6 +547,11 @@ extern "C" {
     /// An unavailable preference warns on stderr and falls back to auto.
     pub fn crispembed_set_gpu_backend(name: *const c_char);
 
+    /// Load extra ggml backend modules (a module file or a directory of them,
+    /// e.g. the CUDA backend archive) built from the same ggml commit. Call
+    /// before any *_init. Returns the number of backends registered.
+    pub fn crispembed_load_backends(path: *const c_char) -> c_int;
+
     /// Truncate output to `dim` dimensions (Matryoshka). 0 = model default.
     pub fn crispembed_set_dim(ctx: *mut CrispembedContext, dim: c_int);
 
@@ -441,6 +587,21 @@ extern "C" {
         out_card_url: *mut *const c_char,
         out_display_name: *mut *const c_char,
     ) -> c_int;
+
+    /// Record consent to one restricted licence tag for model LOADS in this
+    /// process (TeleOCR `qwen-research`, GOT-OCR2 `tongyi-qianwen-research`,
+    /// ...). NULL, "", "all" and "*" are refused. Returns 1 when recorded.
+    pub fn crispembed_accept_model_license(spdx: *const c_char) -> c_int;
+
+    /// 1 when loading weights under `spdx` is currently acknowledged (API
+    /// consent, `CRISPEMBED_ACCEPT_LICENSE`, or the legacy per-licence variable).
+    pub fn crispembed_model_license_load_accepted(spdx: *const c_char) -> c_int;
+
+    /// Withdraw every consent recorded by `crispembed_accept_model_license`.
+    pub fn crispembed_reset_model_license_acceptance();
+
+    /// The calling thread's most recent licence load refusal, or "".
+    pub fn crispembed_model_license_last_refusal() -> *const c_char;
 
     /// Offline mode: model resolution never downloads (also CRISPEMBED_OFFLINE
     /// or a truthy HF_HUB_OFFLINE). `crispembed_is_offline` reports the
@@ -587,6 +748,40 @@ extern "C" {
     /// Tokenizer family: 1=WordPiece, 2=SentencePiece, 3=BPE, 0=unknown.
     /// Callers use this to interpret subword markers (`##` vs `▁`).
     pub fn crispembed_tokenizer_kind(ctx: *const CrispembedContext) -> c_int;
+
+    // ------------------------------------------------------------------
+    // Word alignment (awesome-align, SimAlign)
+    // ------------------------------------------------------------------
+
+    pub fn crispembed_word_align_default_params() -> CrispembedWordAlignParams;
+
+    /// Links between two pre-split sentences, ordered by (src, tgt). Returns
+    /// the count, or -1 on failure. `out_links` is owned by the context and
+    /// valid until the next call. `params` may be NULL.
+    pub fn crispembed_word_align(
+        ctx: *mut CrispembedContext,
+        src_words: *const *const c_char,
+        n_src: c_int,
+        tgt_words: *const *const c_char,
+        n_tgt: c_int,
+        params: *const CrispembedWordAlignParams,
+        out_links: *mut *const CrispembedWordLink,
+    ) -> c_int;
+
+    /// Unnormalized hidden states of pre-split words at `layer`, without
+    /// special tokens, and the word index of each row. NULL on failure.
+    pub fn crispembed_encode_words(
+        ctx: *mut CrispembedContext,
+        words: *const *const c_char,
+        n_words: c_int,
+        layer: c_int,
+        out_word_ids: *mut *const i32,
+        out_n_tokens: *mut c_int,
+        out_dim: *mut c_int,
+    ) -> *const c_float;
+
+    /// Reason for the last word-alignment failure; empty when there is none.
+    pub fn crispembed_word_align_error(ctx: *const CrispembedContext) -> *const c_char;
 
     // ------------------------------------------------------------------
     // Reranker
@@ -987,6 +1182,76 @@ extern "C" {
         out_len: *mut c_int,
     ) -> *const c_char;
 
+    /// Optional document-splitting step; later successful runs record their page.
+    pub fn crispembed_ocr_pipeline_set_doc_split(
+        ctx: *mut c_void,
+        model_path: *const c_char,
+        cut: f64,
+    ) -> c_int;
+    /// Documents in the recorded pages. Owned by ctx until the next call.
+    pub fn crispembed_ocr_pipeline_documents(
+        ctx: *mut c_void,
+        out_n: *mut c_int,
+    ) -> *const CrispembedDocSplitDocument;
+    pub fn crispembed_ocr_pipeline_reset_pages(ctx: *mut c_void);
+
+    // ── Vowel points and accents ────────────────────────────────────────
+    pub fn crispembed_diacritizer_open(
+        model_path: *const c_char,
+        n_threads: c_int,
+        error: *mut c_char,
+        error_capacity: usize,
+    ) -> *mut CrispembedDiacritizer;
+    pub fn crispembed_diacritizer_close(model: *mut CrispembedDiacritizer);
+    pub fn crispembed_diacritizer_language(model: *const CrispembedDiacritizer) -> *const c_char;
+    pub fn crispembed_diacritizer_restore(
+        model: *mut CrispembedDiacritizer,
+        text: *const c_char,
+        length: usize,
+        flags: u32,
+        result: *mut CrispembedDiacritizerResult,
+    ) -> c_int;
+    pub fn crispembed_diacritizer_result_free(result: *mut CrispembedDiacritizerResult);
+    pub fn crispembed_diacritizer_read_words(
+        model: *mut CrispembedDiacritizer,
+        text: *const c_char,
+        length: usize,
+        flags: u32,
+        doubtful: c_float,
+        max_readings: u32,
+        result: *mut CrispembedDiacritizerWords,
+    ) -> c_int;
+    pub fn crispembed_diacritizer_words_free(result: *mut CrispembedDiacritizerWords);
+
+    // ── Document splitting (PageCleave) ─────────────────────────────────
+    pub fn crispembed_doc_split_init(model_path: *const c_char) -> *mut CrispembedDocSplitContext;
+    pub fn crispembed_doc_split_free(ctx: *mut CrispembedDocSplitContext);
+    pub fn crispembed_doc_split_error(ctx: *const CrispembedDocSplitContext) -> *const c_char;
+    pub fn crispembed_doc_split_default_cut(ctx: *const CrispembedDocSplitContext) -> f64;
+    pub fn crispembed_doc_split_prepare_page(
+        pixels: *const u8,
+        width: c_int,
+        height: c_int,
+        channels: c_int,
+        out_square: *mut u8,
+    ) -> c_int;
+    pub fn crispembed_doc_split_prepare_file(
+        image_path: *const c_char,
+        out_square: *mut u8,
+    ) -> c_int;
+    pub fn crispembed_doc_split_run(
+        ctx: *mut CrispembedDocSplitContext,
+        texts: *const *const c_char,
+        squares: *const u8,
+        n_pages: c_int,
+        cut: f64,
+        out_n: *mut c_int,
+    ) -> *const CrispembedDocSplitDocument;
+    pub fn crispembed_doc_split_probabilities(
+        ctx: *const CrispembedDocSplitContext,
+        out_n: *mut c_int,
+    ) -> *const f64;
+
     pub fn crispembed_ocr_pipeline_free(ctx: *mut c_void);
 
     /// Full per-stage builder: a flat array of stages grouped into per-source-
@@ -1003,6 +1268,10 @@ extern "C" {
         n_stages: c_int,
         n_threads: c_int,
     ) -> *mut c_void;
+
+    /// ABI probe: returns `sizeof(crispembed_ocr_stage)` and writes the
+    /// `offsetof` of its 22 members (declaration order) into `offsets`.
+    pub fn crispembed_ocr_stage_abi(offsets: *mut usize, n_offsets: c_int) -> usize;
 
     // ------------------------------------------------------------------
     // Standalone ViT image embedding (SigLIP, CLIP)
@@ -1860,4 +2129,38 @@ extern "C" {
     pub fn ocr_render_output(r: *const c_void) -> *const c_char;
     pub fn ocr_render_output_size(r: *const c_void) -> c_int;
     pub fn ocr_render_free(r: *mut c_void);
+}
+
+#[cfg(feature = "arabic")]
+extern "C" {
+    pub fn crispembed_arabic_init(
+        model: *const c_char,
+        manifest: *const c_char,
+        sha256: *const c_char,
+        diacritizer: *const c_char,
+        encoder: *const c_char,
+        ner: *const c_char,
+        threads: c_int,
+        error: *mut c_char,
+        capacity: usize,
+    ) -> *mut c_void;
+    pub fn crispembed_nlp_init(
+        language: *const c_char,
+        model: *const c_char,
+        manifest: *const c_char,
+        sha256: *const c_char,
+        diacritizer: *const c_char,
+        encoder: *const c_char,
+        ner: *const c_char,
+        threads: c_int,
+        error: *mut c_char,
+        capacity: usize,
+    ) -> *mut c_void;
+    pub fn crispembed_arabic_process(
+        ctx: *mut c_void,
+        text: *const c_char,
+        error: *mut c_char,
+        capacity: usize,
+    ) -> *const c_char;
+    pub fn crispembed_arabic_free(ctx: *mut c_void);
 }

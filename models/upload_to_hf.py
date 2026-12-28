@@ -18,6 +18,22 @@ from huggingface_hub import HfApi, create_repo
 
 # Model registry: maps GGUF base name -> metadata
 MODELS = {
+    "CrispNLP": {
+        "base_model": "cstr/CrispNLP-GGUF",
+        "base_model_revision": "87678f0c067aca28ae0e8730777e9a775290ea35",
+        "license": "mit",
+        "dedicated_publisher": "tools/nlp/publish_v3.py",
+        "card_file": "hf_readmes/CrispNLP-GGUF.md",
+        "publish_files": [],
+    },
+    "CrispArabic": {
+        "base_model": "cstr/CrispArabic-GGUF",
+        "base_model_revision": "192061afe17e17893450e14dc17910299bd55737",
+        "license": "mit",
+        "dedicated_publisher": "tools/arabic_nlp/publish.py",
+        "card_file": "hf_readmes/CrispArabic-GGUF.md",
+        "publish_files": [],
+    },
     "embeddinggemma-2-ft-typed-decision": {
         "base_model": "mrm8488/embeddinggemma-2-ft-typed-decision",
         "arch": "EmbeddingGemma 2 encoder plus GemmaDecision head",
@@ -861,6 +877,20 @@ MODELS = {
         "desc": "OXR-1.0; registry oxr-1.0-f16, oxr-1.0-q8_0, oxr-1.0-q4_k-head and oxr-1.0-dfine-layout.",
         "publish_files": [],
     },
+    "lector-2b-v1": {
+        "base_model": "julioalonzom/lector-2b-v1",
+        "base_model_revision": "b9cae26117e5c0571820f8d9251735d1ad6cd35e",
+        "license": "apache-2.0",
+        "dedicated_publisher": "tools/ci-heavy/lector_publish.py",
+        "publish_files": [],
+    },
+    "lector-4b-v2": {
+        "base_model": "julioalonzom/lector-4b-v2",
+        "base_model_revision": "bb88fba590026c62d2c3e1f601b7028f633361bc",
+        "license": "apache-2.0",
+        "dedicated_publisher": "tools/ci-heavy/lector_publish.py",
+        "publish_files": [],
+    },
     "MI-GAN-512": {  # license lineage only; published by tools/ci-heavy/inpaint_gguf_publish.py
         "base_model": "Picsart-AI-Research/MI-GAN (migan_512_places2.pt, source 2b793c5e)",
         "arch": "MI-GAN generator, fixed 512 (image inpainting)",
@@ -873,6 +903,10 @@ MODELS = {
     },
     "Moebius-inpaint": {  # license lineage only; published by tools/ci-heavy/inpaint_gguf_publish.py
         "base_model": "hustvl/Moebius",
+        # Converted from this revision, under MIT. The authors adopted the HUSTVL License 1.0 on
+        # 2026-12-10 for later copies of the same files.
+        "base_model_revision": "cd01f47fb648219d3fa605806c5ce00b713faa5e",
+        "later_license_reviewed": "hustvl-license-1.0",
         "arch": "Moebius latent inpainting denoiser (ft_places2) + SDXL VAE",
         "dim": 0, "layers": 0, "params": "0.2B", "pooling": "n/a (inpainting)", "tokenizer": "n/a",
         "license": "mit",  # author HF card; the pinned README states Apache-2.0 (both records re-hosted, no dual licence)
@@ -883,6 +917,10 @@ MODELS = {
     },
     "PixelHacker": {  # license lineage only; published by tools/ci-heavy/inpaint_gguf_publish.py
         "base_model": "hustvl/PixelHacker",
+        # Converted from this revision, under MIT. The authors adopted the HUSTVL License 1.0 on
+        # 2026-12-10 for later copies of the same files.
+        "base_model_revision": "012fd343158936a265b8a0ee38a791a7a2841f45",
+        "later_license_reviewed": "hustvl-license-1.0",
         "arch": "PixelHacker latent inpainting denoiser (ft_places2, gated linear attention) + SDXL VAE",
         "dim": 0, "layers": 0, "params": "0.9B", "pooling": "n/a (inpainting)", "tokenizer": "n/a",
         "license": "mit",
@@ -1381,6 +1419,11 @@ def upload_model(model_name, gguf_dir, dry_run=False, readme_only=False):
     """
     if model_name not in MODELS:
         print(f"Unknown model: {model_name}")
+        return False
+    publisher = MODELS[model_name].get("dedicated_publisher")
+    if publisher:
+        # License lineage only. Keep the validated publisher's README intact too.
+        print(f"Skipping {model_name}, managed by {publisher}")
         return False
 
     # Use HF_TOKEN env var or stored token

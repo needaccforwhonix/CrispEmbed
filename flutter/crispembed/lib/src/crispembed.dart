@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'crispembed_bindings.dart';
+import 'doc_split.dart';
+import 'word_align.dart';
 
 /// Open the CrispEmbed native library for the current platform.
 ///
@@ -605,6 +607,31 @@ class CrispEmbed {
     } finally {
       calloc.free(input); calloc.free(rows); calloc.free(dim);
     }
+  }
+
+  /// Link the words of a sentence to the words of its translation.
+  ///
+  /// Both sides are lists of words with punctuation separate; the links refer
+  /// to their indices. [extraction] and [softmaxThreshold] apply to
+  /// awesome-align, [matching], [averageWords] and [distortion] to SimAlign.
+  ///
+  /// For paragraphs set [window] to 128: they are divided at sentence ends that
+  /// belong together, looked for in windows of that many subwords, and each part
+  /// is aligned alone. 0 aligns the texts as a whole unless they are too long.
+  /// Needs an encoder that knows both languages.
+  List<WordLink> alignWords(List<String> srcWords, List<String> tgtWords,
+      {WordAlignMethod method = WordAlignMethod.auto,
+      int? layer,
+      WordAlignExtraction extraction = WordAlignExtraction.softmax,
+      double? softmaxThreshold,
+      WordAlignMatching matching = WordAlignMatching.itermax,
+      bool averageWords = false,
+      double distortion = 0,
+      int window = 0}) {
+    _checkDisposed();
+    return alignWordsNative(_lib, _ctx, srcWords, tgtWords, method, layer,
+        extraction, softmaxThreshold, matching, averageWords, distortion,
+        window);
   }
 
   bool get hasMaskedLm {
@@ -4170,6 +4197,9 @@ const int crispOcrEngineMineru25Pro = 25;
 /// OXR-1.0 recognition stage (CRISPEMBED_OXR=1 and CRISPEMBED_ACCEPT_OXR_LICENSE=1, local GGUF).
 const int crispOcrEngineOxr = 26;
 
+/// Historical Latin print. Supply a local page GGUF and no custom prompt.
+const int crispOcrEngineLector = 27;
+
 /// Stage selection for the native explicit builder (cleanup disabled).
 class CrispOcrStageSpec {
   final int engine, sourceType, maxTokens, minChars;
@@ -4352,6 +4382,60 @@ class CrispOcrOrchestrator {
 
     if (failed) throw StateError(error);
     return (text: text, nRegions: n, meanConfidence: conf);
+  }
+
+  /// Turn on the optional document-splitting step (null turns it off). Every
+  /// later successful [run] also records its page: run one stack in page order,
+  /// then call [documents]. [modelPath] is a PageCleave JSON or GGUF file.
+  void setDocSplit(String? modelPath, {double? cut}) {
+    if (_disposed) throw StateError('OCR orchestrator is disposed');
+    final limit = nativeSplitCut(cut);
+    final set = _lib.lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Utf8>, Double),
+        int Function(Pointer<Void>, Pointer<Utf8>,
+            double)>('crispembed_ocr_pipeline_set_doc_split');
+    final path = modelPath?.toNativeUtf8() ?? nullptr.cast<Utf8>();
+    try {
+      if (set(_ctx, path, limit) == 0) {
+        final error = _lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+            Pointer<Utf8> Function(Pointer<Void>)>('crispembed_doc_split_error');
+        throw StateError(error(nullptr).toDartString());
+      }
+    } finally {
+      if (modelPath != null) malloc.free(path);
+    }
+  }
+
+  /// Documents in the pages recorded since the last [resetPages].
+  List<SplitDocument> documents() {
+    if (_disposed) return const [];
+    final get = _lib.lookupFunction<
+        Pointer<CrispembedDocSplitDocumentFFI> Function(
+            Pointer<Void>, Pointer<Int32>),
+        Pointer<CrispembedDocSplitDocumentFFI> Function(Pointer<Void>,
+            Pointer<Int32>)>('crispembed_ocr_pipeline_documents');
+    final count = calloc<Int32>();
+    try {
+      final found = get(_ctx, count);
+      if (found == nullptr) {
+        final error = _lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+                Pointer<Utf8> Function(Pointer<Void>)>(
+            'crispembed_ocr_pipeline_last_error')(_ctx);
+        if (error != nullptr && error.toDartString().isNotEmpty) {
+          throw StateError(error.toDartString());
+        }
+      }
+      return copySplitDocuments(found, count.value);
+    } finally {
+      calloc.free(count);
+    }
+  }
+
+  /// Forget the recorded pages before starting another stack.
+  void resetPages() {
+    if (_disposed) return;
+    _lib.lookupFunction<Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)>('crispembed_ocr_pipeline_reset_pages')(_ctx);
   }
 
   /// Copy the versioned review snapshot after run(). Returns null before a run,
@@ -4786,5 +4870,70 @@ String? ocrRender(DynamicLibrary lib, List<OcrResult> results, int pageWidth,
       calloc.free(tp);
     }
     calloc.free(arr);
+  }
+}
+
+typedef CrispNLP = CrispArabic;
+
+/// Optional document pipeline. Offsets count UTF-8 bytes.
+class CrispArabic {
+  late final ArabicProcess _process;
+  late final ArabicFree _free;
+  Pointer<Void> _context = nullptr;
+
+  CrispArabic({
+    String language = 'ar',
+    String model = '',
+    String manifest = '',
+    String sha256 = '',
+    String diacritizer = '',
+    String encoder = '',
+    String ner = '',
+    int threads = 1,
+    String? libPath,
+  }) {
+    final lib = _openNativeLib(libPath);
+
+    _process = lib.lookupFunction<ArabicProcessNative, ArabicProcess>(
+        'crispembed_arabic_process');
+    _free = lib.lookupFunction<ArabicFreeNative, ArabicFree>(
+        'crispembed_arabic_free');
+    using((arena) {
+      final error = arena<Uint8>(1024).cast<Utf8>();
+      Pointer<Utf8> path(String value) {
+        if (value.contains('\x00')) throw ArgumentError('Embedded NUL');
+        return value.toNativeUtf8(allocator: arena);
+      }
+      if (language == 'ar') {
+        final open = lib.lookupFunction<ArabicInitNative, ArabicInit>(
+            'crispembed_arabic_init');
+        _context = open(path(model), path(manifest), path(sha256),
+            path(diacritizer), path(encoder), path(ner), threads, error, 1024);
+      } else {
+        final open = lib.lookupFunction<NlpInitNative, NlpInit>(
+            'crispembed_nlp_init');
+        _context = open(path(language), path(model), path(manifest),
+            path(sha256), path(diacritizer), path(encoder), path(ner),
+            threads, error, 1024);
+      }
+      if (_context == nullptr) throw StateError(error.toDartString());
+    });
+  }
+
+  Map<String, dynamic> process(String text) {
+    if (_context == nullptr) throw StateError('Closed NLP pipeline');
+    if (text.contains('\x00')) throw ArgumentError('Embedded NUL');
+    return using((arena) {
+      final error = arena<Uint8>(1024).cast<Utf8>();
+      final result = _process(
+          _context, text.toNativeUtf8(allocator: arena), error, 1024);
+      if (result == nullptr) throw StateError(error.toDartString());
+      return jsonDecode(result.toDartString()) as Map<String, dynamic>;
+    });
+  }
+
+  void dispose() {
+    if (_context != nullptr) _free(_context);
+    _context = nullptr;
   }
 }

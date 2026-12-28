@@ -20,6 +20,7 @@
 #include "core/gpu_backend_pref.h"
 #include "gguf.h"
 #include "core/env_gate.h"
+#include "core/license_gate.h"
 #include "core/opencv_lanczos4_u8.h"
 
 // stb_image declarations
@@ -229,13 +230,13 @@ bool load(context ** out, const char * path, int n_threads) {
             }
             // OXR License gate (Apache-2.0 plus additional terms, licenses/oxr-LICENSE),
             // identical to src/oxr_ocr.cpp: every surface loading these weights.
-            if (!core_env::on("CRISPEMBED_OXR") || !core_env::on("CRISPEMBED_ACCEPT_OXR_LICENSE")) {
-                fprintf(stderr,
-                        "layout_detect: the OXR-1.0 layout model requires CRISPEMBED_OXR=1 and\n"
-                        "  CRISPEMBED_ACCEPT_OXR_LICENSE=1. OXR weights are under the OXR License (Apache-2.0 with\n"
-                        "  additional terms): commercial use needs a SoMark license above USD 2M total funding or\n"
-                        "  annual revenue; online services must credit SoMark OXR; no hosted API competing with\n"
-                        "  SoMark's, at any size. See licenses/oxr-LICENSE.\n");
+            if (!core_env::on("CRISPEMBED_OXR")) {
+                fprintf(stderr, "layout_detect: the OXR-1.0 layout model requires CRISPEMBED_OXR=1\n");
+                core_gguf::free_metadata(meta);
+                return false;
+            }
+            if (!core_license::require_load("oxr", "layout_detect: the OXR-1.0 D-FINE layout model",
+                                            core_license::kOxrNotice)) {
                 core_gguf::free_metadata(meta);
                 return false;
             }
@@ -482,7 +483,7 @@ static ggml_status heron_compute(ggml_backend_t backend, ggml_cgraph * gf) {
     if (prec && !ggml_backend_is_cpu(backend))
         for (int i = 0; i < ggml_graph_n_nodes(gf); i++) {
             ggml_tensor * node = ggml_graph_node(gf, i);
-            if (node->op == GGML_OP_MUL_MAT) ggml_mul_mat_set_prec(node, GGML_PREC_F32);
+            if (node->op == GGML_OP_MUL_MAT) ggml_prec_set_acc(node, GGML_PREC_F32);
         }
     return ggml_backend_graph_compute(backend, gf);
 }
@@ -1559,13 +1560,18 @@ std::vector<region> detect(context * ctx, const float * pixels, int orig_h, int 
 
     // CPU LayerNorm
 
-    // Apply valid_mask to memory (zeros out padding positions)
+    // --- Query initialization: select top-K from encoder output ---
+    // 1. Project memory through enc_output: linear + norm
+    std::vector<float> enc_proj(D * total_tokens);
+    cpu_linear(memory.data(), enc_proj.data(), D, D, total_tokens, ctx->decoder.enc_proj_w, nullptr);
+    // RT-DETRv2 masks only the proposal input. Zeroing the bias-free
+    // projection is equivalent and keeps memory intact for cross-attention.
     if (ctx->decoder.valid_mask) {
         // valid_mask is [1, N_total, 1] — broadcast over channels
         auto mask = tensor_to_f32(ctx->decoder.valid_mask);
         for (int n = 0; n < total_tokens; n++)
             if (mask[n] == 0.0f)
-                for (int d = 0; d < D; d++) memory[d * total_tokens + n] = 0.0f;
+                for (int d = 0; d < D; d++) enc_proj[d * total_tokens + n] = 0.0f;
         if (core_env::on("LAYOUT_DEBUG")) {
             int n_valid = 0;
             for (auto v : mask)
@@ -1574,10 +1580,6 @@ std::vector<region> detect(context * ctx, const float * pixels, int orig_h, int 
         }
     }
 
-    // --- Query initialization: select top-K from encoder output ---
-    // 1. Project memory through enc_output: linear + norm
-    std::vector<float> enc_proj(D * total_tokens);
-    cpu_linear(memory.data(), enc_proj.data(), D, D, total_tokens, ctx->decoder.enc_proj_w, nullptr);
     // Add enc_output.proj.bias if exists
     {
         ggml_tensor * proj_b = ctx->wl.tensors.count("model.decoder.enc_output.proj.bias")
@@ -2258,10 +2260,10 @@ std::vector<region> detect(context * ctx, const float * pixels, int orig_h, int 
         // Refine reference points: sigmoid(inverse_sigmoid(ref) + delta)
         for (int q = 0; q < N_queries; q++) {
             for (int d = 0; d < 4; d++) {
-                float r = ref_points[q * 4 + d];
-                // inverse sigmoid: log(r / (1 - r))
-                r = std::max(1e-6f, std::min(r, 1.0f - 1e-6f));
-                float inv_sig = logf(r / (1.0f - r));
+                // Match RT-DETRv2 inverse_sigmoid at saturated box edges.
+                constexpr float eps = 1e-5f;
+                const float r = ref_points[q * 4 + d]; // previous sigmoid, in [0, 1]
+                const float inv_sig = logf(std::max(r, eps) / std::max(1.0f - r, eps));
                 float refined = 1.0f / (1.0f + expf(-(inv_sig + bbox_delta[d * N_queries + q])));
                 ref_points[q * 4 + d] = refined;
             }
@@ -2402,20 +2404,8 @@ static std::vector<region> heron_detect_rgb(context * ctx, const uint8_t * raw, 
             }
         }
     }
-    float scale_x = (float)W / img_w;
-    float scale_y = (float)H / img_h;
-
-    auto results = detect(ctx, pixels.data(), img_h, img_w, score_threshold);
-
-    // Scale coordinates back to original image
-    for (auto & r : results) {
-        r.x1 /= scale_x;
-        r.x2 /= scale_x;
-        r.y1 /= scale_y;
-        r.y2 /= scale_y;
-    }
-
-    return results;
+    // detect() maps normalized boxes directly to the original page dimensions.
+    return detect(ctx, pixels.data(), img_h, img_w, score_threshold);
 }
 
 std::vector<region> detect_file(context * ctx, const char * path, float score_threshold) {
@@ -2725,7 +2715,7 @@ bool run_graph(context * ctx, graph_scope & gs, const std::vector<std::pair<cons
     if (ctx->dfine && ctx->dfine->gpu && dfine_gpu_prec_f32() && !g_layout_split_f16)
         for (int i = 0; i < ggml_graph_n_nodes(gs.gf); i++) {
             ggml_tensor * node = ggml_graph_node(gs.gf, i);
-            if (node->op == GGML_OP_MUL_MAT) ggml_mul_mat_set_prec(node, GGML_PREC_F32);
+            if (node->op == GGML_OP_MUL_MAT) ggml_prec_set_acc(node, GGML_PREC_F32);
         }
     if (core_env::on("CRISPEMBED_OXR_LAYOUT_MM_SHAPES")) // diagnostic: GEMM shapes and FLOPs
         for (int i = 0; i < ggml_graph_n_nodes(gs.gf); i++) {
@@ -3394,8 +3384,12 @@ static bool dfine_require(context * ctx) {
         if (ctx) ctx->error = "not a D-FINE layout context";
         return false;
     }
-    if (!core_env::on("CRISPEMBED_OXR") || !core_env::on("CRISPEMBED_ACCEPT_OXR_LICENSE")) {
-        ctx->error = "OXR layout requires CRISPEMBED_OXR=1 and CRISPEMBED_ACCEPT_OXR_LICENSE=1";
+    if (!core_env::on("CRISPEMBED_OXR")) {
+        ctx->error = "OXR layout requires CRISPEMBED_OXR=1";
+        return false;
+    }
+    if (!core_license::load_accepted("oxr")) {
+        ctx->error = core_license::refusal_message("oxr", "the OXR-1.0 D-FINE layout model", core_license::kOxrNotice);
         return false;
     }
     return true;

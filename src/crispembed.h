@@ -202,6 +202,16 @@ CRISPEMBED_API crispembed_context * crispembed_init(const char * model_path, int
 // per-engine *_FORCE_CPU environment variables to force CPU.
 CRISPEMBED_API void crispembed_set_gpu_backend(const char * name);
 
+// Load extra ggml backend modules into this process — e.g. the CUDA backend
+// module from a crispembed-cuda-backend-<platform> release archive, which works
+// with the CPU and Vulkan runtimes of releases built from the same ggml commit.
+// `path` is a module file (ggml-cuda.dll / libggml-cuda.so) or a directory of
+// them; on Windows the NVIDIA runtime DLLs next to the module are pre-loaded.
+// Call before any *_init, then select the device with crispembed_set_gpu_backend
+// ("cuda"). Returns the number of backends registered (0: see stderr).
+// The CLI and server call this with $CRISPEMBED_BACKEND_PATH when it is set.
+CRISPEMBED_API int crispembed_load_backends(const char * path);
+
 // Set Matryoshka output dimension. 0 = use model default.
 // Must be <= model's native dimension. The embedding is truncated
 // and re-normalized to the specified dimension.
@@ -260,6 +270,42 @@ CRISPEMBED_API const char * crispembed_resolve_model_accepting(const char * arg,
 // download needs explicit acceptance (crispembed_resolve_model_accepting).
 CRISPEMBED_API int crispembed_model_license_info(const char * name, const char ** out_name, const char ** out_spdx,
                                                  const char ** out_card_url, const char ** out_display_name);
+// Load-time licence acceptance. Engines whose weights carry a restricted
+// licence refuse to load them — from the registry, the cache, an explicit
+// local path, a pipeline stage or the CLI — until it is acknowledged:
+//   qwen-research            TeleOCR, Qwen2.5-VL-3B derivatives (qwen2vl-3b,
+//                            nanonets-ocr-s, uni-mumer-qwen2.5-vl-3b), Marker
+//   tongyi-qianwen-research  GOT-OCR2
+//   lfm1.0                   LFM2-VL
+//   oxr                      OXR-1.0 OCR / D-FINE layout / document route
+//   cc-by-nc-4.0             Jina OCR v1 (and CC BY-NC metadata), Transcoda
+//   cc-by-nc-sa-3.0          PosFormer (CROHME)
+// A load is accepted when crispembed_accept_model_license(tag) was called in
+// this process, or when the licence's acknowledgement variable is on
+// (CRISPEMBED_ACCEPT_QWEN_RESEARCH_LICENSE, _TONGYI_QIANWEN_LICENSE,
+// _LFM_LICENSE, _OXR_LICENSE, _CC_BY_NC_LICENSE for every cc-by-nc* tag).
+// Download acceptance (--accept-license, CRISPEMBED_ACCEPT_LICENSE,
+// crispembed_resolve_model_accepting) does not cover loading. A refused load
+// prints the licence and these options; the OCR pipeline reports it through
+// crispembed_ocr_pipeline_last_error. Engine feature gates such as
+// CRISPEMBED_TELEOCR=1 still apply separately.
+//
+// crispembed_accept_model_license records the user's consent to exactly one
+// tag for the rest of the process (crispembed_resolve_model_accepting does
+// not). NULL, "", "all" and "*" are refused. Returns 1 when recorded, else 0.
+// Thread-safe; call before the load.
+CRISPEMBED_API int crispembed_accept_model_license(const char * spdx);
+// 1 when a load of weights under `spdx` is currently acknowledged by any of
+// the routes above, else 0. Never prompts.
+CRISPEMBED_API int crispembed_model_license_load_accepted(const char * spdx);
+// Withdraw every consent recorded by crispembed_accept_model_license
+// (environment variables are not changed). Contexts already loaded stay loaded.
+CRISPEMBED_API void crispembed_reset_model_license_acceptance(void);
+// The most recent load refusal on the CALLING thread (the message above), or
+// "" when none. crispembed_ocr_model_init clears it first, so after a NULL
+// return a non-empty value means the licence, not the file, stopped the load.
+// Valid until the next refusal on this thread.
+CRISPEMBED_API const char * crispembed_model_license_last_refusal(void);
 // Offline mode: when on, crispembed_resolve_model never touches the network —
 // it returns cached/local files only and fails with a message otherwise. Also
 // enabled by CRISPEMBED_OFFLINE=1 or a truthy HF_HUB_OFFLINE, even when
@@ -401,9 +447,74 @@ CRISPEMBED_API const char * crispembed_token_str(const crispembed_context * ctx,
 // Tokenizer family. Callers use this to interpret subword markers:
 //   1 = WordPiece (## prefix continues a word)
 //   2 = SentencePiece (U+2581 ▁ prefix starts a new word)
-//   3 = BPE (no SimAlign support — for decoder models)
+//   3 = BPE (a word start is "Ġ" in byte-level vocabularies, "▁" in SentencePiece-style ones)
 //   0 = unknown
 CRISPEMBED_API int crispembed_tokenizer_kind(const crispembed_context * ctx);
+
+// ---------------------------------------------------------------------------
+// Word alignment (awesome-align, SimAlign)
+// ---------------------------------------------------------------------------
+// Links the words of a sentence to the words of its translation with an encoder
+// that knows both languages (mBERT, XLM-R, RoBERTa and models derived from them). The caller splits both sentences into words, punctuation
+// separated; link indices refer to those arrays. The context's text prefix is
+// not applied. See docs/word-alignment.md.
+
+enum {
+    CRISPEMBED_WORD_ALIGN_AUTO = 0,     // the GGUF's crispembed.word_align.method, else SimAlign
+    CRISPEMBED_WORD_ALIGN_AWESOME = 1,  // bidirectional softmax/entmax over raw dot products
+    CRISPEMBED_WORD_ALIGN_SIMALIGN = 2, // matching on cosine similarity
+};
+enum { CRISPEMBED_WORD_ALIGN_SOFTMAX = 0, CRISPEMBED_WORD_ALIGN_ENTMAX15 = 1 };
+enum {
+    CRISPEMBED_WORD_ALIGN_INTER = 0,   // mutual argmax: highest precision
+    CRISPEMBED_WORD_ALIGN_ITERMAX = 1, // mutual argmax plus one damped round: balanced
+    CRISPEMBED_WORD_ALIGN_MWMF = 2,    // maximum-weight matching: highest recall
+    CRISPEMBED_WORD_ALIGN_FWD = 3,     // argmax per source token
+    CRISPEMBED_WORD_ALIGN_REV = 4,     // argmax per target token
+};
+
+typedef struct crispembed_word_align_params {
+    int method;              // CRISPEMBED_WORD_ALIGN_AUTO / _AWESOME / _SIMALIGN
+    int layer;               // hidden state to align on; -1 = the GGUF's layer, else 8 or the last (0 = embeddings)
+    int extraction;          // awesome: _SOFTMAX (default) or _ENTMAX15
+    float softmax_threshold; // awesome + softmax: minimum probability in both directions, default 0.001
+    int matching;            // simalign: _INTER / _ITERMAX (default) / _MWMF / _FWD / _REV
+    int average_words;       // simalign: 0 = match subwords (default), 1 = match averaged word vectors
+    float distortion;        // simalign: penalty for links far from the diagonal, 0 (default) to 1
+    int window;              // > 0: divide texts of several sentences, see below; 0 (default): only if too long
+} crispembed_word_align_params;
+
+typedef struct crispembed_word_link {
+    int32_t src; // index into src_words
+    int32_t tgt; // index into tgt_words
+    float score; // 0..1; awesome: link probability, simalign: (cosine + 1) / 2, times the distortion penalty
+} crispembed_word_link;
+
+CRISPEMBED_API crispembed_word_align_params crispembed_word_align_default_params(void);
+
+// Returns the number of links, ordered by (src, tgt), or -1 on failure (see
+// crispembed_word_align_error). params may be NULL for the defaults. *out_links
+// is owned by ctx and valid until the next crispembed_word_align call.
+//
+// Both methods were made for single sentences and link more words wrongly the
+// longer a text is. For paragraphs set `window`: the texts are divided at sentence
+// ends that belong together, which are looked for in windows of that many subwords
+// (128 is a good value), and each part is aligned alone. Without sentence ends,
+// overlapping windows are aligned. Texts beyond the encoder's limit (510 subwords for
+// mBERT and XLM-R) are always divided.
+CRISPEMBED_API int crispembed_word_align(crispembed_context * ctx, const char * const * src_words, int n_src,
+                                         const char * const * tgt_words, int n_tgt,
+                                         const crispembed_word_align_params * params,
+                                         const crispembed_word_link ** out_links);
+
+// The unnormalized hidden states alignment runs on, for callers with their own
+// matching: row-major [*out_n_tokens, *out_dim] without special tokens, plus the
+// word index of each row. layer as in crispembed_word_align_params. NULL on
+// failure. Owned by ctx and valid until the next encode call.
+CRISPEMBED_API const float * crispembed_encode_words(crispembed_context * ctx, const char * const * words, int n_words,
+                                                     int layer, const int32_t ** out_word_ids, int * out_n_tokens,
+                                                     int * out_dim);
+CRISPEMBED_API const char * crispembed_word_align_error(const crispembed_context * ctx);
 
 // Typed schema decisions (choice, score, noul). Opt-in CPU backend:
 // CRISPEMBED_GEMMA_DECISION=1. JSON request: {state,questions,workflow?}.
@@ -932,6 +1043,47 @@ CRISPEMBED_API const crispembed_ocr_result * crispembed_ocr(void * ctx, const ch
 CRISPEMBED_API const char * crispembed_ocr_recognize(void * ctx, const char * image_path, int * out_len);
 
 // ---------------------------------------------------------------------------
+// Document splitting (PageCleave) - find where each document starts in one
+// ordered stack of pages. Native port of github.com/arbazsiddiqui/pagecleave;
+// model: registry name "pagecleave", the upstream tiny.json, or its GGUF.
+// No GPU and no network. CRISPEMBED_DOC_SPLIT=0 disables it. docs/doc-split.md.
+// ---------------------------------------------------------------------------
+#define CRISPEMBED_DOC_SPLIT_PAGE_SIZE 224
+#define CRISPEMBED_DOC_SPLIT_SQUARE_BYTES (224 * 224)
+typedef struct crispembed_doc_split_context crispembed_doc_split_context;
+
+typedef struct crispembed_doc_split_document {
+    int first_page; // 1-based, inclusive
+    int last_page;  // 1-based, inclusive
+    double start_probability;
+} crispembed_doc_split_document;
+
+/// Local model path. NULL on failure; crispembed_doc_split_error(NULL) then has
+/// this thread's reason.
+CRISPEMBED_API crispembed_doc_split_context * crispembed_doc_split_init(const char * model_path);
+CRISPEMBED_API void crispembed_doc_split_free(crispembed_doc_split_context * ctx);
+CRISPEMBED_API const char * crispembed_doc_split_error(const crispembed_doc_split_context * ctx);
+/// Threshold stored in the model (0.48 for the published one).
+CRISPEMBED_API double crispembed_doc_split_default_cut(const crispembed_doc_split_context * ctx);
+/// Reduce one page image to the CRISPEMBED_DOC_SPLIT_SQUARE_BYTES grey square the
+/// model reads. Tightly packed uint8, 1-4 channels, alpha ignored. 1=success.
+CRISPEMBED_API int crispembed_doc_split_prepare_page(const uint8_t * pixels, int width, int height, int channels,
+                                                     uint8_t * out_square);
+CRISPEMBED_API int crispembed_doc_split_prepare_file(const char * image_path, uint8_t * out_square);
+/// Split n_pages. texts[i] is the page's UTF-8 text, lines separated by newlines
+/// (NULL = empty). `squares` is n_pages consecutive prepared squares, or NULL to
+/// use text only, which is much less accurate. `cut` < 0 uses the model's own
+/// threshold; a lower cut finds more documents. Returns at least one document,
+/// owned by ctx and valid until the next run/free, or NULL on failure.
+CRISPEMBED_API const crispembed_doc_split_document * crispembed_doc_split_run(crispembed_doc_split_context * ctx,
+                                                                              const char * const * texts,
+                                                                              const uint8_t * squares, int n_pages,
+                                                                              double cut, int * out_n);
+/// Per page, the probability that it starts a document (page 1 is always 1).
+/// From the last successful run; same lifetime.
+CRISPEMBED_API const double * crispembed_doc_split_probabilities(const crispembed_doc_split_context * ctx, int * out_n);
+
+// ---------------------------------------------------------------------------
 // OCR Pipeline (orchestrator) — source-type routing + per-stage image cleanup
 // (classical + NAFNet) + engine + text-yield/confidence accept-gate escalation.
 // Composes scan_cleanup + the ggml OCR engines; see ocr_orchestrator.h.
@@ -1038,6 +1190,23 @@ CRISPEMBED_API float crispembed_ocr_pipeline_region_rec_confidence(void * ctx, i
 /// the recognizer doesn't expose sequence confidence.
 CRISPEMBED_API const float * crispembed_ocr_pipeline_region_char_conf(void * ctx, int region_idx, int * out_len);
 
+// Optional document-splitting step for multi-page stacks. Off until a model is
+// set. Each successful crispembed_ocr_pipeline_run then also records its page
+// (final full_text plus a 224 x 224 grey thumbnail), so the caller keeps running
+// one image at a time, in page order, and asks for the documents at the end.
+/// Load a PageCleave model into this pipeline and start with no pages. `cut` < 0
+/// uses the model's own threshold. NULL/"" model_path turns the step off.
+/// 1=success, 0=failure (crispembed_doc_split_error(NULL) has the reason; the
+/// previous setting is kept).
+CRISPEMBED_API int crispembed_ocr_pipeline_set_doc_split(void * ctx, const char * model_path, double cut);
+/// Documents in the pages recorded so far; page numbers count successful runs
+/// from 1. Owned by ctx, valid until the next run/documents/reset/free. NULL
+/// when the step is off, no page was recorded, or splitting failed (then
+/// crispembed_ocr_pipeline_last_error has the reason).
+CRISPEMBED_API const crispembed_doc_split_document * crispembed_ocr_pipeline_documents(void * ctx, int * out_n);
+/// Forget the recorded pages before starting another stack.
+CRISPEMBED_API void crispembed_ocr_pipeline_reset_pages(void * ctx);
+
 CRISPEMBED_API void crispembed_ocr_pipeline_free(void * ctx);
 
 // ---------------------------------------------------------------------------
@@ -1112,10 +1281,53 @@ CRISPEMBED_API const crispembed_text_det_result * crispembed_text_det(void * ctx
 CRISPEMBED_API const float * crispembed_text_det_heatmap(void * ctx, int * out_h, int * out_w);
 
 // ---------------------------------------------------------------------------
+// Kraken BLLA — Baseline & Region Layout Analysis for historical manuscripts
+// (small-models-for-glam/kraken-blla-base, Apache-2.0, GGUF arch="kraken_blla").
+// Disabled cleanly if CRISPEMBED_KRAKEN_BLLA=0.
+// ---------------------------------------------------------------------------
+
+typedef struct crispembed_blla_context crispembed_blla_context;
+
+CRISPEMBED_API crispembed_blla_context * crispembed_blla_init(const char * model_path, int n_threads);
+CRISPEMBED_API void crispembed_blla_free(crispembed_blla_context * ctx);
+
+/// Segment an RGB, RGBA, or grayscale uint8 page image into regions and
+/// reading-ordered baseline/boundary polygons. Returns an owned JSON string
+/// (valid until the next call or crispembed_blla_free), or NULL on error.
+/// Pass <= 0 for baseline_threshold or region_threshold to use defaults (0.30 / 0.50).
+CRISPEMBED_API const char * crispembed_blla_segment(crispembed_blla_context * ctx, const uint8_t * pixels, int width,
+                                                    int height, int channels, float baseline_threshold,
+                                                    float region_threshold);
+
+/// Get the raw [out_c, out_h, out_w] float32 sigmoid heatmap from the last segment call.
+CRISPEMBED_API const float * crispembed_blla_heatmap(const crispembed_blla_context * ctx, int * out_c, int * out_h,
+                                                     int * out_w);
+
+CRISPEMBED_API const char * crispembed_blla_last_error(const crispembed_blla_context * ctx);
+
+// ---------------------------------------------------------------------------
 // Named Entity Recognition — GLiNER zero-shot NER.
 // Detects arbitrary entity types specified at inference time.
 // Currently supports GLiNER-LFM (LFM2.5 bidirectional backbone).
 // ---------------------------------------------------------------------------
+
+// Desktop builds include document NLP by default. CRISPEMBED_ARABIC_NLP=0 disables it.
+// Null paths omit a component. Supply a trusted
+// manifest digest alongside the Camel Morph manifest. One caller per context.
+typedef struct crispembed_arabic crispembed_arabic;
+CRISPEMBED_API crispembed_arabic * crispembed_arabic_init(const char * model, const char * manifest,
+                                                          const char * sha256, const char * diacritizer,
+                                                          const char * encoder, const char * ner, int threads,
+                                                          char * error, size_t capacity);
+// Same ownership and process/free functions. Language is ar, he, la, grc or fa.
+CRISPEMBED_API crispembed_arabic * crispembed_nlp_init(const char * language, const char * model, const char * manifest,
+                                                       const char * sha256, const char * diacritizer,
+                                                       const char * encoder, const char * ner, int threads,
+                                                       char * error, size_t capacity);
+// Borrowed UTF-8 JSON valid until the next process call or free. Null on failure.
+CRISPEMBED_API const char * crispembed_arabic_process(crispembed_arabic * ctx, const char * text, char * error,
+                                                      size_t capacity);
+CRISPEMBED_API void crispembed_arabic_free(crispembed_arabic * ctx);
 
 typedef struct crispembed_ner_entity {
     int start_char;     // character offset in input text
@@ -1526,11 +1738,36 @@ CRISPEMBED_API int crispembed_scan_cleanup_process_simple(void * ctx, const uint
 // Unlimited-OCR (v1) and Unlimited-OCR-2 share id 13; a variant-2 GGUF needs
 // CRISPEMBED_UNLIMITED_OCR2=1. MiniCPM-OCR needs CRISPEMBED_MINICPM_OCR=1 and
 // CRISPEMBED_QWEN35_OCR=1.
+#define CRISPEMBED_OCR_ENGINE_DBNET_TROCR 0
+#define CRISPEMBED_OCR_ENGINE_SURYA 1
+#define CRISPEMBED_OCR_ENGINE_GOT 2
+#define CRISPEMBED_OCR_ENGINE_GLM 3
+#define CRISPEMBED_OCR_ENGINE_QWEN2VL 4
+#define CRISPEMBED_OCR_ENGINE_INTERNVL2 5
+#define CRISPEMBED_OCR_ENGINE_TESSERACT 6
+#define CRISPEMBED_OCR_ENGINE_PARSEQ 7
+#define CRISPEMBED_OCR_ENGINE_DEEPSEEK_OCR2 8
+#define CRISPEMBED_OCR_ENGINE_PIX2STRUCT 9
+#define CRISPEMBED_OCR_ENGINE_GRANITE_VISION 10
+#define CRISPEMBED_OCR_ENGINE_LIGHTONOCR 11
+#define CRISPEMBED_OCR_ENGINE_QWEN3VL 12
 #define CRISPEMBED_OCR_ENGINE_UNLIMITED_OCR 13
+#define CRISPEMBED_OCR_ENGINE_UNIFIED 14
+#define CRISPEMBED_OCR_ENGINE_TESSERACT_FRAKTUR 15
+#define CRISPEMBED_OCR_ENGINE_PPOCRV6 16
+#define CRISPEMBED_OCR_ENGINE_EASYOCR 17
+#define CRISPEMBED_OCR_ENGINE_OLMOCR 18
+#define CRISPEMBED_OCR_ENGINE_LFM2_VL 19
+#define CRISPEMBED_OCR_ENGINE_QWEN35_OCR 20
+#define CRISPEMBED_OCR_ENGINE_OVISOCR2 21
+#define CRISPEMBED_OCR_ENGINE_OVISOCR3 22
 #define CRISPEMBED_OCR_ENGINE_MINICPM_OCR 23
 #define CRISPEMBED_OCR_ENGINE_TELEOCR 24
 #define CRISPEMBED_OCR_ENGINE_MINERU25_PRO 25
 #define CRISPEMBED_OCR_ENGINE_OXR 26
+#define CRISPEMBED_OCR_ENGINE_LECTOR 27
+// One past the highest assigned selector (append-only; grows with new engines).
+#define CRISPEMBED_OCR_ENGINE_COUNT 28
 
 /// One pipeline stage: engine + models + cleanup + engine params + accept-gate.
 typedef struct crispembed_ocr_stage {
@@ -1549,6 +1786,7 @@ typedef struct crispembed_ocr_stage {
                           // 24=teleocr (experimental, CRISPEMBED_TELEOCR; explicit local GGUF)
                           // 25=mineru25_pro (native basic page pipeline; CRISPEMBED_MINERU25_PRO)
                           // 26=oxr (recognition/read-order only; CRISPEMBED_OXR)
+                          // 27=lector (4B v2 or 2B v1 page, fixed prompt, local model_a)
     const char * model_a; // det / single-model GGUF
     const char * model_b; // rec GGUF (dbnet_trocr / surya)
     const char * model_c; // optional line-orientation GGUF (PP-LCNet 0/180)
@@ -1584,6 +1822,14 @@ CRISPEMBED_API void * crispembed_ocr_pipeline_init_stages(
     const char * truecase_model, // optional truecaser GGUF for post-OCR truecasing (NULL/"" = off)
     const char * tess_model_dir, // dir of tesseract-{lang} GGUFs for LID auto-select (NULL/"" = off)
     const crispembed_ocr_stage * stages, int n_stages, int n_threads);
+
+/// ABI probe for language bindings: returns sizeof(crispembed_ocr_stage) and,
+/// when `offsets` is non-NULL, writes offsetof() of its 22 members in
+/// declaration order (source_type .. page_segmentation; the nested `cleanup`
+/// struct counts as one member), at most n_offsets of them. A binding test compares its #[repr(C)]
+/// mirror with this, so a missing or reordered field fails a test instead of
+/// shifting every later field at run time. Loads nothing.
+CRISPEMBED_API size_t crispembed_ocr_stage_abi(size_t * offsets, int n_offsets);
 
 // ---------------------------------------------------------------------------
 // Punctuation Restoration — FireRedPunc / PCS
@@ -1807,6 +2053,16 @@ CRISPEMBED_API const char * crispembed_marker_progress(crispembed_marker_context
 /// warnings and block geometry.
 CRISPEMBED_API const char * crispembed_marker_render(crispembed_marker_context * ctx, const char * format);
 CRISPEMBED_API const char * crispembed_marker_metadata(crispembed_marker_context * ctx);
+/// Optional step after a successful conversion: split the converted pages into
+/// documents with a PageCleave model (see crispembed_doc_split_*). Uses the
+/// extracted page text and renders the pages of the original file again, so that
+/// file must still be readable. Pages are numbered from 1 in the original file.
+/// `cut` < 0 uses the model's threshold. Owned by ctx, valid until the next
+/// split/convert/start/step/open_extraction or free. NULL on failure
+/// (crispembed_marker_error).
+CRISPEMBED_API const crispembed_doc_split_document * crispembed_marker_split_documents(crispembed_marker_context * ctx,
+                                                                                       const char * model_path,
+                                                                                       double cut, int * out_n);
 /// NULL ctx returns this thread's last initialization/invalid-handle error.
 CRISPEMBED_API const char * crispembed_marker_error(const crispembed_marker_context * ctx);
 /// Image assets use safe generated basenames. Borrowed pointers remain valid

@@ -11,7 +11,7 @@ import os
 import platform
 import numpy as np
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 
 def _find_lib():
@@ -132,6 +132,28 @@ class _CrispEmbedHparams(ctypes.Structure):
         ("n_output", ctypes.c_int32),
         ("layer_norm_eps", ctypes.c_float),
     ]
+
+
+class _WordAlignParams(ctypes.Structure):
+    _fields_ = [("method", ctypes.c_int), ("layer", ctypes.c_int), ("extraction", ctypes.c_int),
+                ("softmax_threshold", ctypes.c_float), ("matching", ctypes.c_int),
+                ("average_words", ctypes.c_int), ("distortion", ctypes.c_float), ("window", ctypes.c_int)]
+
+
+class _WordLink(ctypes.Structure):
+    _fields_ = [("src", ctypes.c_int32), ("tgt", ctypes.c_int32), ("score", ctypes.c_float)]
+
+
+class WordLink(NamedTuple):
+    """One word-alignment link: indices into the two word lists, score 0..1."""
+    src: int
+    tgt: int
+    score: float
+
+
+_WORD_ALIGN_METHODS = {"auto": 0, "awesome": 1, "simalign": 2}
+_WORD_ALIGN_EXTRACTIONS = {"softmax": 0, "entmax15": 1}
+_WORD_ALIGN_MATCHINGS = {"inter": 0, "itermax": 1, "mwmf": 2, "fwd": 3, "rev": 4}
 
 
 class CrispEmbed:
@@ -270,6 +292,19 @@ class CrispEmbed:
         if hasattr(lib, "crispembed_last_token_ids"):
             lib.crispembed_last_token_ids.argtypes = [ctypes.c_void_p]
             lib.crispembed_last_token_ids.restype = ctypes.POINTER(ctypes.c_int32)
+        if hasattr(lib, "crispembed_word_align"):
+            words = ctypes.POINTER(ctypes.c_char_p)
+            lib.crispembed_word_align_default_params.argtypes = []
+            lib.crispembed_word_align_default_params.restype = _WordAlignParams
+            lib.crispembed_word_align.argtypes = [ctypes.c_void_p, words, ctypes.c_int, words, ctypes.c_int,
+                ctypes.POINTER(_WordAlignParams), ctypes.POINTER(ctypes.POINTER(_WordLink))]
+            lib.crispembed_word_align.restype = ctypes.c_int
+            lib.crispembed_encode_words.argtypes = [ctypes.c_void_p, words, ctypes.c_int, ctypes.c_int,
+                ctypes.POINTER(ctypes.POINTER(ctypes.c_int32)), ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int)]
+            lib.crispembed_encode_words.restype = ctypes.POINTER(ctypes.c_float)
+            lib.crispembed_word_align_error.argtypes = [ctypes.c_void_p]
+            lib.crispembed_word_align_error.restype = ctypes.c_char_p
         if hasattr(lib, "crispembed_has_masked_lm"):
             lib.crispembed_has_masked_lm.argtypes = [ctypes.c_void_p]
             lib.crispembed_has_masked_lm.restype = ctypes.c_int
@@ -516,6 +551,76 @@ class CrispEmbed:
             raise RuntimeError("Per-token encoding returned no token IDs")
         ids = np.ctypeslib.as_array(ids_ptr, shape=(n.value,)).copy()
         return ids, features
+
+    @staticmethod
+    def _word_array(words: Sequence[str]):
+        if isinstance(words, str):
+            raise TypeError("Pass a list of words, not a string")
+        encoded = [w.encode("utf-8") for w in words]
+        if any(b"\0" in w for w in encoded):
+            raise ValueError("A word contains a NUL character")
+        return (ctypes.c_char_p * len(encoded))(*encoded)
+
+    def _require_word_align(self):
+        if not hasattr(self._lib, "crispembed_word_align"):
+            raise RuntimeError("This library has no word alignment API")
+
+    def align_words(self, src_words: Sequence[str], tgt_words: Sequence[str], *, method: str = "auto",
+                    layer: Optional[int] = None, extraction: str = "softmax",
+                    softmax_threshold: Optional[float] = None, matching: str = "itermax",
+                    average_words: bool = False, distortion: float = 0.0, window: int = 0) -> List[WordLink]:
+        """Link the words of a sentence to the words of its translation.
+
+        Both sides are lists of words with punctuation separate; the links'
+        indices refer to them. method is "awesome" (awesome-align; uses
+        extraction and softmax_threshold), "simalign" (uses matching,
+        average_words and distortion) or "auto" (what the GGUF was converted
+        for, else SimAlign). matching is "inter", "itermax", "mwmf", "fwd" or
+        "rev". Needs an encoder that knows both languages.
+
+        For paragraphs set window=128: they are divided at sentence ends that
+        belong together, looked for in windows of that many subwords, and each
+        part is aligned alone. 0 aligns the texts as a whole, like upstream,
+        unless they are too long for the encoder.
+        """
+        self._require_word_align()
+        params = self._lib.crispembed_word_align_default_params()
+        try:
+            params.method = _WORD_ALIGN_METHODS[method]
+            params.extraction = _WORD_ALIGN_EXTRACTIONS[extraction]
+            params.matching = _WORD_ALIGN_MATCHINGS[matching]
+        except KeyError as exc:
+            raise ValueError(f"Unknown word alignment option {exc}") from None
+        params.layer = -1 if layer is None else layer
+        if softmax_threshold is not None:
+            params.softmax_threshold = softmax_threshold
+        params.average_words = int(average_words)
+        params.distortion = distortion
+        params.window = window
+        src, tgt = self._word_array(src_words), self._word_array(tgt_words)
+        links = ctypes.POINTER(_WordLink)()
+        n = self._lib.crispembed_word_align(self._ctx, src, len(src), tgt, len(tgt),
+                                            ctypes.byref(params), ctypes.byref(links))
+        if n < 0:
+            raise RuntimeError(self._lib.crispembed_word_align_error(self._ctx).decode("utf-8", "replace"))
+        return [WordLink(links[i].src, links[i].tgt, links[i].score) for i in range(n)]
+
+    def encode_words(self, words: Sequence[str], *, layer: Optional[int] = None) -> Tuple[np.ndarray, np.ndarray]:
+        """Return (word_ids, features) for a pre-split sentence, copied from the model.
+
+        One unnormalized row per subword at the alignment layer, without special
+        tokens; word_ids gives the word each row belongs to.
+        """
+        self._require_word_align()
+        array = self._word_array(words)
+        ids = ctypes.POINTER(ctypes.c_int32)()
+        n, dim = ctypes.c_int(), ctypes.c_int()
+        ptr = self._lib.crispembed_encode_words(self._ctx, array, len(array), -1 if layer is None else layer,
+                                                ctypes.byref(ids), ctypes.byref(n), ctypes.byref(dim))
+        if not ptr:
+            raise RuntimeError(self._lib.crispembed_word_align_error(self._ctx).decode("utf-8", "replace"))
+        return (np.ctypeslib.as_array(ids, shape=(n.value,)).copy(),
+                np.ctypeslib.as_array(ptr, shape=(n.value, dim.value)).copy())
 
     @property
     def has_masked_lm(self) -> bool:
@@ -1267,6 +1372,33 @@ class CrispEmbed:
             "display_name": display,
             "requires_acceptance": rc == 1,
         }
+
+    @staticmethod
+    def accept_model_license(spdx: str, lib_path: Optional[str] = None) -> None:
+        """Acknowledge one restricted licence for model loads in this process.
+
+        Engines whose weights carry a restricted licence (for example TeleOCR
+        under ``qwen-research`` or GOT-OCR2 under ``tongyi-qianwen-research``)
+        refuse to load them until it is accepted. ``"all"``, ``"*"`` and ``""``
+        are refused. No environment variable is set.
+        """
+        if not spdx or spdx in ("all", "*"):
+            raise ValueError("spdx must be one exact licence tag")
+        lib = _load_library(lib_path)
+        fn = lib.crispembed_accept_model_license
+        fn.argtypes = [ctypes.c_char_p]
+        fn.restype = ctypes.c_int
+        if fn(spdx.encode("utf-8")) != 1:
+            raise ValueError(f"licence tag refused: {spdx}")
+
+    @staticmethod
+    def model_license_load_accepted(spdx: str, lib_path: Optional[str] = None) -> bool:
+        """True when loads of weights under ``spdx`` are currently acknowledged."""
+        lib = _load_library(lib_path)
+        fn = lib.crispembed_model_license_load_accepted
+        fn.argtypes = [ctypes.c_char_p]
+        fn.restype = ctypes.c_int
+        return fn(spdx.encode("utf-8")) == 1
 
     @staticmethod
     def query_prefix(model_name: str, lib_path: Optional[str] = None) -> str:
@@ -4306,6 +4438,7 @@ OCR_ENGINE_UNLIMITED_OCR = 13
 OCR_ENGINE_MINICPM_OCR = 23
 OCR_ENGINE_MINERU25_PRO = 25
 OCR_ENGINE_OXR = 26
+OCR_ENGINE_LECTOR = 27
 
 
 class _CrispOcrStage(ctypes.Structure):
@@ -4405,6 +4538,7 @@ class CrispOcrOrchestrator:
                  punct_model: Optional[str] = None,
                  n_threads: int = 4, lib_path: Optional[str] = None, stages=None):
         self._lib = _load_library(lib_path)
+        self._lib_path = lib_path
         _setup_ocr_orchestrator_signatures(self._lib)
         _setup_ocr_pipeline_signatures(self._lib)  # for _CrispOcrResult
         if stages is not None:
@@ -4490,6 +4624,42 @@ class CrispOcrOrchestrator:
             "mean_confidence": mean_conf.value,
             "regions": regions,
         }
+
+    def set_doc_split(self, model: Optional[str] = "pagecleave", *, cut: Optional[float] = None,
+                      auto_download: Optional[bool] = None) -> None:
+        """Turn on the document-splitting step, or off with ``model=None``.
+
+        Every later successful :meth:`run` also records its page. Run the pages
+        of one stack in order, then call :meth:`documents`. ``model`` is a path
+        or registry name.
+        """
+        from ._doc_split import _cut, _error, _signature
+        limit = _cut(cut)
+        path = (CrispEmbed.resolve_model(os.fspath(model), auto_download=auto_download, lib_path=self._lib_path)
+                if model else None)
+        fn = _signature(self._lib, "crispembed_ocr_pipeline_set_doc_split",
+                        [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_double], ctypes.c_int)
+        if not fn(self._ctx, path.encode("utf-8") if path else None, limit):
+            raise RuntimeError(_error(self._lib))
+
+    def documents(self) -> list:
+        """Documents in the pages recorded since the last reset (``SplitDocument``)."""
+        from ._doc_split import _Document, _documents, _signature
+        fn = _signature(self._lib, "crispembed_ocr_pipeline_documents",
+                        [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)], ctypes.POINTER(_Document))
+        count = ctypes.c_int(0)
+        found = fn(self._ctx, ctypes.byref(count))
+        if not found:
+            detail = self._lib.crispembed_ocr_pipeline_last_error(self._ctx)
+            if detail:
+                raise RuntimeError(detail.decode("utf-8", "replace"))
+            return []
+        return _documents(found, count.value)
+
+    def reset_pages(self) -> None:
+        """Forget the recorded pages before starting another stack."""
+        from ._doc_split import _signature
+        _signature(self._lib, "crispembed_ocr_pipeline_reset_pages", [ctypes.c_void_p], None)(self._ctx)
 
     def region_rec_confidence(self, region_idx: int) -> float:
         """Return the mean per-character recognition confidence for a region.

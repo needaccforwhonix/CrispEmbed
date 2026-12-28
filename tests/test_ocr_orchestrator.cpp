@@ -13,6 +13,7 @@
 #include "core/clean_exit.h"
 #include "crispembed.h"
 #include "core/json_value.h"
+#include "glm_ocr.h"
 
 // stbi_write_png is exported by the crispembed lib.
 extern "C" int stbi_write_png(char const * filename, int w, int h, int comp, const void * data, int stride_in_bytes);
@@ -946,6 +947,35 @@ static void test_unified_failure_status() {
     CHECK(std::strcmp(crispembed_ocr_pipeline_last_error(ctx), "OCR image path is NULL") == 0,
           "next invalid request replaces the previous failure");
     crispembed_ocr_pipeline_free(ctx);
+
+    length = 99;
+    CHECK(glm_ocr_recognize_raw(nullptr, pixels.data(), 32, 32, 3, &length) == nullptr && length == 0,
+          "invalid GLM-OCR RGB context returns NULL and clears length");
+    const float gray = 1.0f;
+    length = 99;
+    CHECK(glm_ocr_recognize(nullptr, &gray, 1, 1, &length) == nullptr && length == 0,
+          "invalid GLM-OCR grayscale context returns NULL and clears length");
+
+    for (const auto & [engine, name] :
+         { std::pair{ 0, "TrOCR" }, std::pair{ 1, "TrOCR" }, std::pair{ 3, "GLM-OCR" }, std::pair{ 11, "LightOnOCR" },
+           std::pair{ 16, "PP-OCRv6 detector" }, std::pair{ 21, "OvisOCR2" }, std::pair{ 23, "MiniCPM-OCR" } }) {
+        crispembed_ocr_stage model_stage = stage;
+        model_stage.engine = engine;
+        if (engine == 0 || engine == 1 || engine == 16) model_stage.model_b = "missing-ocr-recognizer-fixture.gguf";
+        ctx = crispembed_ocr_pipeline_init_stages(0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &model_stage,
+                                                  1, 1);
+        CHECK(ctx != nullptr, "model failure fixture initializes lazily");
+        if (!ctx) continue;
+        count = 99;
+        text = "stale";
+        confidence = 1;
+        CHECK(crispembed_ocr_pipeline_run(ctx, path.c_str(), &count, &text, &confidence) == nullptr,
+              "unavailable stage model returns NULL results");
+        CHECK(count == 0 && text == nullptr && confidence == 0, "stage failure clears outputs");
+        CHECK(std::strstr(crispembed_ocr_pipeline_last_error(ctx), name) != nullptr,
+              "stage configuration or model failure survives the C boundary");
+        crispembed_ocr_pipeline_free(ctx);
+    }
 
     // Real run_file/C boundary: a permissive unknown empty second stage must
     // not short-circuit the reported failure from the first unified stage.

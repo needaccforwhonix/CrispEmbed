@@ -1,6 +1,12 @@
 # Contributing: Adding a New Model to CrispEmbed
 
-This guide covers adding a new model backend (OCR, embedding, face, etc.) to CrispEmbed. Follow the same six-step pattern used for every model in the codebase.
+This guide covers adding a new model backend (OCR, embedding, face, etc.) to CrispEmbed. Use the checklist below for implementation and verification.
+
+For new and existing OCR models, first [claim a lane](../PLAN.md#ocr-claims)
+and follow the [OCR contribution and replay protocol](ocr-agent-protocol.md).
+Read the original inference path and freeze the comparison before changing
+code. When fixing a port, start with the first differing stage. A new
+converter or quantization may be unnecessary.
 
 ## Checklist Summary
 
@@ -17,7 +23,7 @@ This guide covers adding a new model backend (OCR, embedding, face, etc.) to Cri
        [`docs/environment-variables.md`](environment-variables.md) and run
        `python tools/list_env_vars.py --write`; `tests/test_env_vars_documented.py`
        (Lint) fails on an undocumented `CRISPEMBED_*` read
-10. [ ] `tools/format.sh --fix`, claim/update `PLAN.md` ownership and pending gates;
+10. [ ] `tools/format.sh --fix`, update the existing `PLAN.md` claim and pending gates,
    put completed milestones/evidence in `HISTORY.md` and measured quality/timing in `PERFORMANCE.md`
 
 ---
@@ -106,9 +112,9 @@ Create `tools/dump_yourmodel_reference.py`.
 > the dumper derives its `BertConfig` from the checkpoint's own tensor shapes
 > rather than a `config.json` (so it does not pull a 411 MB backbone just to
 > overwrite it), and the comparator takes an explicit `min-cos` instead of
-> hard-coding one — because the same 0.93 that means "structural bug" at f16
-> means "the quantiser" at q4_k, and the way you tell them apart is by running
-> the f16 arm of the same graph.
+> hard-coding one. A cosine of 0.93 alone cannot identify the cause. Run
+> the same graph at F16 against the pinned source, then compare Q4_K
+> against both controls and locate the first stage that diverges.
 >
 > That harness existed for one day before it found a bug that had shipped:
 > the model prepends `[CLS]` and appends nothing, the port appended `[SEP]`, and
@@ -292,7 +298,7 @@ Three CI checks then hold the entry honest, all in `main-health.yml`:
 |---|---|
 | `fetch_model_hashes.py --check` | pin missing, or the re-host re-uploaded different bytes |
 | `fetch_model_hashes.py --check-sizes` | `"SIZE MB"` not matching the real file (4 entries were wrong when this landed) |
-| `tests/check_registry_licenses.py` | `"license"` not matching the upstream card |
+| `tests/check_registry_licenses.py` | `"license"` not matching the upstream card, a restricted card whose entry downloads without consent, or a licence that upstream changed later |
 
 For the licence, check the **base model**, not just the fine-tune's tag — and
 read `license_name` as well as `license`. Qwen2.5-VL-3B is `qwen-research`
@@ -408,6 +414,11 @@ and the argmax is what generation acts on. A model emitting fluent nonsense can
 show cos 0.9999 at every stage.
 
 ### Quantization matrix
+
+These example figures are illustrative. Apply the [precision acceptance
+policy](precision-acceptance.md) to actual final outputs. For OCR also
+apply the [per-class gates](../PLAN.md#compact-ocr-support-and-quality-gates).
+Record failed intermediate checks separately.
 | Format | Size | Parity (cos) | Notes |
 |--------|------|-------------|-------|
 | F32    | ~4x  | baseline    | Development only |
@@ -484,6 +495,7 @@ Utility libraries (not model backends) follow a lighter pattern.
 | OCR renderers (text, hOCR, ALTO, PDF) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | OCR pipeline (det+rec+reading order) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | OCR full pipeline (cleanup+routing) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Document splitting, standalone and as an OCR/Marker step ([`docs/doc-split.md`](doc-split.md)) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Text detection (DBNet/Surya standalone) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Layout detection (RT-DETRv2 17-class) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Punctuation restoration | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
@@ -585,10 +597,11 @@ Utility libraries (not model backends) follow a lighter pattern.
   Anything you add that can be checked without a checkpoint belongs here rather
   than in the artifact-gated tiers — a test that only runs on an equipped runner
   gates nothing on most pushes.
-- **Coordinate through `PLAN.md`.** Several sessions run in parallel against
-  this repo. Add a row to the "Active work in flight" table before starting,
-  update it at each checkpoint, and push that file to `main` so others can see
-  what is claimed.
+- **Coordinate through [PLAN](../PLAN.md)** before starting. OCR contributors
+  use the [OCR claim table](../PLAN.md#ocr-claims) and [handoff format](ocr-agent-protocol.md#claim-and-handoff).
+  Other contributors use the applicable active work table. Make the claim
+  visible on main, update it at each checkpoint and preserve other rows.
+  Move completed evidence to [HISTORY](../HISTORY.md).
 
 ---
 
@@ -602,7 +615,14 @@ run the gate:
 cmake -S . -B build -DGGML_NATIVE=OFF <backend flags>
 python scripts/check-cpu-baseline.py build     # fails the job if not portable
 cmake --build build --config Release -j4
+python scripts/check-cpu-baseline.py build --built   # x86-64 Linux legs
 ```
+
+`--built` is for ggml's two VNNI files (`repack-avx512vnni.cpp`,
+`repack-avxvnni.cpp`). They are the only ones that may use instructions above
+the baseline, because ggml calls them only after a CPU check at run time. The
+script reads the built objects and fails if anything in them could replace
+ordinary code, such as a weak symbol.
 
 `GGML_NATIVE` defaults to ON and **executes probe programs on the build
 machine** — `check_c_source_runs` with an AVX-512 binary on MSVC, `-march=native`
@@ -711,10 +731,11 @@ node tests/test_wasm_ocr_live.js
 
 The account shares a small runner pool with other repositories, so CI runs only
 what a change needs. Nothing is deleted: every check still exists and runs when
-its inputs change, on every `main` push with compiled changes, on
+its inputs change, once a day on `main`, on
 `workflow_dispatch`, and in `release.yml` on tags.
 
-**Triggers.** `push` fires only for `main` (and tags where a workflow releases);
+**Triggers.** `push` fires only for `main` (and tags where a workflow releases), and not for
+the five ordinary builds below, which check `main` once a day;
 PRs are covered by `pull_request`, so a PR update no longer runs the same
 workflow twice. `workflow_dispatch` is kept everywhere. Path-filtered
 contract workflows (`controls`, `ocr-quality`, `qwen35-decoded-audit`,
@@ -730,22 +751,45 @@ the [selector](ci-selection.md) (`tools/ci_selection.py`):
 | --- | --- |
 | Markdown, `docs/**`, `tests/results/**`, other workflows, `tools/ci-heavy/**`, `tools/kaggle/**`, `models/**` | none (no run; consumed receipts/contracts are re-included) |
 | Other Python tooling (`tools/*.py`, `tests/*.py`) | selector + result only |
-| Engine/CLI/test C++ (`src/` outside `src/core/`, `examples/`, `tests/*.cpp`) | Linux build + model-free tests, Windows MSVC build; macOS too if the file has `__APPLE__`/Metal compile markers |
+| Engine/CLI/test C++ (`src/` outside `src/core/`, `examples/`, `tests/*.cpp`) | **PR baseline**: Linux build + smoke + model-free tests (incl. the Rust/Dart Marker consumers), Windows MSVC build; macOS too if the file has `__APPLE__`/Metal compile markers |
+| `src/core/` | baseline + sibling-crispasr (+ macOS for Apple/Metal-marked files, + inpaint contracts for the core files they pin) |
+| `CMakeLists.txt`, `cmake/` whose changed lines name no platform/backend | baseline + sibling-crispasr + Rust crate |
+| `CMakeLists.txt`, `cmake/` changed lines naming Metal/Vulkan/CUDA/BLAS/Apple/iOS/Android/Emscripten/WASM/`GGML_*`/shared-lib options | everything |
+| `src/crispembed.cpp` | baseline + Rust crate |
+| Selector code, `build.yml` itself | baseline |
+| `python/**` | Linux build + model-free tests (installed wheel, Marker lifecycle) |
+| `flutter/**` | three desktops + Android x3 + iOS + Flutter bundle |
 | Inpaint Python/native, WASM wrappers, Rust crates | their own lanes only (unchanged) |
-| `CMakeLists.txt`, `cmake/`, `ggml`, `src/core/`, `src/crispembed.{h,cpp}` (C ABI), selector code, unknown paths | everything: 3 desktops, sibling-crispasr, Android x3, iOS, Flutter bundle, both WASM, Rust, inpaint x3 |
-| Push to `main` with any compiled change | everything (merged-source proof before a tag) |
-| Push to `main` with docs/evidence/tooling only | nothing beyond the PR rules above |
+| `ggml`, `.gitmodules`, `VERSION`, licenses, `src/crispembed.h` (public C header), compiler cache, unknown paths | everything: 3 desktops, sibling-crispasr, Android x3, iOS, Flutter bundle, both WASM, Rust, inpaint |
+| PR labelled `ci:full` | everything |
+| `main`, once a day | everything (merged-source proof before a tag) |
 | `workflow_dispatch` | everything in the dispatched workflow |
 
-Want the full matrix on a PR? Dispatch the workflow on the branch:
-`gh workflow run build.yml --ref <branch>`. Preview routing locally with
-`python3 tools/ci_selection.py classify <paths...>`.
+**Want the full matrix on a PR?** Add the `ci:full` label. The five ordinary
+workflows rerun at once with every lane selected, and every later push to the
+PR keeps the full matrix until the label is removed. Use it for backend, GPU,
+mobile, WASM or packaging work the baseline does not build, and before a
+release-relevant merge. Other labels never start or cancel a run. Dispatching a
+workflow on the branch (`gh workflow run build.yml --ref <branch>`) still works
+too. Preview routing locally with
+`python3 tools/ci_selection.py classify <paths...>`. `main` runs every lane once a day,
+not after each merge.
+
+**Model and contract workflows on PRs.** Path-filtered model, contract and
+evidence workflows (`controls`, `qwen35-decoded-audit`, `lfm2-arithmetic`,
+`quantize-overrides`, `ocr-render`, ...) run on a PR only for their own model
+sources, fixtures and pins. Shared build inputs (`CMakeLists.txt`, `ggml`,
+`cmake/`, `src/core/**`, `include/**`) start them on the push to `main` only.
+`tests/test_ci_selection.py` checks that no such workflow lists those globs for
+PRs and that every PR path pattern of a workflow is also a `main` push pattern,
+so nothing kept off PRs leaves CI.
 
 **Safety nets.** `tests/test_ci_selection.py` (run by every selector job)
 recomputes the import/read closure of every Python script the ordinary lanes
-run and fails if a dependency would route away from its lane, and checks that
-every tracked file the workflow filter drops selects no lane. Unknown paths
-still fail closed to full CI.
+run and fails if a dependency would route away from its lane, checks that
+every tracked file the workflow filter drops selects no lane, and checks that
+for every tracked file the PR lanes are a subset of the `main` push lanes.
+Unknown paths still fail closed to full CI.
 
 **Required checks.** `main` has no branch protection today. The workflow-level
 filter means a docs-only PR shows no `Build result` check at all. If you make
@@ -794,3 +838,20 @@ The repository has well over a hundred workflows; keep the Actions queue short.
   workflow file. Do not move a workflow whose path or blob is pinned by a protocol,
   receipt or guard test. Docs-only pushes start cheap selection/result checks;
   their expensive Build and WASM jobs remain skipped.
+- **Keep path-filtered macOS legs off pull requests.** macOS runners are the
+  scarce resource: the account gets only a few concurrent macOS jobs, shared
+  by every repository it owns, while Linux and Windows jobs start much sooner.
+  A macOS leg on a PR therefore sat queued for hours (one waited 11 h) and was
+  usually cancelled, still queued, by the PR's next push. Contract workflows
+  whose matrix only re-runs portable checks on macOS build it per event:
+
+  ```yaml
+  os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+  ```
+
+  (`qwen35-decoded-audit`, `inpaint-cli` contracts, `arabic-morph`,
+  `worksheet-cleanup`, `spacy-linux-package`). macOS still runs on the merge to
+  `main` and on `workflow_dispatch`, so dispatch the workflow on the branch when
+  a PR changes Apple-specific behaviour. The selector-driven Build macOS lane
+  is unchanged: it is already selected only for Apple/Metal-marked or shared
+  sources. The format check in `lint.yml` runs on Linux since December 2026.

@@ -207,6 +207,62 @@
           "recorded": "2026-11-10",
           "changed_by": [],
           "reason": "clang-format (style-only, required by the lint gate) applied in the aggregate integration PR199; no semantic change"
+        },
+        {
+          "from_sha256": "cdefed141b2840363672a111ebf56def2193f0f527ea1402b3bb18d59d6d4262",
+          "to_sha256": "26040b72c64bc43d68b4d8644d676b29f35d17092753ece903d8ac09644bdc14",
+          "to_blob": "840081e8ecbfd9c144c4910957c0aae16bba4064",
+          "recorded_at_commit": "fcb572f75fa95f18bb3daba6dd2d1ab5301fb526",
+          "recorded": "2026-12-19",
+          "changed_by": [
+            "7cf6f40d3210742e69d92c1d7ca27eb0efcbe848 ggml: migrate CrispEmbed to crispstrobe-ops e2ce8d48",
+            "d8fe993ca09f693dd5c659e0d9e47ee98e1b9b02 Fix PR199 static guards, formatting and heavy-CPU workflow"
+          ],
+          "reason": "ggml crispstrobe-ops API migration (7cf6f40d3) renames ggml_mul_mat_set_prec(result, GGML_PREC_F32) to ggml_prec_set_acc(result, GGML_PREC_F32) on the same result tensor. Precision request and arithmetic selection are unchanged; no model, knob, receipt or numerical result changed."
+        },
+        {
+          "from_sha256": "26040b72c64bc43d68b4d8644d676b29f35d17092753ece903d8ac09644bdc14",
+          "to_sha256": "650bcdf7fa365c8a8308bbb3f143e5da52c618c7131a07799f962acc53d0dab1",
+          "to_blob": "02c43c9c6c35aa2fa71dc6417aeb82e54213b228",
+          "recorded_at_commit": "196fd68d36e80e3e313050764138c650e4721371",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "4651fb005150d2d0639d64af06405774388609c8 Record paired CPU decodes, language filters and full alias smoke outcomes"
+          ],
+          "reason": "HTR-04: allow default-off CRISPEMBED_MEDUSA_HTR=1 in linear_grouped_cpu; formats 1-6 and default paths unchanged"
+        },
+        {
+          "from_sha256": "650bcdf7fa365c8a8308bbb3f143e5da52c618c7131a07799f962acc53d0dab1",
+          "to_sha256": "4dcce2642d97e74f2a483bd539d7159e09228a83f2b2293f91681ed055128325",
+          "to_blob": "4ca96759bb1a735a1b16f3a9cc58cb9fc4ea03a9",
+          "recorded_at_commit": "93ea9af94973f7ab65099891a543900755c14249",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "dc63184030359675629ed740bc6dc8e3c9f7e36e feat(htr): HTR-04 ENC-PSL/Medusa0.2Line-4B converter, grouped-GDN runtime, and Q4_K qualification"
+          ],
+          "reason": "clang-format HTR-04 Medusa0.2Line-4B gate lines; behavior unchanged"
+        },
+        {
+          "from_sha256": "4dcce2642d97e74f2a483bd539d7159e09228a83f2b2293f91681ed055128325",
+          "to_sha256": "7d7a70ca8b96a82bcd58cc8213dc82312fe93ba31dd44c6c3aee0d3abdeb8461",
+          "to_blob": "4ac064ba07d5018e47771f4b7a869b0ede143780",
+          "recorded_at_commit": "0b1bab873e66685800f51f9e2f25d7f7a88dfd6f",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "0b1bab873e66685800f51f9e2f25d7f7a88dfd6f Wire Lector stage 27 across APIs and enable grouped Q8_0 and Q4_K CPU inference"
+          ],
+          "reason": "Explicit Lector gate admits grouped quantized projections alongside Medusa."
+        },
+        {
+          "from_sha256": "7d7a70ca8b96a82bcd58cc8213dc82312fe93ba31dd44c6c3aee0d3abdeb8461",
+          "to_sha256": "86fa4d6e738e334c39846c15bcbf0aad872a557250603fcb3ee6be9e639eb36a",
+          "to_blob": "984026fc6118103fd17b8a6bddb157c33a8b7eeb",
+          "recorded_at_commit": "69021a107721d19ad547efb790e358f7f3084e82",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "69021a107721d19ad547efb790e358f7f3084e82 Check protected Lector F16 projections, supply WASM stub and format native changes"
+          ],
+          "reason": "clang-format 18 whitespace changes only in the Lector source."
         }
       ]
     },
@@ -280,6 +336,97 @@
             "bca15bc7 OvisOCR2 GPU: T4 receipt, HISTORY/PERFORMANCE/PLAN; clang-format"
           ],
           "reason": "Additive default-off gate CRISPEMBED_QWEN35_OCR_GPU: new file src/qwen35_ocr_gpu.cpp (standard-ggml-op vision/decoder pipeline), linked into the same targets; qwen35_ocr.cpp only creates it when the gate is on (otherwise the graph decoder / decoder_cpu selection is unchanged); qwen35_vision.cpp gains vision_host_inputs(), a new function that vision_cpu does not call. Default and =0 paths unchanged."
+        },
+        {
+          "from_sha256": "369afe9e01613e60a26ae7a8f44e91e97f2c3993f3ecacf3ab813118db20fc79",
+          "to_sha256": "280b7f38dea588adabf25b1696f37ece33638166ba79288b1508b2cde2ddb944",
+          "to_blob": "8af23dab241e03f8a18e99998513bfac391fc568",
+          "recorded_at_commit": "7b722c23ab18636dfb8fd4c54797a338fcf64ffd",
+          "recorded": "2026-12-15",
+          "changed_by": [
+            "f812ab07ef54ba26c92ffeef0a005556f6079871 Bound VLM generation by the context, stop decode loops, and fail cleanly on oversized graphs"
+          ],
+          "reason": "fix/vlm-generation-bounds adds core_decode::repetition_guard to the greedy loop (CRISPEMBED_VLM_REPEAT_STOP, default 200, 0 disables) and the new stop value QWEN35_OCR_REPETITION = 5 (existing enum values unchanged). The guard never changes a token; it only ends generation once the tail is periodic (period <= 32) for >= 200 tokens and >= 8 periods. Replaying the guard over every frozen receipt's native_ids (q8, q8-q6, q4; both arms each; 248 ids, stop EOS) never triggers: longest periodic tail 38 tokens. Logits, selection, KV and all arithmetic are unchanged, so the receipts' outputs are reproduced exactly."
+        },
+        {
+          "from_sha256": "280b7f38dea588adabf25b1696f37ece33638166ba79288b1508b2cde2ddb944",
+          "to_sha256": "b32af4862281ed75c55b4fba2802ff67a5842d85e3b1a9bbaf9facb7e1b1110f",
+          "to_blob": "9a491caf59f3177a8b0b417ca829ee61e1b306be",
+          "recorded_at_commit": "39a6089f89b31fd265198e92f2c372074dd10b4e",
+          "recorded": "2026-12-16",
+          "changed_by": [
+            "15d5979ad918856fe4838ce9755428d894963a44 OvisOCR2: fit images over the qualified patch bound with the processor's own resize",
+            "3b314143547485e476295101638062d12ccf2a2f qwen35 OCR: say how to fit an image over the native patch bound"
+          ],
+          "reason": "The page-bound diagnostic reports fitted dimensions on rejection. The automatic patch fitting branch is restricted to OvisOCR2 and remains bypassed when CRISPEMBED_OVISOCR2_NO_FIT is set. Frozen LightOn inference and evidence are retained."
+        },
+        {
+          "from_sha256": "b32af4862281ed75c55b4fba2802ff67a5842d85e3b1a9bbaf9facb7e1b1110f",
+          "to_sha256": "eed7a95738d47e54c9b193ed080c83707a0c3e7f0d7d886b96b67b6ad25d96f3",
+          "to_blob": "06a1f5c2f076f7b7f886a63b66e040f516d103f3",
+          "recorded_at_commit": "7ac8dd5664c53be7bd9e00de2f9dfebc712adca7",
+          "recorded": "2026-12-21",
+          "changed_by": [
+            "30aa38639efe400a586f46922173591a63a2c377 Isolate full Space paper geometry and extended KV in an OvisOCR3 audit executable",
+            "dde4bf6e59ab2b41af9b21d2d2e26571137e9242 Test 4032-patch OvisOCR3 Markdown on real pages without raising production limits",
+            "5f6aeaa16016de9cb63db259d6d058322c2887fe Collect residuals and final norm on the default Ovis graph and the CPU reference decoder",
+            "b6298752fe33aa065e43e40728f3734a749fb94b Check Space processor geometry and compare forty OvisOCR3 Markdown prefill stages per case",
+            "6c5af5e66a7c1174fb335585a82bae20c9848efa Compare OvisOCR3 Markdown inputs and matched-prefix logits against original generation"
+          ],
+          "reason": "OvisOCR3 Markdown test targets capture processor inputs, prefill stages and matched logits. Only the paper audit expands KV to 6144 tokens. Production keeps the 4096-token limit and frozen LightOn receipts."
+        },
+        {
+          "from_sha256": "eed7a95738d47e54c9b193ed080c83707a0c3e7f0d7d886b96b67b6ad25d96f3",
+          "to_sha256": "540289bcf0df906fd08644dc65fb0754dc2be863c00a82f2efba80e74962caf2",
+          "to_blob": "384a5c2cdd0cc709f0921d6db13f32341d1ad2ad",
+          "recorded_at_commit": "41e5ab312a7931ad63be1c8d9fb258d1c2a89fae",
+          "recorded": "2026-12-21",
+          "changed_by": [
+            "41e5ab312a7931ad63be1c8d9fb258d1c2a89fae Apply clang-format 18 to OCR changes and CLI metadata"
+          ],
+          "reason": "clang-format 18.1.8 changed whitespace only. The frozen receipts are unchanged."
+        },
+        {
+          "from_sha256": "540289bcf0df906fd08644dc65fb0754dc2be863c00a82f2efba80e74962caf2",
+          "to_sha256": "70174b181ec0309d6cd81ade0c74c4ad024498027fc45a8bffeb7ee097ee0d7f",
+          "to_blob": "98199836a76931e5d5d5a410ef8b1a75127cf184",
+          "recorded_at_commit": "196fd68d36e80e3e313050764138c650e4721371",
+          "recorded": "2026-12-25",
+          "changed_by": [],
+          "reason": "HTR-04: add default-off format-7 Medusa0.2Line-4B (CRISPEMBED_MEDUSA_HTR=1) mapper and dynamic hidden width; formats 1-6 unchanged"
+        },
+        {
+          "from_sha256": "70174b181ec0309d6cd81ade0c74c4ad024498027fc45a8bffeb7ee097ee0d7f",
+          "to_sha256": "39c5d2f38094fdeb5dcb2c4708751b01165b912715956cc892411f4a4e23e062",
+          "to_blob": "acd82b92673f9bd16b028e6f85b15261e2d46e4f",
+          "recorded_at_commit": "93ea9af94973f7ab65099891a543900755c14249",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "dc63184030359675629ed740bc6dc8e3c9f7e36e feat(htr): HTR-04 ENC-PSL/Medusa0.2Line-4B converter, grouped-GDN runtime, and Q4_K qualification"
+          ],
+          "reason": "clang-format HTR-04 Medusa0.2Line-4B mapper lines; behavior unchanged"
+        },
+        {
+          "from_sha256": "39c5d2f38094fdeb5dcb2c4708751b01165b912715956cc892411f4a4e23e062",
+          "to_sha256": "ac20a376caac2530c9e5f35e480f27a6c212a0be1e2a3e4ae2837ee3e51fbc1b",
+          "to_blob": "cca2794f1345562392e7ce4c4fe3f44fd3f74cbf",
+          "recorded_at_commit": "57b50e0e2099d91fadd6f6bea0b0d0b5c8a90e93",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "57b50e0e2099d91fadd6f6bea0b0d0b5c8a90e93 Add gated Lector 4B v2 and 2B v1 page OCR and historical line comparisons"
+          ],
+          "reason": "Add default-off Lector formats 8 and 9 with separate dense shape checks. Retain the existing format-1 path."
+        },
+        {
+          "from_sha256": "ac20a376caac2530c9e5f35e480f27a6c212a0be1e2a3e4ae2837ee3e51fbc1b",
+          "to_sha256": "5f31916652299577211a470e6bf09006e5c63683ee270fceff43545d793bae82",
+          "to_blob": "8cde07dfa7b227f215e7e179cc41b6d259a09542",
+          "recorded_at_commit": "69021a107721d19ad547efb790e358f7f3084e82",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "69021a107721d19ad547efb790e358f7f3084e82 Check protected Lector F16 projections, supply WASM stub and format native changes"
+          ],
+          "reason": "clang-format 18 whitespace changes only in the Lector source."
         }
       ]
     },
@@ -340,6 +487,42 @@
             "92fad739 qwen35_vision: keep vision_host_inputs out of the test-only renamed copies"
           ],
           "reason": "Additive default-off gate CRISPEMBED_QWEN35_OCR_GPU: new file src/qwen35_ocr_gpu.cpp (standard-ggml-op vision/decoder pipeline), linked into the same targets; qwen35_ocr.cpp only creates it when the gate is on (otherwise the graph decoder / decoder_cpu selection is unchanged); qwen35_vision.cpp gains vision_host_inputs(), a new function that vision_cpu does not call. Default and =0 paths unchanged."
+        },
+        {
+          "from_sha256": "2ca5622c4cac51d1d92cb033c760f135508aee0d034b8e0780fc08f07ed49875",
+          "to_sha256": "25a8e14e80f5651d6a51f58c1af5fdf8bab6d3105939fb4f505e4c5b5c2319c7",
+          "to_blob": "642e8a6c98d3e5f546d84c6b3434de1b489556ff",
+          "recorded_at_commit": "7ac8dd5664c53be7bd9e00de2f9dfebc712adca7",
+          "recorded": "2026-12-21",
+          "changed_by": [
+            "7fe3bc57af10ecaad55c0d147272757fde293ab9 Isolate InternVL GELU drift and compare mixed Granite and InternVL page quality",
+            "ac3b8c0f631132f5f2d162a830eb24dcf3c72fa8 Parallelize precise Ovis paper attention across heads and verify tail rows against scalar math",
+            "30aa38639efe400a586f46922173591a63a2c377 Isolate full Space paper geometry and extended KV in an OvisOCR3 audit executable",
+            "d842065436fddae00a89bbc89db56b92293a1b23 Merge pull request #267 from CrispStrobe/release/v0.17.20"
+          ],
+          "reason": "The OvisOCR3 paper audit alone enables parallel attention and a larger vision limit. The regular vision path retains 4096 patches."
+        },
+        {
+          "from_sha256": "25a8e14e80f5651d6a51f58c1af5fdf8bab6d3105939fb4f505e4c5b5c2319c7",
+          "to_sha256": "9f7f8446a5fbf0313117bbeaefe62bc3c3bfdf1fd24121539ea9d9916527111e",
+          "to_blob": "650d12849a71de2eb545b4b2e9b4f62475d6fa7e",
+          "recorded_at_commit": "41e5ab312a7931ad63be1c8d9fb258d1c2a89fae",
+          "recorded": "2026-12-21",
+          "changed_by": [
+            "41e5ab312a7931ad63be1c8d9fb258d1c2a89fae Apply clang-format 18 to OCR changes and CLI metadata"
+          ],
+          "reason": "clang-format 18.1.8 changed whitespace only. The frozen receipts are unchanged."
+        },
+        {
+          "from_sha256": "9f7f8446a5fbf0313117bbeaefe62bc3c3bfdf1fd24121539ea9d9916527111e",
+          "to_sha256": "f4943e6176a950da89466d9166f0ebd585e53939db89f9709ddf2fd9c206b69b",
+          "to_blob": "eb9ff5db920f5039b1b6851a4c21b7ecc357721e",
+          "recorded_at_commit": "57b50e0e2099d91fadd6f6bea0b0d0b5c8a90e93",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "57b50e0e2099d91fadd6f6bea0b0d0b5c8a90e93 Add gated Lector 4B v2 and 2B v1 page OCR and historical line comparisons"
+          ],
+          "reason": "Lector-only page geometry limit for the gated 2B and 4B profiles."
         }
       ]
     },
@@ -462,6 +645,50 @@
             "384a7048d54ca1338f8d70ad9fc1545972cd322d unlimited-ocr2: opt-in unlimited_ocr2_q4k_v1 quantizer policy (pending round-2 measurement), CUDA kernel, policy test"
           ],
           "reason": "Explicit closed LightOn4B native-HF imatrix Q4KM-style flag requires exact unquantized source SHA and adapted248-vector profile, forces216Q4/33Q6 including tiedhead, stamps actual248 application count and validates every named type before atomic publication. Default flag-off quantizer and old recipes remain unchanged; quality not promoted and no frozen receipt rewrite."
+        },
+        {
+          "from_sha256": "12e1f1e958226a40628af46d80660b02d09cade63c40849cef0e4006aa762f47",
+          "to_sha256": "fd97e7915569cf0af494c20094b252b6eee602b257442e2cc6e02798e3441ae4",
+          "to_blob": "f2949d44a20b279ba8e565958fb2abbdaaef2000",
+          "recorded_at_commit": "fcb572f75fa95f18bb3daba6dd2d1ab5301fb526",
+          "recorded": "2026-12-19",
+          "changed_by": [
+            "0089cf530c8f028ab4f2180e26d38b0fe633333a internvl2: add selected F32-source Q8 LM-head policy clearing near-tie",
+            "a950c716ca009397bf0660fe18fbbada1465bf4d internvl2: named quantized policies, imatrix hooks and precision receipts",
+            "ad3d2aedcc4d97b86e0ef0ad433998aada35c2ba Prepare closed native-HF weighted Q4KM-style Q6-head recipe [skip ci]"
+          ],
+          "reason": "Additive default-off InternVL2 named quantizer policies (a950c716c, 0089cf530) behind CRISPEMBED_QUANTIZE_INTERNVL2_POLICY, guarded to internvl2 sources and base type. Existing qwen35_ocr policy, legacy default quantizer output and rule evaluation are unchanged; frozen receipts are not rewritten."
+        },
+        {
+          "from_sha256": "fd97e7915569cf0af494c20094b252b6eee602b257442e2cc6e02798e3441ae4",
+          "to_sha256": "153278e3da327d57f6682487c3a0e7c4f6c712dd079ffe1797579eaaa5267892",
+          "to_blob": "14651412824fe44e1bdb6f4b889fbc09d8adb186",
+          "recorded_at_commit": "4f33ca85e421a2b1632457c53a5a056e243b39c8",
+          "recorded": "2026-12-19",
+          "changed_by": [],
+          "reason": "Additive opt-in Unlimited-OCR-2 Q8_0 named policy (q8sh16_vall16 / unlimited_ocr2_q8_shared16_vision16_v1) behind CRISPEMBED_QUANTIZE_UNLIMITED_OCR2_POLICY, guarded to unlimited_ocr variant-2 sources and the q8_0 base type. Existing quantizer policies, default quantizer output, qwen35_ocr policy and frozen receipts are unchanged."
+        },
+        {
+          "from_sha256": "153278e3da327d57f6682487c3a0e7c4f6c712dd079ffe1797579eaaa5267892",
+          "to_sha256": "ec1ba235256abe9b1600908af1e90b1f5477301034b6fb788f07ad35ef125794",
+          "to_blob": "076b33561731325e08c15defee71b343b6132d79",
+          "recorded_at_commit": "2e87b64a96eb8c4d54d8068ca0dcaff88becba9a",
+          "recorded": "2026-12-19",
+          "changed_by": [
+            "93c38e58227d3e10c9d6c0888531fc090b942193 oxr: let explicit tensor overrides protect large tables; add mixed-recipe Kaggle lane"
+          ],
+          "reason": "Merging the OXR mixed-recipe explicit-override order (93c38e582) with the Unlimited-OCR-2 Q8 policy preserves both default-off additions in tools/quantize.cpp; existing policies, default quantizer output, qwen35_ocr policy and frozen receipts are unchanged."
+        },
+        {
+          "from_sha256": "ec1ba235256abe9b1600908af1e90b1f5477301034b6fb788f07ad35ef125794",
+          "to_sha256": "6a6c54de32a94157a7793692fae93b6590f68d15299774d40f2b07619fa435ed",
+          "to_blob": "31b804df3b026d1202c41bbaf6e0267601beb13a",
+          "recorded_at_commit": "429a63d20925f628ef29354a0c7b393134d1a050",
+          "recorded": "2026-12-25",
+          "changed_by": [
+            "4651fb005150d2d0639d64af06405774388609c8 Record paired CPU decodes, language filters and full alias smoke outcomes"
+          ],
+          "reason": "Add opt-in row-parallel quantization (--threads / CRISPEMBED_QUANTIZE_THREADS, default 1, byte-identical output)"
         }
       ]
     }

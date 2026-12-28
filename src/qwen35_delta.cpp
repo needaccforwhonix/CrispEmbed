@@ -96,7 +96,9 @@ bool linear_grouped_core_cpu(const linear_inputs & in, int key_heads, linear_out
     if (in.a_is_pretransformed && (!lighton4b_upstream_physical_mode_valid(true) || key_heads != 16 || in.heads != 32 ||
                                    in.width != 128 || in.batch != 1 || in.tokens < 1 || in.tokens > 16))
         return false;
-    if (!core_env::on("CRISPEMBED_QWEN35_OCR") || !core_env::on("CRISPEMBED_QWEN35_GDN_GROUPED_HEADS") ||
+    if (!core_env::on("CRISPEMBED_QWEN35_OCR") ||
+        (!core_env::on("CRISPEMBED_QWEN35_GDN_GROUPED_HEADS") && !core_env::on("CRISPEMBED_MEDUSA_HTR") &&
+         !core_env::on("CRISPEMBED_LECTOR_OCR")) ||
         key_heads < 1 || key_heads > 128 || in.heads < key_heads || in.heads > 128 || in.heads % key_heads)
         return false;
     if (key_heads == in.heads) {
@@ -228,7 +230,7 @@ static bool delta_cpu_impl(const float * q, const float * k, const float * v, co
         // Official l2norm: rsqrt(sum(x*x) + 1e-6), not mean-based RMSNorm.
         auto * epsilon = ggml_new_f32(context, 1e-6f);
         auto * denominator =
-            ggml_sqrt(context, ggml_add1(context, ggml_sum_rows(context, ggml_sqr(context, tensor)), epsilon));
+            ggml_sqrt(context, ggml_add(context, ggml_sum_rows(context, ggml_sqr(context, tensor)), epsilon));
         return ggml_div(context, tensor, denominator);
     };
     auto * query = pre_normalized ? input(q) : normalize(input(q));

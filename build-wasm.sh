@@ -173,6 +173,14 @@ EXPORTED_FUNCS="[\
 '_wasm_scan_cleanup_detect_page_split',\
 '_wasm_scan_cleanup_content_bbox',\
 '_wasm_ocr_render',\
+'_wasm_doc_split_init',\
+'_wasm_doc_split_error',\
+'_wasm_doc_split_prepare',\
+'_wasm_doc_split_run',\
+'_wasm_doc_split_free',\
+'_wasm_ocr_pipeline_full_set_doc_split',\
+'_wasm_ocr_pipeline_full_documents',\
+'_wasm_ocr_pipeline_full_reset_pages',\
 '_wasm_text_det_init',\
 '_wasm_text_det_run',\
 '_wasm_text_det_free',\
@@ -222,7 +230,7 @@ emcmake cmake -S . -B "$BUILD_DIR" $GENERATOR \
     -DGGML_METAL=OFF \
     -DGGML_VULKAN=OFF \
     -DGGML_BLAS=OFF \
-    -DGGML_LLAMAFILE=OFF \
+    -DGGML_LLAMAFILE=ON \
     -DGGML_OPENMP=OFF \
     -DCRISPEMBED_BUILD_SHARED=OFF \
     -DCRISPEMBED_WASM=ON \

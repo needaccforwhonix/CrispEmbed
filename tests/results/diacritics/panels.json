@@ -1,0 +1,147 @@
+{
+  "arabic-classical": {
+    "passages": 600,
+    "words": 29205,
+    "sha256": "c3b8ef48c3a201ea600491018b6094aba1995065ba0b882189ddf2bcd2ed5396"
+  },
+  "arabic-news": {
+    "passages": 743,
+    "words": 11236,
+    "sha256": "a69df58a2097cb744213ee0076306822ef1e6f7840db0f3955ecfd91c9955d7b"
+  },
+  "arabic-quran": {
+    "passages": 500,
+    "words": 5398,
+    "sha256": "01fd4295f9d46ed282d847b9a37341acf4f5a9a5228e5ff938f1c7c224327675"
+  },
+  "arabic-vandyck": {
+    "passages": 1881,
+    "words": 20419,
+    "sha256": "f44e6b79f5cf561d41a1963fdc7681f19d8714e5c0d0beb42c31f1ca42c2f52d"
+  },
+  "arabic-wikinews": {
+    "passages": 400,
+    "words": 17001,
+    "sha256": "8767370c93e7ace040085770758f48b90ddcd3c82796c9e5c6a07af80d84fa4a"
+  },
+  "greek-dev": {
+    "passages": 50527,
+    "words": 915336,
+    "sha256": "c4d739d3b9dfaed39b3927dc5664bd736db7e36fd663e205d287b1ba400cb0d9"
+  },
+  "greek-test": {
+    "passages": 53799,
+    "words": 752317,
+    "sha256": "ffb5d9b1b56c285ae49d51b960a211953a16b2a9fedb3aacd16471b2aaef756e"
+  },
+  "greek-text": {
+    "passages": 213154,
+    "words": 8302015,
+    "sha256": "f41eed92ed2cf0533b92ee36bd71ee214b385e7b1a9d12009a44a190030b74b0"
+  },
+  "greek-train": {
+    "passages": 263681,
+    "words": 9217351,
+    "sha256": "e31fcaf179c6f4a18753af24554d6f451661ff87ed652d11d7b825570d7909b4"
+  },
+  "hebrew-aggadah-dev": {
+    "passages": 1119,
+    "words": 6048,
+    "sha256": "69761ada332947b8dd11203211dacfd679d356b7dd1f3a79c6da0aa31c2a19d6"
+  },
+  "hebrew-aggadah-train": {
+    "passages": 54986,
+    "words": 314819,
+    "sha256": "7c1fb66cc1a78703dd346f5003662ed70cfac5710dbbd640750c89afc427e1f4"
+  },
+  "hebrew-bible-dev": {
+    "passages": 1249,
+    "words": 17560,
+    "sha256": "4aa619cb84d99dcc3f908c28272bac9998f34958189b075c5d7cbb9eec45c7c9"
+  },
+  "hebrew-bible-test": {
+    "passages": 1701,
+    "words": 22779,
+    "sha256": "9a6a6bd522582a2e320ecbeff0b0180edff1d4e67d89f3e10898a7907dcfc6a8"
+  },
+  "hebrew-bible-train": {
+    "passages": 20263,
+    "words": 265178,
+    "sha256": "5e242a929fe53c47b770e1900bb893fae3d6b9953bdecb6ed3f712262d36f4d2"
+  },
+  "hebrew-legends-dev": {
+    "passages": 1025,
+    "words": 5828,
+    "sha256": "1b9e6375e785478d5ed485cae29aae68d1416f173b5dc2b5d29be3dbb579c334"
+  },
+  "hebrew-legends-train": {
+    "passages": 50648,
+    "words": 313299,
+    "sha256": "1f51a20d0fe39d5e84dfc679a9c162f0dae3da02f9dec6df07ab23ad39a23679"
+  },
+  "hebrew-metsudah-dev": {
+    "passages": 542,
+    "words": 4437,
+    "sha256": "03827ad950cb3ad929a728381caad0d0059dd643ed8458a12979298dfee80dfd"
+  },
+  "hebrew-metsudah-train": {
+    "passages": 26902,
+    "words": 199171,
+    "sha256": "40ade90b9cd8b8b9f165713a6e9014230290289010f0ed34ac4ddd406c478866"
+  },
+  "hebrew-mishnah-dev": {
+    "passages": 135,
+    "words": 6371,
+    "sha256": "3707c1cca4ed1875a32ad2b4db41339634bc71e3a7d1e6a29ae972c41a843a7d"
+  },
+  "hebrew-mishnah-test": {
+    "passages": 267,
+    "words": 14085,
+    "sha256": "b647b86f1cf663e7b253eb5e2baf2700a65cba95385fb84df9ad4058d43325ec"
+  },
+  "hebrew-mishnah-train": {
+    "passages": 3789,
+    "words": 169823,
+    "sha256": "717328614d3029b73af120b46f1bce4f473409c74de6894926eb807c26ef46ed"
+  },
+  "hebrew-prose-dev": {
+    "passages": 501,
+    "words": 3217,
+    "sha256": "db65349b5aacbee39ff6df78077800e2459a0c49f45d0bb472299c113f4908b8"
+  },
+  "hebrew-prose-train": {
+    "passages": 27559,
+    "words": 183603,
+    "sha256": "1f0ec25da005c6e7eb4cedad0f0fc358f26243d0c8cf1249769597b7c1a90c9f"
+  },
+  "hebrew-rashi": {
+    "passages": 551,
+    "words": 6033,
+    "sha256": "843a8b90aba069e0ad32f07f6d1d9a60a9df1f73b6ab9f62f4e5af7b22b13aea"
+  },
+  "hebrew-rashi-dev": {
+    "passages": 135,
+    "words": 1413,
+    "sha256": "b448b46f28eaac9de46553fb0c59aa5cc689334fd5247d920afb0feeef48643a"
+  },
+  "hebrew-rashi-train": {
+    "passages": 6708,
+    "words": 68722,
+    "sha256": "197feba4a7c67bdb943271a6570d5854c459f0accf56102697982df11d78d276"
+  },
+  "hebrew-yerushalmi": {
+    "passages": 616,
+    "words": 6007,
+    "sha256": "3fd5b120bf102bc0db7505bd0e0418c22eed4b0b3ade8d51136ccf2850bc0370"
+  },
+  "hebrew-yerushalmi-dev": {
+    "passages": 1906,
+    "words": 11944,
+    "sha256": "687896563eac46d5c8450073fc12d4899e22bd4b5ab1a37f48a15bdc0b64db52"
+  },
+  "hebrew-yerushalmi-train": {
+    "passages": 94319,
+    "words": 582707,
+    "sha256": "34f4d527876dad547f1bb17d669c6df0c99f77045e70319ab23f404d74a119c7"
+  }
+}

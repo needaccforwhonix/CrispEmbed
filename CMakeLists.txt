@@ -153,6 +153,30 @@ endif()
 add_subdirectory(ggml)
 
 # ---------------------------------------------------------------------------
+# Windows Vulkan: start without a Vulkan loader
+# ---------------------------------------------------------------------------
+# A non-DL Vulkan build chains crispembed.dll -> ggml.dll -> ggml-vulkan.dll ->
+# vulkan-1.dll as hard imports. vulkan-1.dll comes with the GPU driver, so on a
+# machine without one (VMs, Windows Server, the basic display driver) the
+# loader refuses to start any executable that links CrispEmbed at all — the
+# "CPU fallback" never gets a chance.
+#
+# ggml-vulkan resolves almost everything through vulkan-hpp's dynamic
+# dispatcher; it imports only three symbols from vulkan-1.dll directly. Delay-
+# loading the DLL removes the hard import. When it is missing, the first of
+# those calls (inside ggml_backend_vk_reg -> ggml_vk_instance_init) raises the
+# delay-load SEH exception; /EHa lets the existing catch (...) in
+# ggml_backend_vk_reg turn it into "Vulkan not registered", so the registry
+# carries on with the CPU backend. No ggml source change is needed.
+option(CRISPEMBED_VULKAN_DELAYLOAD "MSVC: delay-load vulkan-1.dll so a missing Vulkan loader falls back to CPU" ON)
+if(MSVC AND GGML_VULKAN AND CRISPEMBED_VULKAN_DELAYLOAD AND TARGET ggml-vulkan)
+    target_link_options(ggml-vulkan PRIVATE "/DELAYLOAD:vulkan-1.dll")
+    target_link_libraries(ggml-vulkan PRIVATE delayimp)
+    target_compile_options(ggml-vulkan PRIVATE /EHa)
+    message(STATUS "CrispEmbed: ggml-vulkan delay-loads vulkan-1.dll (CPU fallback without a Vulkan loader)")
+endif()
+
+# ---------------------------------------------------------------------------
 # CPU ISA flags for CrispEmbed's own targets
 # ---------------------------------------------------------------------------
 # `src/core/cpu_ops.h` guards its intrinsics on __AVX2__ / __FMA__ / __ARM_NEON,
@@ -277,6 +301,7 @@ add_library(crispembed-core STATIC
     src/core/gguf_loader.cpp
     src/core/mel.cpp
     src/core/image_out.cpp
+    src/core/backend_modules.cpp
     src/core/shortest_double.c
 )
 crispembed_enable_c2pa(crispembed-core)
@@ -353,9 +378,15 @@ list(APPEND CRISPEMBED_SOURCES src/ocr_pipeline_pool.cpp)
 list(APPEND CRISPEMBED_SOURCES src/ocr_region_router.cpp)
 list(APPEND CRISPEMBED_SOURCES src/ocr_orchestrator.cpp)
 list(APPEND CRISPEMBED_SOURCES src/layout_detect.cpp)
+list(APPEND CRISPEMBED_SOURCES src/kraken_blla.cpp)
 list(APPEND CRISPEMBED_SOURCES src/surya_det.cpp)
 list(APPEND CRISPEMBED_SOURCES src/mixtex_ocr.cpp)
 list(APPEND CRISPEMBED_SOURCES src/qwen2vl_ocr.cpp)
+if(NOT EMSCRIPTEN)
+    list(APPEND CRISPEMBED_SOURCES src/paddle_batch.cpp src/paddle_document.cpp src/paddle_document_api.cpp src/paddle_rectify.cpp
+        src/pp_doclayout_v4.cpp src/pp_doclayout_v4_encoder.cpp
+        src/pp_doclayout_v4_decoder.cpp src/pp_doclayout_v4_postprocess.cpp)
+endif()
 list(APPEND CRISPEMBED_SOURCES src/mineru_ocr.cpp src/mineru_document.cpp src/mineru_postprocess.cpp
      src/mineru_table_image.cpp)
 # Match pinned upstream Pillow scalar double coefficient operation order.
@@ -366,6 +397,10 @@ endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     set_source_files_properties(src/mineru_document.cpp src/mineru_postprocess.cpp src/mineru_table_image.cpp
                                 PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+endif()
+list(APPEND CRISPEMBED_SOURCES src/pagecleave.cpp src/doc_split.cpp)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang") # numpy/Pillow arithmetic: never fuse mul+add
+    set_source_files_properties(src/pagecleave.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 list(APPEND CRISPEMBED_SOURCES src/oxr_ocr.cpp src/oxr_api.cpp src/oxr_layout_api.cpp)
 # Native OXR document route (CRISPEMBED_OXR_NATIVE_DOC=1) and its generic parts.
@@ -380,7 +415,7 @@ list(APPEND CRISPEMBED_SOURCES src/gliner_ner.cpp)
 list(APPEND CRISPEMBED_SOURCES src/lfm2_embed.cpp src/gemma_decision.cpp src/ultrabert_embed.cpp)
 list(APPEND CRISPEMBED_SOURCES src/josev2b_backbone.cpp src/josev2b_head.cpp
     src/josev2b_text_frontend.cpp src/josev2b_answer_serializer.cpp
-    src/josev2b_composed.cpp src/systemone_api.cpp)
+    src/josev2b_composed.cpp src/pplx_decider.cpp src/systemone_api.cpp)
 # Match the audited scalar operation order in the composed Josev CPU profile.
 # Qwen helpers are shared with OCR; final OCR qualification must use this source.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -411,6 +446,13 @@ list(APPEND CRISPEMBED_SOURCES src/pix2struct.cpp)
 list(APPEND CRISPEMBED_SOURCES src/parseq_ocr.cpp)
 list(APPEND CRISPEMBED_SOURCES src/glm_ocr.cpp)
 list(APPEND CRISPEMBED_SOURCES src/bert_ner.cpp)
+list(APPEND CRISPEMBED_SOURCES src/word_align.cpp)
+# Vowel points and accents for Hebrew and Arabic; also built alone by tools/diacritics.
+list(APPEND CRISPEMBED_SOURCES src/diacritizer.cpp)
+if(NOT MSVC)
+    # GCC computes the gates several at a time only if comparisons may raise no exceptions.
+    set_source_files_properties(src/diacritizer.cpp PROPERTIES COMPILE_OPTIONS -fno-trapping-math)
+endif()
 list(APPEND CRISPEMBED_SOURCES src/got_ocr.cpp)
 list(APPEND CRISPEMBED_SOURCES src/lfm2_vl_ocr.cpp)
 list(APPEND CRISPEMBED_SOURCES src/lightonocr.cpp)
@@ -563,6 +605,8 @@ endif()
 add_executable(crispembed-cli
     examples/cli/main.cpp
     examples/cli/inpaint_cli.cpp
+    examples/cli/doc_split_cli.cpp
+    examples/cli/diacritize_cli.cpp
 )
 target_include_directories(crispembed-cli PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/examples/cli
@@ -599,7 +643,7 @@ add_executable(crispembed-quantize
 target_include_directories(crispembed-quantize PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/ggml/include
 )
-target_link_libraries(crispembed-quantize PRIVATE ggml ggml-base ggml-cpu)
+target_link_libraries(crispembed-quantize PRIVATE ggml ggml-base ggml-cpu Threads::Threads)
 set_target_properties(crispembed-quantize PROPERTIES
     OUTPUT_NAME  crispembed-quantize
     INSTALL_RPATH "${CRISPEMBED_BIN_INSTALL_RPATH}"
@@ -750,6 +794,10 @@ target_link_libraries(test-ocr-detect PRIVATE crispembed)
 # Hermetic: DB postprocess scores thin lines over thresholded, not dilated, pixels.
 add_executable(test-ocr-detect-score tests/test_ocr_detect_score.cpp)
 target_link_libraries(test-ocr-detect-score PRIVATE crispembed)
+# Parity driver: tools/ocr_detect_postprocess_parity.py runs this beside the
+# upstream DBPostProcess on the same probability maps.
+add_executable(ocr-detect-postprocess-dump EXCLUDE_FROM_ALL tests/ocr_detect_postprocess_dump.cpp)
+target_link_libraries(ocr-detect-postprocess-dump PRIVATE crispembed)
 
 add_executable(test-ocr-geometry tests/test_ocr_geometry.cpp)
 target_link_libraries(test-ocr-geometry PRIVATE crispembed)
@@ -792,6 +840,12 @@ target_link_libraries(test-kie-pipeline PRIVATE crispembed)
 
 add_executable(test-bert-ner tests/test_bert_ner.cpp)
 target_link_libraries(test-bert-ner PRIVATE crispembed)
+
+add_executable(test-diacritizer tests/test_diacritizer.cpp)
+target_link_libraries(test-diacritizer PRIVATE crispembed)
+
+add_executable(test-kraken-blla tests/test_kraken_blla.cpp)
+target_link_libraries(test-kraken-blla PRIVATE crispembed)
 
 add_executable(test-lightonocr tests/test_lightonocr.cpp)
 target_link_libraries(test-lightonocr PRIVATE crispembed)
@@ -850,12 +904,36 @@ target_include_directories(test-bpe-pretokenize PRIVATE src)
 add_executable(test-bert-pretokenize tests/test_bert_pretokenize.cpp)
 target_include_directories(test-bert-pretokenize PRIVATE src)
 
+# Hermetic: runs of unknown characters in SentencePiece, token strings of BPE.
+add_executable(test-tokenizer-unknown tests/test_tokenizer_unknown.cpp src/tokenizer_spm.cpp src/tokenizer_bpe.cpp)
+target_include_directories(test-tokenizer-unknown PRIVATE src)
+
+# Hermetic: core/token_offsets.h, places of tokens in the text.
+add_executable(test-token-offsets tests/test_token_offsets.cpp)
+target_include_directories(test-token-offsets PRIVATE src)
+
+# Hermetic: core/repack_weights.h, on a small file it writes itself.
+add_executable(test-repack-weights tests/test_repack_weights.cpp src/core/gguf_loader.cpp)
+target_include_directories(test-repack-weights PRIVATE src)
+target_link_libraries(test-repack-weights PRIVATE ggml ggml-cpu)
+
 # Hermetic: core/bert_norm.h — HF BertNormalizer's strip_accents+lowercase for
 # uncased WordPiece models (the accented-Latin [UNK] fix). Goldens captured
 # from HF's own Rust normalizer; also pins the ASCII invariant that makes the
 # default safe. Links tokenizer.cpp for the end-to-end WordPiece cases.
 add_executable(test-bert-norm tests/test_bert_norm.cpp src/tokenizer.cpp)
 target_include_directories(test-bert-norm PRIVATE src)
+
+# Hermetic: awesome-align / SimAlign link extraction against outputs of the
+# original implementations (src/word_align.cpp).
+add_executable(test-word-align tests/test_word_align.cpp src/word_align.cpp)
+target_include_directories(test-word-align PRIVATE src tests)
+
+# Tiny random encoders: the dense and the per-token path have to agree, with the
+# model's own special tokens (MPNet relative positions, RoPE).
+add_executable(test-encoder-inputs tests/test_encoder_inputs.cpp)
+target_include_directories(test-encoder-inputs PRIVATE src)
+target_link_libraries(test-encoder-inputs PRIVATE crispembed)
 
 # Hermetic: position-table truncation limit and the RoBERTa cross-encoder pair
 # layout (<s> a </s></s> b </s>) — the 512-token abort and reranker score fixes.
@@ -958,6 +1036,15 @@ target_include_directories(test-imatrix-alias PRIVATE src)
 # (deepseek-ocr2 contract ngram=20; qwen2vl/internvl2 ngram=3).
 add_executable(test-no-repeat-ngram tests/test_no_repeat_ngram.cpp)
 target_include_directories(test-no-repeat-ngram PRIVATE src)
+# Context clamp and repetition stop shared by the VLM decode loops (no weights).
+add_executable(test-generation-bounds tests/test_generation_bounds.cpp)
+target_include_directories(test-generation-bounds PRIVATE src)
+
+# core/sched_fit.h on the CPU backend: an impossible compute buffer is
+# reported and fails to allocate with false instead of crashing.
+add_executable(test-sched-fit tests/test_sched_fit.cpp)
+target_include_directories(test-sched-fit PRIVATE src)
+target_link_libraries(test-sched-fit PRIVATE ggml ggml-cpu)
 
 # Hermetic: core/env_gate.h — the shared value-parsed boolean env gate that
 # every CRISPEMBED_*_BENCH instrument routes through. Guards against the
@@ -966,6 +1053,10 @@ add_executable(test-env-gate tests/test_env_gate.cpp)
 target_include_directories(test-env-gate PRIVATE src)
 add_executable(test-ppocrv6-det-policy tests/test_ppocrv6_det_policy.cpp)
 target_include_directories(test-ppocrv6-det-policy PRIVATE src)
+# GPU device ranking against the devices this build registers (CPU-only: none).
+add_executable(test-gpu-device-pref tests/test_gpu_device_pref.cpp)
+target_include_directories(test-gpu-device-pref PRIVATE src)
+target_link_libraries(test-gpu-device-pref PRIVATE ggml)
 add_executable(test-env-gate-words tests/test_env_gate_words.cpp)
 target_include_directories(test-env-gate-words PRIVATE src)
 
@@ -1087,6 +1178,9 @@ target_link_libraries(test-qwen2vl PRIVATE crispembed)
 add_executable(test-mineru-doc tests/test_mineru_doc.cpp)
 target_link_libraries(test-mineru-doc PRIVATE crispembed)
 target_include_directories(test-mineru-doc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_executable(test-pagecleave tests/test_pagecleave.cpp)
+target_link_libraries(test-pagecleave PRIVATE crispembed)
+target_include_directories(test-pagecleave PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_executable(test-otsl-table tests/test_otsl_table.cpp)
 target_link_libraries(test-otsl-table PRIVATE crispembed)
 target_include_directories(test-otsl-table PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -1124,6 +1218,9 @@ target_link_libraries(test-oxr-dfine-diff PRIVATE crispembed)
 add_executable(test-oxr-stage-dump tests/oxr_stage_dump.cpp)
 target_link_libraries(test-oxr-stage-dump PRIVATE crispembed)
 target_include_directories(test-oxr-stage-dump PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
+add_executable(test-oxr-logits-dump tests/oxr_logits_dump.cpp)
+target_link_libraries(test-oxr-logits-dump PRIVATE crispembed)
+target_include_directories(test-oxr-logits-dump PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
 add_executable(test-oxr-batch tests/oxr_batch.cpp)
 target_link_libraries(test-oxr-batch PRIVATE crispembed)
 target_include_directories(test-oxr-batch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
@@ -1173,6 +1270,25 @@ target_link_libraries(test-marker-api PRIVATE crispembed)
 add_executable(test-license-consent tests/test_license_consent.cpp)
 target_link_libraries(test-license-consent PRIVATE crispembed)
 
+# A failed compute-buffer allocation is a return value, not a NULL write
+# (ggml_backend_sched_alloc_graph / ggml_gallocr_alloc_graph). Model-free.
+add_executable(test-sched-alloc-failure tests/test_sched_alloc_failure.cpp)
+target_include_directories(test-sched-alloc-failure PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+                           ${CMAKE_CURRENT_SOURCE_DIR}/ggml/src)
+target_link_libraries(test-sched-alloc-failure PRIVATE ggml ggml-base ggml-cpu)
+# Linked against the ggml libraries directly: on Windows put the .exe in the
+# directory the ggml DLLs are built into, so the loader always finds the
+# current ones (a copy next to the .exe goes stale when only ggml rebuilds).
+if(WIN32)
+    get_target_property(_ggml_dll_dir ggml-base RUNTIME_OUTPUT_DIRECTORY)
+    if(_ggml_dll_dir)
+        set_target_properties(test-sched-alloc-failure PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${_ggml_dll_dir}")
+    endif()
+endif()
+
+add_executable(test-license-load-gate tests/test_license_load_gate.cpp)
+target_link_libraries(test-license-load-gate PRIVATE crispembed)
+
 add_executable(test-marker-backend tests/test-marker-backend.cpp)
 target_link_libraries(test-marker-backend PRIVATE crispembed)
 
@@ -1184,12 +1300,37 @@ target_link_libraries(test-teleocr-ffn PRIVATE crispembed)
 
 add_executable(test-paddleocr-vl-diff tests/test_paddleocr_vl_diff.cpp)
 target_link_libraries(test-paddleocr-vl-diff PRIVATE crispembed)
+# Original-module stage comparison and decoded-output runner (PaddleOCR-VL 1.x;
+# see tools/paddleocr_vl_validate.py and .github/workflows/paddleocr-vl.yml).
+add_executable(test-paddleocr-vl-stage-diff tests/paddleocr_vl_stage_diff.cpp)
+target_link_libraries(test-paddleocr-vl-stage-diff PRIVATE crispembed)
+add_executable(test-paddleocr-vl-run tests/paddleocr_vl_run.cpp)
+target_link_libraries(test-paddleocr-vl-run PRIVATE crispembed)
+target_include_directories(test-paddleocr-vl-run PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
+# Model-free request result ownership and stale-output isolation.
+if(NOT EMSCRIPTEN)
+    foreach(check IN ITEMS paddle_sequence paddle_batch_live paddle_document paddle_rectify pp_doclayout_v4_forward pp_doclayout_v4_postprocess)
+        string(REPLACE "_" "-" target "test-${check}")
+        add_executable(${target} tests/test_${check}.cpp)
+        target_link_libraries(${target} PRIVATE crispembed)
+    endforeach()
+    target_include_directories(test-paddle-batch-live PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
+    add_executable(test-paddle-document-run tests/paddle_document_run.cpp)
+    target_link_libraries(test-paddle-document-run PRIVATE crispembed)
+    target_include_directories(test-paddle-document-run PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
+endif()
+
+add_executable(test-qwen2vl-owned-result tests/test_qwen2vl_owned_result.cpp)
+target_include_directories(test-qwen2vl-owned-result PRIVATE src)
 
 add_executable(test-qwen2vl-e2e tests/test_qwen2vl_e2e.cpp)
 target_link_libraries(test-qwen2vl-e2e PRIVATE crispembed)
 
 add_executable(test-internvl2-diff tests/test_internvl2_diff.cpp)
 target_link_libraries(test-internvl2-diff PRIVATE crispembed)
+
+add_executable(test-internvl2-fresh-compare tests/test_internvl2_fresh_compare.cpp)
+target_link_libraries(test-internvl2-fresh-compare PRIVATE crispembed)
 
 add_executable(test-internvl2-e2e tests/test_internvl2_e2e.cpp)
 target_link_libraries(test-internvl2-e2e PRIVATE crispembed)
@@ -1449,6 +1590,8 @@ target_link_libraries(test-dat-diff PRIVATE crispembed)
 
 add_executable(test-granite-vision-diff tests/test_granite_vision_diff.cpp)
 target_link_libraries(test-granite-vision-diff PRIVATE crispembed)
+add_executable(test-granite-anyres tests/test_granite_anyres.cpp)
+target_link_libraries(test-granite-anyres PRIVATE crispembed)
 
 add_executable(test-smoldocling-smoke tests/test_smoldocling_smoke.cpp)
 target_link_libraries(test-smoldocling-smoke PRIVATE crispembed)
@@ -1525,6 +1668,9 @@ add_executable(test-pplcnet-orientation tests/test_pplcnet_orientation.cpp)
 target_include_directories(test-pplcnet-orientation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ggml/examples)
 target_link_libraries(test-pplcnet-orientation PRIVATE crispembed)
 
+add_executable(test-pplcnet-orientation-diff tests/test_pplcnet_orientation_diff.cpp)
+target_link_libraries(test-pplcnet-orientation-diff PRIVATE crispembed)
+
 add_executable(test-backend-smoke tests/test_backend_smoke.cpp)
 target_link_libraries(test-backend-smoke PRIVATE crispembed)
 
@@ -1547,6 +1693,8 @@ if(CRISPEMBED_WASM AND EMSCRIPTEN)
         OUTPUT_NAME  crispembed_ocr
         SUFFIX       ".js"
     )
+    include(cmake/WasmMatmul.cmake)
+    crispembed_wasm_matmul(crispembed-wasm)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -1607,7 +1755,7 @@ if(CRISPEMBED_BUILD_SHARED)
         OUTPUT_NAME   crispembed
         VERSION       ${PROJECT_VERSION}
         SOVERSION     ${CRISPEMBED_SOVERSION}
-        PUBLIC_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/crispembed.h;${CMAKE_CURRENT_SOURCE_DIR}/src/moedern_text_api.h;${CMAKE_CURRENT_SOURCE_DIR}/src/ocr_render.h"
+        PUBLIC_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/crispembed.h;${CMAKE_CURRENT_SOURCE_DIR}/src/paddle_batch.h;${CMAKE_CURRENT_SOURCE_DIR}/src/paddle_document_api.h;${CMAKE_CURRENT_SOURCE_DIR}/src/moedern_text_api.h;${CMAKE_CURRENT_SOURCE_DIR}/src/ocr_render.h"
         # Sibling-resolved RPATH so a release tarball is self-contained.
         # Build-tree RPATH preserved so dev iteration works without install.
         BUILD_WITH_INSTALL_RPATH FALSE
@@ -1676,6 +1824,7 @@ endif()
 install(FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE
     ${CMAKE_CURRENT_SOURCE_DIR}/NOTICE.teleocr
+    ${CMAKE_CURRENT_SOURCE_DIR}/NOTICE.pp-doclayout-v4
     ${CMAKE_CURRENT_SOURCE_DIR}/NOTICE.marker
     ${CMAKE_CURRENT_SOURCE_DIR}/NOTICE.sheenbidi
     ${CMAKE_CURRENT_SOURCE_DIR}/licenses/oxr-LICENSE
@@ -1706,6 +1855,8 @@ if(CRISPEMBED_WASM_EMBED AND EMSCRIPTEN)
         OUTPUT_NAME  crispembed_embed
         SUFFIX       ".js"
     )
+    include(cmake/WasmMatmul.cmake)
+    crispembed_wasm_matmul(crispembed-embed-wasm)
 endif()
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
 # Standalone validation executables follow the same platform rule as the CLI
@@ -1795,6 +1946,27 @@ target_link_libraries(test-ovisocr3-context PRIVATE crispembed-qwen35-delta cris
 
 add_executable(test-ovisocr3-quality-run tests/ovisocr3_quality_run.cpp)
 target_link_libraries(test-ovisocr3-quality-run PRIVATE crispembed-qwen35-delta crispembed-core)
+# Only this isolated executable accepts the document task and writes raw traces.
+add_executable(test-ovisocr3-markdown EXCLUDE_FROM_ALL tests/ovisocr3_quality_run.cpp
+    src/qwen35_tokenizer.cpp src/qwen35_ocr.cpp)
+target_compile_definitions(test-ovisocr3-markdown PRIVATE CRISPEMBED_OVISOCR3_MARKDOWN_AUDIT=1)
+target_link_libraries(test-ovisocr3-markdown PRIVATE crispembed-qwen35-delta crispembed-core)
+add_executable(test-ovisocr3-markdown-4k EXCLUDE_FROM_ALL tests/ovisocr3_quality_run.cpp
+    src/qwen35_tokenizer.cpp src/qwen35_ocr.cpp src/qwen35_image.cpp src/qwen35_vision.cpp)
+target_compile_definitions(test-ovisocr3-markdown-4k PRIVATE
+    CRISPEMBED_OVISOCR3_MARKDOWN_AUDIT=1 CRISPEMBED_OVISOCR3_AUDIT_4K=1)
+target_link_libraries(test-ovisocr3-markdown-4k PRIVATE crispembed-qwen35-delta crispembed-core)
+# The Space paper requires 14,628 patches and 5,462 total tokens.
+# Only these translation units see the larger limits. Use the graph KV decoder.
+add_executable(test-ovisocr3-markdown-paper EXCLUDE_FROM_ALL tests/ovisocr3_quality_run.cpp
+    src/qwen35_tokenizer.cpp src/qwen35_ocr.cpp src/qwen35_image.cpp src/qwen35_vision.cpp src/qwen35_positions.cpp)
+target_compile_definitions(test-ovisocr3-markdown-paper PRIVATE
+    CRISPEMBED_OVISOCR3_MARKDOWN_AUDIT=1 CRISPEMBED_OVISOCR3_AUDIT_4K=1 CRISPEMBED_OVISOCR3_AUDIT_PAPER=1)
+target_link_libraries(test-ovisocr3-markdown-paper PRIVATE crispembed-qwen35-delta crispembed-core)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    crispembed_apply_arch_flags(test-ovisocr3-markdown-paper)
+    target_compile_options(test-ovisocr3-markdown-paper PRIVATE -ffp-contract=off)
+endif()
 add_executable(test-ovisocr2-quality-run tests/ovisocr2_quality_run.cpp)
 target_link_libraries(test-ovisocr2-quality-run PRIVATE crispembed-qwen35-delta crispembed-core)
 add_executable(test-ovisocr2-image-bounds tests/test_ovisocr2_image_bounds.cpp)
@@ -1820,6 +1992,10 @@ target_link_libraries(test-ultrabert-rope PRIVATE crispembed-core ggml-cpu)
 # Test-only UltraBERT tokenizer profile; does not add production dispatch.
 add_executable(test-ultrabert-tokenizer tests/test_ultrabert_tokenizer.cpp src/tokenizer_bpe.cpp)
 target_link_libraries(test-ultrabert-tokenizer PRIVATE crispembed-core)
+# PPLX Decider reference A/B (needs a model and reference.json; see the file header).
+add_executable(test-pplx-decider tests/pplx-decider/check_reference.cpp)
+target_include_directories(test-pplx-decider PRIVATE src)
+target_link_libraries(test-pplx-decider PRIVATE crispembed)
 
 # Test-only instrumentation uses the real root backend and CPU compiler flags.
 # The ordinary library and consumers never receive observer macros or sources.
@@ -1959,6 +2135,9 @@ target_link_libraries(test-lighton4b-q6-tied-head PRIVATE crispembed-qwen35-delt
 add_executable(test-lighton4b-release-fence tests/test_lighton4b_release_fence.cpp)
 target_link_libraries(test-lighton4b-release-fence PRIVATE crispembed-qwen35-delta crispembed-core)
 
+add_executable(test-qwen35-medusa tests/test_qwen35_medusa.cpp)
+target_link_libraries(test-qwen35-medusa PRIVATE crispembed-qwen35-delta crispembed-core)
+
 # Closed physical-weight audit only; never linked into production libraries.
 add_executable(lighton4b-upstream-dequant-audit EXCLUDE_FROM_ALL tools/lighton4b_upstream_dequant_audit.cpp)
 target_include_directories(lighton4b-upstream-dequant-audit PRIVATE src)
@@ -2081,3 +2260,28 @@ target_include_directories(test-lighton4b-physical-rope PRIVATE src ggml/include
 target_link_libraries(test-lighton4b-physical-rope PRIVATE crispembed-qwen35-delta crispembed-core)
 
 endif() # NOT iOS: LightOn4B/Qwen3.5 validation executables
+
+set(_crisp_nlp_default ON)
+if(EMSCRIPTEN OR ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(_crisp_nlp_default OFF)
+endif()
+option(CRISPEMBED_ARABIC_NLP "Build the multilingual document pipeline and CLI" ${_crisp_nlp_default})
+unset(_crisp_nlp_default)
+if(CRISPEMBED_ARABIC_NLP)
+    set_source_files_properties(src/nlp/arabic.cpp PROPERTIES COMPILE_DEFINITIONS CRISP_AR_FULL)
+    foreach(target crispembed crispembed-shared)
+        if(TARGET ${target})
+            target_sources(${target} PRIVATE src/nlp/arabic.cpp src/nlp/context.cpp src/nlp/tokenizer.cpp
+                src/arabic_morph.cpp src/nlp/c_api.cpp)
+            if(MSVC)
+                target_compile_options(${target} PRIVATE /utf-8)
+            endif()
+        endif()
+    endforeach()
+    foreach(target crispembed-cli crispembed-server)
+        if(TARGET ${target})
+            target_compile_definitions(${target} PRIVATE CRISP_AR_FULL)
+        endif()
+    endforeach()
+    add_subdirectory(tools/arabic_nlp)
+endif()

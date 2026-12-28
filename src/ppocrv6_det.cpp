@@ -32,6 +32,11 @@ namespace ppocrv6_det {
 using core_cpu::conv2d_cpu;
 using core_cpu::to_f32;
 
+static ocr_detect::score_mode box_scoring() {
+    return core_env::on("CRISPEMBED_PPOCRV6_ADAPTIVE_BOXES") ? ocr_detect::score_mode::fast_adaptive
+                                                             : ocr_detect::score_mode::fast;
+}
+
 struct conv {
     ggml_tensor *w = nullptr, *b = nullptr;
     mutable std::vector<float> wf, bf;
@@ -1004,6 +1009,11 @@ context * init(const char * path, int n_threads) {
     // device object but never initialises a backend; the gpu_backend_pref.h
     // note documents the cost). CRISPEMBED_PPOCRV6_DET_GPU=0 forces CPU,
     // =1 forces the GPU graph (either kind); unset = the per-kind default.
+    // Vulkan stays on the CPU default: on a discrete RTX A1000 via Vulkan
+    // (15 Dec 2026, 13 benchmark pages, recognizer on the GPU in both arms)
+    // the GPU detector gave the same text as the CPU detector (tiny and
+    // small: identical per-page CER) but no speedup (tiny median 4.65 vs 4.80
+    // s/page, small 14.6 vs 13.2 s/page) for 140-370 MB more VRAM.
     auto cuda_device_present = [] {
         for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
             ggml_backend_dev_t dev = ggml_backend_dev_get(i);
@@ -1156,7 +1166,9 @@ void free(context * c) {
     delete c;
 }
 
-std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int channels, float threshold) {
+static std::vector<box> detect_raw_impl(context * c, const uint8_t * px, int w, int h, int channels, float threshold,
+                                        bool & ok) {
+    ok = false;
     if (!c || !px) return {};
     const bool bench = core_env::on("CRISPEMBED_PPOCRV6_DET_BENCH");
     const detprof::report prof_report;
@@ -1186,7 +1198,7 @@ std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int c
         c->last_h = H;
         c->last_w = W;
         auto native_boxes = ocr_detect::postprocess_probability_map(x.data(), H, W, threshold, 0.60f, 1.4f, 1, 1.0f,
-                                                                    1.0f, 0, 3000, ocr_detect::score_mode::fast);
+                                                                    1.0f, 0, 3000, box_scoring());
         std::vector<box> out;
         out.reserve(native_boxes.size());
         for (const auto & b : native_boxes) {
@@ -1222,6 +1234,7 @@ std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int c
                         ms(started, preprocessed), ms(preprocessed, graph_finished),
                         ms(started, std::chrono::steady_clock::now()), out.size());
             }
+            ok = true;
             return out;
         }
         fprintf(stderr, "ppocrv6-det: graph probability map is diagnostic-only; using CPU reference\n");
@@ -1276,7 +1289,7 @@ std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int c
         // Calibrate the DB box score while retaining the official 0.2 bitmap
         // threshold; this restores region counts without changing logits.
         auto native_boxes = ocr_detect::postprocess_probability_map(y.data(), oh, ow, threshold, 0.60f, 1.4f, 1, 1.0f,
-                                                                    1.0f, 0, 3000, ocr_detect::score_mode::fast);
+                                                                    1.0f, 0, 3000, box_scoring());
         std::vector<box> out;
         out.reserve(native_boxes.size());
         for (const auto & b : native_boxes) {
@@ -1310,6 +1323,7 @@ std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int c
                     ms(started, preprocessed), ms(preprocessed, graph_finished),
                     ms(started, std::chrono::steady_clock::now()), out.size());
         }
+        ok = true;
         return out;
     }
     std::vector<std::vector<float>> fused(4);
@@ -1391,7 +1405,7 @@ std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int c
     // See the medium path above: use the calibrated DB box score for the
     // compact model's native probability map.
     auto native_boxes = ocr_detect::postprocess_probability_map(y.data(), oh, ow, threshold, 0.60f, 1.4f, 1, 1.0f, 1.0f,
-                                                                0, 3000, ocr_detect::score_mode::fast);
+                                                                0, 3000, box_scoring());
     std::vector<box> out;
     out.reserve(native_boxes.size());
     for (const auto & b : native_boxes) {
@@ -1421,7 +1435,13 @@ std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int c
                 ms(started, preprocessed), ms(preprocessed, graph_finished),
                 ms(started, std::chrono::steady_clock::now()), out.size());
     }
+    ok = true;
     return out;
+}
+
+std::vector<box> detect_raw(context * c, const uint8_t * px, int w, int h, int channels, float threshold) {
+    bool ok;
+    return detect_raw_impl(c, px, w, h, channels, threshold, ok);
 }
 
 const float * last_probability(const context * c, int * height, int * width) {
@@ -1439,10 +1459,9 @@ const float * last_stage(const context * c, const char * name, size_t * n) {
     return it->second.data();
 }
 
-std::vector<box> detect_file(context * c, const char * path, float threshold) {
-    int w, h, ch;
-    auto * p = stbi_load(path, &w, &h, &ch, 3);
-    if (!p) return {};
+std::vector<box> detect_page(context * c, const uint8_t * p, int w, int h, float threshold, bool & ok) {
+    ok = false;
+    if (!c || !p || w <= 0 || h <= 0) return {};
     float scale = std::min(1.0f, 960.0f / float(std::max(w, h)));
     int rw = std::max(32, int(std::floor(w * scale / 32.0f + 0.5f)) * 32);
     int rh = std::max(32, int(std::floor(h * scale / 32.0f + 0.5f)) * 32);
@@ -1460,7 +1479,7 @@ std::vector<box> detect_file(context * c, const char * path, float threshold) {
                 resized[((size_t)y * rw + x) * 3 + ch] = (uint8_t)std::clamp(a * (1 - wy) + b * wy, 0.0f, 255.0f);
             }
         }
-    auto r = detect_raw(c, resized.data(), rw, rh, 3, threshold);
+    auto r = detect_raw_impl(c, resized.data(), rw, rh, 3, threshold, ok);
     for (auto & b : r) {
         b.x *= float(w) / rw;
         b.w *= float(w) / rw;
@@ -1471,6 +1490,15 @@ std::vector<box> detect_file(context * c, const char * path, float threshold) {
             b.qy[i] *= float(h) / rh;
         }
     }
+    return r;
+}
+
+std::vector<box> detect_file(context * c, const char * path, float threshold) {
+    int w, h, ch;
+    auto * p = stbi_load(path, &w, &h, &ch, 3);
+    if (!p) return {};
+    bool ok;
+    auto r = detect_page(c, p, w, h, threshold, ok);
     stbi_image_free(p);
     return r;
 }
